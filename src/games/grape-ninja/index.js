@@ -170,21 +170,7 @@ export default {
       }
     }
 
-    // Decorative fruiting vines framing the bottom corners (shared models).
-    const decor = [];
-    function addDecor(kind, x, y, z, scale, phase) {
-      const g = createWineObject(kind);
-      g.position.set(x, y, z);
-      g.scale.setScalar(scale);
-      g.rotation.y = phase;
-      scene.add(g);
-      decor.push({ g, baseY: y, phase });
-    }
-    addDecor('grapes-red', -3.7, -2.3, -2.6, 1.35, 0.4);
-    addDecor('grapes-white', 3.65, 2.45, -2.8, 1.3, 1.6);
-    addDecor('cork-gold', 3.45, -4.1, -2.4, 1.2, 2.7);
-    addDecor('grapes-red', -3.35, 3.65, -3.4, 1.15, 3.9);
-
+    // Keep background fruit attached to the vine posts, outside the target playfield.
     const posts = [
       [-3.55, -7.5, -2.0, 2.3, 0.35],
       [3.55, -7.5, -2.0, 2.3, -0.35],
@@ -881,13 +867,7 @@ export default {
       const step = Number.isFinite(dt) && dt > 0 ? dt : 0;
       time += step;
 
-      // Ambient festival motion runs during intro, play and results.
-      for (let i = 0; i < decor.length; i++) {
-        const d = decor[i];
-        d.g.position.y = d.baseY + Math.sin(time * 0.65 + d.phase) * 0.28;
-        d.g.rotation.y = d.phase + Math.sin(time * 0.32 + d.phase) * 0.35;
-        d.g.rotation.z = Math.sin(time * 0.5 + d.phase * 1.7) * 0.1;
-      }
+      // Ambient light motion runs during intro, play and results; props remain grounded.
       for (let i = 0; i < garlandSprites.length; i++) {
         const s = garlandSprites[i];
         const pulse = 0.82 + 0.18 * Math.sin(time * 1.7 + s.phase);
