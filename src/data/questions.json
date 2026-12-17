@@ -1,0 +1,1034 @@
+[
+  {
+    "id": 1,
+    "category": "Cultura del vino",
+    "difficulty": 1,
+    "question": "¿A qué temperatura se sirve habitualmente un vino tinto joven?",
+    "options": ["Entre 16 y 18 °C", "Bien frío, entre 4 y 6 °C", "A temperatura de congelador", "Entre 30 y 35 °C"],
+    "answer": 0,
+    "explanation": "Los tintos jóvenes se disfrutan frescos pero no fríos: entre 16 y 18 °C, unos grados por debajo de la temperatura ambiente.",
+    "visual": "glass-tinto"
+  },
+  {
+    "id": 2,
+    "category": "Cultura del vino",
+    "difficulty": 2,
+    "question": "¿Para qué se usa un decantador antes de servir un vino tinto?",
+    "options": ["Para enfriarlo rápidamente", "Para oxigenarlo y separar el sedimento", "Para quitarle el alcohol", "Para endulzarlo"],
+    "answer": 1,
+    "explanation": "Al pasar el vino a un decantador toma contacto con el aire y libera aromas, además de dejar atrás el sedimento.",
+    "visual": "bottle-tinto"
+  },
+  {
+    "id": 3,
+    "category": "Cultura del vino",
+    "difficulty": 1,
+    "question": "¿Cuánto vino se acostumbra servir en cada copa de una degustación?",
+    "options": ["La copa llena hasta el borde", "Tres cuartos de la copa", "Un tercio de la copa", "Solo unas gotas"],
+    "answer": 2,
+    "explanation": "Servir cerca de un tercio de la copa deja espacio para girar el vino y percibir sus aromas."
+  },
+  {
+    "id": 4,
+    "category": "Cultura del vino",
+    "difficulty": 2,
+    "question": "¿Qué significa hacer una cata a ciegas?",
+    "options": ["Degustar vinos en una sala oscura", "Probar vinos sin escupirlos", "Catar solo vinos blancos", "Degustar los vinos sin conocer qué etiqueta es cada uno"],
+    "answer": 3,
+    "explanation": "En una cata a ciegas las botellas se presentan sin etiqueta para que el juicio no dependa de la marca ni del precio."
+  },
+  {
+    "id": 5,
+    "category": "Cultura del vino",
+    "difficulty": 1,
+    "question": "¿Para qué sirve girar el vino dentro de la copa?",
+    "options": ["Para oxigenarlo y liberar los aromas", "Para que se enfríe", "Para disolver el corcho", "Para separar el alcohol"],
+    "answer": 0,
+    "explanation": "El movimiento circular aumenta la superficie en contacto con el aire y ayuda a que salgan los aromas."
+  },
+  {
+    "id": 6,
+    "category": "Cultura del vino",
+    "difficulty": 2,
+    "question": "¿Cuál es la temperatura de servicio recomendada para un vino blanco seco de cuerpo medio?",
+    "options": ["18 a 20 °C", "8 a 10 °C", "0 a 1 °C", "25 a 30 °C"],
+    "answer": 1,
+    "explanation": "Los blancos secos expresan mejor sus aromas bien fríos, entre 8 y 10 °C, con menos frío que un espumoso."
+  },
+  {
+    "id": 7,
+    "category": "Cultura del vino",
+    "difficulty": 2,
+    "question": "¿Qué es un sommelier?",
+    "options": ["El dueño del viñedo", "El encargado de prensar la uva", "Un profesional del servicio y la recomendación de vinos", "El juez que aprueba las etiquetas"],
+    "answer": 2,
+    "explanation": "El sommelier se especializa en vinos: asesora en la selección, arma las cartas y guía las degustaciones."
+  },
+  {
+    "id": 8,
+    "category": "Cultura del vino",
+    "difficulty": 1,
+    "question": "¿Qué es un corcho natural de vino?",
+    "options": ["Un tapón de vidrio", "Un tapón de plástico duro", "Un sello de metal", "Un tapón hecho con la corteza del alcornoque"],
+    "answer": 3,
+    "explanation": "El corcho natural se obtiene de la corteza del alcornoque, un árbol que se descora sin sufrir daños.",
+    "visual": "cork"
+  },
+  {
+    "id": 9,
+    "category": "Cultura del vino",
+    "difficulty": 1,
+    "question": "¿En qué localidad bonaerense funciona la vinoteca Vino a Rodríguez?",
+    "options": ["General Rodríguez", "Mar del Plata", "Luján de Cuyo", "Cafayate"],
+    "answer": 0,
+    "explanation": "Vino a Rodríguez es una vinoteca boutique de General Rodríguez, en la provincia de Buenos Aires."
+  },
+  {
+    "id": 10,
+    "category": "Cultura del vino",
+    "difficulty": 1,
+    "question": "¿Cómo se llama la feria anual que organiza Vino a Rodríguez?",
+    "options": ["La Fiesta del Malbec", "La Feria de la Cultura del Vino", "La Vendimia Porteña", "El Mercado del Gran Enólogo"],
+    "answer": 1,
+    "explanation": "La Feria de la Cultura del Vino es la gran cita anual de Vino a Rodríguez, con bodegas, gastronomía y shows."
+  },
+  {
+    "id": 11,
+    "category": "Varietales",
+    "difficulty": 1,
+    "question": "¿Qué varietal tinto es el más emblemático de la Argentina?",
+    "options": ["Merlot", "Pinot Noir", "Malbec", "Sangiovese"],
+    "answer": 2,
+    "explanation": "El Malbec es la cepa insignia del país y el vino argentino más reconocido en el mundo.",
+    "visual": "grapes-malbec"
+  },
+  {
+    "id": 12,
+    "category": "Varietales",
+    "difficulty": 3,
+    "question": "¿De qué uva francesa proviene el Malbec?",
+    "options": ["Gamay", "Grenache", "Nebbiolo", "Côt o Auxerrois de Cahors"],
+    "answer": 3,
+    "explanation": "El Malbec es la misma cepa que en la región francesa de Cahors se conoce como Côt o Auxerrois."
+  },
+  {
+    "id": 13,
+    "category": "Varietales",
+    "difficulty": 1,
+    "question": "¿Qué varietal blanco es la gran estrella de los viñedos de Salta?",
+    "options": ["Torrontés", "Chardonnay", "Riesling", "Viognier"],
+    "answer": 0,
+    "explanation": "El Torrontés se adaptó tan bien a los viñedos de altura de Salta que hoy es el blanco típico de la provincia.",
+    "visual": "grapes-torrontes"
+  },
+  {
+    "id": 14,
+    "category": "Varietales",
+    "difficulty": 1,
+    "question": "¿Qué tipo de vino se elabora con la uva Bonarda?",
+    "options": ["Un espumoso blanco", "Un vino tinto frutado", "Un vino de postre", "Un vino naranja"],
+    "answer": 1,
+    "explanation": "La Bonarda da vinos tintos jugosos y frutados, de taninos suaves, muy usados también en cortes."
+  },
+  {
+    "id": 15,
+    "category": "Varietales",
+    "difficulty": 3,
+    "question": "¿Qué varietal fue apodado el rey de los tintos por su estructura y su afinidad con la crianza en roble?",
+    "options": ["Pinot Noir", "Pedro Giménez", "Cabernet Sauvignon", "Cereza"],
+    "answer": 2,
+    "explanation": "El Cabernet Sauvignon es célebre por su cuerpo, sus taninos firmes y su buen paso por madera.",
+    "visual": "bottle-tinto"
+  },
+  {
+    "id": 16,
+    "category": "Varietales",
+    "difficulty": 1,
+    "question": "¿Cuál de estas uvas blancas es de las más plantadas en Argentina y se usa para vinos frescos y mostos?",
+    "options": ["Vermentino", "Marsanne", "Grüner Veltliner", "Pedro Giménez"],
+    "answer": 3,
+    "explanation": "El Pedro Giménez es una de las uvas blancas más plantadas del país y base histórica de blancos y mostos.",
+    "visual": "grapes-blancas"
+  },
+  {
+    "id": 17,
+    "category": "Varietales",
+    "difficulty": 2,
+    "question": "¿Cuál de estas uvas criollas es una de las variedades históricas más plantadas de Argentina?",
+    "options": ["Criolla Grande", "Syrah", "Riesling", "Côt"],
+    "answer": 0,
+    "explanation": "Las criollas, como la Criolla Grande y la Criolla Chica, llegaron en la época colonial y dominaron los viñedos por décadas."
+  },
+  {
+    "id": 18,
+    "category": "Varietales",
+    "difficulty": 2,
+    "question": "¿Qué varietal tinto se reconoce por su pimienta negra y su color profundo?",
+    "options": ["Semillón", "Syrah", "Torrontés", "Chardonnay"],
+    "answer": 1,
+    "explanation": "El Syrah, muy difundido en San Juan y Mendoza, se distingue por sus notas especiadas y su color intenso.",
+    "visual": "bottle-tinto"
+  },
+  {
+    "id": 19,
+    "category": "Varietales",
+    "difficulty": 2,
+    "question": "¿Qué uva blanca suele dar vinos untuosos y con notas de manteca cuando fermenta en barricas?",
+    "options": ["Sauvignon Blanc", "Melon de Bourgogne", "Chardonnay", "Verdicchio"],
+    "answer": 2,
+    "explanation": "El Chardonnay tiene buena afinidad con la madera: gana cuerpo y aparecen notas lácteas y tostadas."
+  },
+  {
+    "id": 20,
+    "category": "Varietales",
+    "difficulty": 1,
+    "question": "¿Qué varietal blanco se destaca por sus aromas cítricos y herbáceos, como de ruda?",
+    "options": ["Torrontés", "Criolla Chica", "Bonarda", "Sauvignon Blanc"],
+    "answer": 3,
+    "explanation": "El Sauvignon Blanc es un blanco aromático y directo, con notas verdes y cítricas muy reconocibles.",
+    "visual": "grapes-blancas"
+  },
+  {
+    "id": 21,
+    "category": "Tipos de uva",
+    "difficulty": 1,
+    "question": "¿Qué parte de la uva guarda la mayor cantidad de jugo o mosto?",
+    "options": ["La pulpa", "La piel u hollejo", "La semilla o pepita", "El escobajo o raspón"],
+    "answer": 0,
+    "explanation": "La pulpa es la parte carnosa que contiene el jugo; ahí está la mayor proporción de mosto de la baya.",
+    "visual": "grapes-tintas"
+  },
+  {
+    "id": 22,
+    "category": "Tipos de uva",
+    "difficulty": 2,
+    "question": "¿Qué componente de la piel de la uva tinta aporta el color al vino?",
+    "options": ["Los taninos", "Las antocianinas", "La clorofila", "Las pectinas"],
+    "answer": 1,
+    "explanation": "Las antocianinas son los pigmentos responsables del color rojo y violáceo de los vinos tintos.",
+    "visual": "grapes-tintas"
+  },
+  {
+    "id": 23,
+    "category": "Tipos de uva",
+    "difficulty": 2,
+    "question": "¿Qué diferencia principal existe entre una uva tinta y una uva blanca?",
+    "options": ["La tinta tiene pulpa de otro sabor", "La tinta tiene más azúcar", "El color de la piel del hollejo", "La blanca no tiene semillas"],
+    "answer": 2,
+    "explanation": "Buena parte de las uvas tintas y blancas comparten pulpa clara; el color lo define la piel de la baya."
+  },
+  {
+    "id": 24,
+    "category": "Tipos de uva",
+    "difficulty": 1,
+    "question": "¿Qué se entiende por uva de mesa?",
+    "options": ["La uva que se destina a vinificar", "La uva que se seca al sol", "La uva que se usa para jugo", "La uva que se cultiva para comer fresca"],
+    "answer": 3,
+    "explanation": "La uva de mesa se elige por su aspecto, tamaño y dulzor para consumir fresca, no para elaborar vino."
+  },
+  {
+    "id": 25,
+    "category": "Tipos de uva",
+    "difficulty": 1,
+    "question": "¿Cuál de estas variedades es típicamente una uva de mesa?",
+    "options": ["Red Globe", "Cabernet Sauvignon", "Bonarda", "Malbec"],
+    "answer": 0,
+    "explanation": "Red Globe es una uva de mesa de gran tamaño y racimos grandes, muy plantada en Argentina.",
+    "visual": "grapes-tintas"
+  },
+  {
+    "id": 26,
+    "category": "Tipos de uva",
+    "difficulty": 3,
+    "question": "¿Qué nombre recibe la capa cerosa natural que cubre la uva?",
+    "options": ["Sabia", "Pruina", "Resina", "Pectina"],
+    "answer": 1,
+    "explanation": "La pruina es el polvillo blanquecino que recubre la uva y que también aloja levaduras naturales."
+  },
+  {
+    "id": 27,
+    "category": "Tipos de uva",
+    "difficulty": 2,
+    "question": "¿Qué parte del racimo puede aportar sabores herbáceos y aspereza si se prensa junto al mosto?",
+    "options": ["La pulpa", "El hollejo", "El escobajo o raspón", "La semilla"],
+    "answer": 2,
+    "explanation": "El escobajo, la parte leñosa que sostiene los granos, es áspero y verde: por eso a veces se separa en la vendimia.",
+    "visual": "grapes-tintas"
+  },
+  {
+    "id": 28,
+    "category": "Tipos de uva",
+    "difficulty": 3,
+    "question": "¿Por qué se evita romper las semillas de la uva durante el prensado?",
+    "options": ["Porque impiden la fermentación", "Porque bajan la graduación alcohólica", "Porque atraen a los insectos", "Porque aportan amargor al mosto"],
+    "answer": 3,
+    "explanation": "Las semillas rotas liberan compuestos amargos que endurecen el vino, por eso el prensado debe ser suave."
+  },
+  {
+    "id": 29,
+    "category": "Tipos de uva",
+    "difficulty": 3,
+    "question": "¿A qué se llama uva vinífera?",
+    "options": ["A la uva destinada a la elaboración de vino", "A la uva sin semillas", "A la uva que se cosecha antes de madurar", "A la uva de cultivo orgánico"],
+    "answer": 0,
+    "explanation": "La vitivinicultura llama viníferas a las variedades cultivadas específicamente para vinificar."
+  },
+  {
+    "id": 30,
+    "category": "Tipos de uva",
+    "difficulty": 3,
+    "question": "¿Qué estructura de la baya contiene clorofila y da el color verde a las uvas todavía inmaduras?",
+    "options": ["La pulpa", "El hollejo", "La pruina", "El pedicelo"],
+    "answer": 1,
+    "explanation": "El hollejo o piel conserva clorofila mientras la uva está verde; con la madurez aparece el color típico de la variedad."
+  },
+  {
+    "id": 31,
+    "category": "Bodegas",
+    "difficulty": 2,
+    "question": "¿En qué provincia argentina se encuentra la bodega Colomé, conocida por sus vinos de altura?",
+    "options": ["Mendoza", "Río Negro", "Salta", "Buenos Aires"],
+    "answer": 2,
+    "explanation": "Colomé está en el Valle Calchaquí, en Molinos, provincia de Salta, a más de 2000 metros de altura."
+  },
+  {
+    "id": 32,
+    "category": "Bodegas",
+    "difficulty": 1,
+    "question": "¿En qué provincia se ubica la bodega Trapiche, una de las más tradicionales del país?",
+    "options": ["La Rioja", "Neuquén", "Córdoba", "Mendoza"],
+    "answer": 3,
+    "explanation": "Trapiche es una bodega tradicional de Maipú, Mendoza, con una larga historia en la vitivinicultura argentina."
+  },
+  {
+    "id": 33,
+    "category": "Bodegas",
+    "difficulty": 1,
+    "question": "¿En qué provincia se encuentra la bodega Bianchi, conocida por sus vinos de mesa y espumosos?",
+    "options": ["Mendoza", "San Juan", "Salta", "Jujuy"],
+    "answer": 0,
+    "explanation": "Bodegas Bianchi nació en San Rafael, Mendoza, y es una de las empresas familiares más conocidas del país."
+  },
+  {
+    "id": 34,
+    "category": "Bodegas",
+    "difficulty": 1,
+    "question": "¿Qué indica la palabra Bodega en la etiqueta de un vino?",
+    "options": ["El precio sugerido", "Quién elaboró y embotelló el vino", "El lugar de consumo", "La prueba de que el vino es caro"],
+    "answer": 1,
+    "explanation": "La etiqueta identifica a la bodega responsable de la elaboración y el embotellado del vino.",
+    "visual": "label"
+  },
+  {
+    "id": 35,
+    "category": "Bodegas",
+    "difficulty": 1,
+    "question": "¿Cómo se llama el profesional que dirige la elaboración del vino en una bodega?",
+    "options": ["Sumiller", "Tonelero", "Enólogo", "Vendimiador"],
+    "answer": 2,
+    "explanation": "El enólogo conduce la vinificación: decide la cosecha, la fermentación, la crianza y los cortes."
+  },
+  {
+    "id": 36,
+    "category": "Bodegas",
+    "difficulty": 2,
+    "question": "¿Qué caracteriza a una bodega boutique?",
+    "options": ["Que vende solo por internet", "Que compra uva de muchas provincias", "Que produce solo espumosos", "Que elabora partidas pequeñas y cuidadas"],
+    "answer": 3,
+    "explanation": "Las bodegas boutique trabajan volúmenes reducidos, con foco en la calidad y el detalle de cada partida."
+  },
+  {
+    "id": 37,
+    "category": "Bodegas",
+    "difficulty": 2,
+    "question": "¿Qué significa que una bodega sea de viñedo propio o estate?",
+    "options": ["Que cultiva sus propias uvas", "Que exporta gran parte de su vino", "Que alquila el viñedo a terceros", "Que solo usa uva comprada"],
+    "answer": 0,
+    "explanation": "Cuando la bodega cultiva las uvas con las que elabora, controla toda la cadena desde la planta hasta la botella.",
+    "visual": "label"
+  },
+  {
+    "id": 38,
+    "category": "Bodegas",
+    "difficulty": 2,
+    "question": "¿Qué tipo de comercio vende vino boutique, ofrece vino por copa y organiza degustaciones?",
+    "options": ["Un almacén", "Una vinoteca", "Una destilería", "Un mercado de abasto"],
+    "answer": 1,
+    "explanation": "La vinoteca es el espacio dedicado a seleccionar, vender y dar a conocer vinos, con catas y degustaciones.",
+    "visual": "bottle-tinto"
+  },
+  {
+    "id": 39,
+    "category": "Bodegas",
+    "difficulty": 3,
+    "question": "¿Cuál de estas provincias NO es una zona vitivinícola tradicional de Argentina?",
+    "options": ["Mendoza", "Salta", "Corrientes", "San Juan"],
+    "answer": 2,
+    "explanation": "Mendoza, Salta y San Juan concentran buena parte de los viñedos argentinos; Corrientes no es una región vitivinícola."
+  },
+  {
+    "id": 40,
+    "category": "Bodegas",
+    "difficulty": 3,
+    "question": "¿Qué actividad ofrece una bodega abierta al turismo para conocer sus instalaciones y probar sus vinos?",
+    "options": ["Remate internacional", "Inscripción de marcas", "Análisis de suelos", "Visita con degustación guiada"],
+    "answer": 3,
+    "explanation": "El enoturismo incluye visitas guiadas por la bodega y degustaciones acompañadas por personal especializado."
+  },
+  {
+    "id": 41,
+    "category": "Regiones vitivinícolas argentinas",
+    "difficulty": 1,
+    "question": "¿Cuál es la provincia con mayor superficie de viñedos de Argentina?",
+    "options": ["Mendoza", "Salta", "La Rioja", "Río Negro"],
+    "answer": 0,
+    "explanation": "Mendoza concentra la mayor parte de los viñedos argentinos y es el corazón de la vitivinicultura nacional.",
+    "visual": "grapes-malbec"
+  },
+  {
+    "id": 42,
+    "category": "Regiones vitivinícolas argentinas",
+    "difficulty": 1,
+    "question": "¿En qué provincia se encuentra el Valle de Uco?",
+    "options": ["San Juan", "Mendoza", "Salta", "Neuquén"],
+    "answer": 1,
+    "explanation": "El Valle de Uco está en Mendoza, al pie de la cordillera, y se hizo famoso por sus vinos de altura."
+  },
+  {
+    "id": 43,
+    "category": "Regiones vitivinícolas argentinas",
+    "difficulty": 3,
+    "question": "¿Qué departamento mendocino del Valle de Uco es célebre por sus fincas de altura?",
+    "options": ["Las Heras", "San Martín", "Tupungato", "La Paz"],
+    "answer": 2,
+    "explanation": "Tupungato es uno de los departamentos del Valle de Uco, con fincas ubicadas a más de 1000 metros de altura."
+  },
+  {
+    "id": 44,
+    "category": "Regiones vitivinícolas argentinas",
+    "difficulty": 1,
+    "question": "¿En qué provincia se encuentra Cafayate, reconocida por sus vinos de altura?",
+    "options": ["Mendoza", "La Rioja", "Catamarca", "Salta"],
+    "answer": 3,
+    "explanation": "Cafayate, en el Valle Calchaquí salteño, produce vinos de altura y es famosa por su Torrontés."
+  },
+  {
+    "id": 45,
+    "category": "Regiones vitivinícolas argentinas",
+    "difficulty": 2,
+    "question": "¿Qué valle del norte argentino reúne viñedos de altura en Salta, Tucumán y Catamarca?",
+    "options": ["Valle Calchaquí", "Valle de Uco", "Alto Valle del Río Negro", "Valle de Tulum"],
+    "answer": 0,
+    "explanation": "El Valle Calchaquí recorre Salta, Tucumán y Catamarca, con viñedos de altura que dan vinos muy intensos."
+  },
+  {
+    "id": 46,
+    "category": "Regiones vitivinícolas argentinas",
+    "difficulty": 2,
+    "question": "¿Qué provincia patagónica es conocida por sus vinos del Alto Valle, junto al río Negro?",
+    "options": ["Chubut", "Río Negro", "Santa Cruz", "Tierra del Fuego"],
+    "answer": 1,
+    "explanation": "Río Negro tiene una larga tradición vitivinícola en el Alto Valle, con variedades como Pinot Noir y Malbec."
+  },
+  {
+    "id": 47,
+    "category": "Regiones vitivinícolas argentinas",
+    "difficulty": 3,
+    "question": "¿Qué provincia argentina se destaca por sus viñedos en Chilecito y Vichigasta?",
+    "options": ["Mendoza", "San Juan", "La Rioja", "Salta"],
+    "answer": 2,
+    "explanation": "La Rioja tiene una tradición vitivinícola antigua, con zonas como Chilecito y Vichigasta."
+  },
+  {
+    "id": 48,
+    "category": "Regiones vitivinícolas argentinas",
+    "difficulty": 3,
+    "question": "¿Qué provincia argentina es la segunda en superficie de viñedos del país?",
+    "options": ["Salta", "La Rioja", "Neuquén", "San Juan"],
+    "answer": 3,
+    "explanation": "San Juan, junto a Mendoza y San Luis, forma la zona de Cuyo, la principal región vitivinícola de Argentina."
+  },
+  {
+    "id": 49,
+    "category": "Regiones vitivinícolas argentinas",
+    "difficulty": 2,
+    "question": "¿Cuál de estas provincias patagónicas desarrolló una zona vitivinícola en San Patricio del Chañar?",
+    "options": ["Neuquén", "Chubut", "Santa Cruz", "Río Negro"],
+    "answer": 0,
+    "explanation": "Neuquén produce vinos en San Patricio del Chañar, cerca de la confluencia de los ríos Neuquén y Limay."
+  },
+  {
+    "id": 50,
+    "category": "Regiones vitivinícolas argentinas",
+    "difficulty": 3,
+    "question": "¿Cuál de estas provincias NO forma parte de la región de Cuyo?",
+    "options": ["Mendoza", "Salta", "San Juan", "San Luis"],
+    "answer": 1,
+    "explanation": "Cuyo está formada por Mendoza, San Juan y San Luis; Salta pertenece al noroeste argentino."
+  },
+  {
+    "id": 51,
+    "category": "Elaboración del vino",
+    "difficulty": 1,
+    "question": "¿Cómo se llama el proceso por el cual las levaduras transforman el azúcar del mosto en alcohol?",
+    "options": ["Destilación", "Maceración carbónica", "Fermentación alcohólica", "Clarificación"],
+    "answer": 2,
+    "explanation": "En la fermentación alcohólica las levaduras consumen los azúcares de la uva y producen alcohol y dióxido de carbono."
+  },
+  {
+    "id": 52,
+    "category": "Elaboración del vino",
+    "difficulty": 1,
+    "question": "¿Qué es el mosto?",
+    "options": ["El vino ya embotellado", "El orujo que queda tras el prensado", "El sedimento que deja el vino", "El jugo de la uva antes o durante la fermentación"],
+    "answer": 3,
+    "explanation": "El mosto es el jugo de la uva; una vez fermentado se convierte en vino."
+  },
+  {
+    "id": 53,
+    "category": "Elaboración del vino",
+    "difficulty": 2,
+    "question": "¿Qué busca la fermentación maloláctica en un vino tinto?",
+    "options": ["Suavizar la acidez convirtiendo el ácido málico en láctico", "Aumentar el azúcar residual", "Aumentar la acidez total", "Eliminar el color"],
+    "answer": 0,
+    "explanation": "La fermentación maloláctica transforma el ácido málico, más duro, en ácido láctico, más suave y cremoso."
+  },
+  {
+    "id": 54,
+    "category": "Elaboración del vino",
+    "difficulty": 2,
+    "question": "¿Cómo se llama el contacto del mosto con los hollejos durante la fermentación?",
+    "options": ["Trasiego", "Maceración", "Filtrado", "Estabilización"],
+    "answer": 1,
+    "explanation": "Durante la maceración el mosto toma color, aromas y taninos de la piel de la uva."
+  },
+  {
+    "id": 55,
+    "category": "Elaboración del vino",
+    "difficulty": 1,
+    "question": "¿Cómo se llama la cosecha de la uva en el lenguaje del vino?",
+    "options": ["Poda", "Emparvado", "Vendimia", "Desborre"],
+    "answer": 2,
+    "explanation": "La vendimia es la recolección de los racimos, el momento que define la calidad de la cosecha."
+  },
+  {
+    "id": 56,
+    "category": "Elaboración del vino",
+    "difficulty": 3,
+    "question": "¿Para qué se agrega anhídrido sulfuroso al vino en pequeñas dosis?",
+    "options": ["Para darle color", "Para aumentar el alcohol", "Para endulzarlo", "Para protegerlo de la oxidación y de los microorganismos"],
+    "answer": 3,
+    "explanation": "El sulfitado en dosis controladas protege al vino de la oxidación y de alteraciones microbianas."
+  },
+  {
+    "id": 57,
+    "category": "Elaboración del vino",
+    "difficulty": 1,
+    "question": "¿Qué es un vino joven?",
+    "options": ["Un vino que no tuvo una crianza prolongada en madera", "Un vino de menos de 10 grados de alcohol", "Un vino hecho con uvas verdes", "Un vino elaborado solo con uva blanca"],
+    "answer": 0,
+    "explanation": "Los vinos jóvenes se elaboran para consumirse pronto y conservan la frescura de la fruta."
+  },
+  {
+    "id": 58,
+    "category": "Elaboración del vino",
+    "difficulty": 3,
+    "question": "¿Cómo se llama el pasaje del vino de un recipiente a otro para separarlo de sus borras?",
+    "options": ["Prensado", "Trasiego", "Estrujado", "Embotellado"],
+    "answer": 1,
+    "explanation": "El trasiego separa el vino limpio del sedimento que se deposita en el fondo de la cuba o del tonel."
+  },
+  {
+    "id": 59,
+    "category": "Elaboración del vino",
+    "difficulty": 2,
+    "question": "¿Cómo se obtiene un vino rosado a partir de uvas tintas?",
+    "options": ["Mezclando vino tinto con agua", "Fermentando solo el hollejo", "Con un breve contacto del mosto con los hollejos", "Agregando colorante vegetal"],
+    "answer": 2,
+    "explanation": "El rosado nace de un contacto corto con la piel de uvas tintas o de un prensado directo de esas uvas."
+  },
+  {
+    "id": 60,
+    "category": "Elaboración del vino",
+    "difficulty": 3,
+    "question": "¿Qué gas se libera durante la fermentación alcohólica?",
+    "options": ["Oxígeno", "Nitrógeno", "Metano", "Dióxido de carbono"],
+    "answer": 3,
+    "explanation": "La fermentación libera dióxido de carbono, el mismo gas que hace burbujear el mosto en la cuba."
+  },
+  {
+    "id": 61,
+    "category": "Gastronomía",
+    "difficulty": 1,
+    "question": "¿Qué es una picada en la Argentina?",
+    "options": ["Una tabla con fiambres, quesos y otros productos para compartir", "Una comida rápida de paso", "Un postre con frutas", "Un guiso de invierno"],
+    "answer": 0,
+    "explanation": "La picada es la tabla para compartir por excelencia: fiambres, quesos, aceitunas, pan y lo que sume cada casa.",
+    "visual": "tabla"
+  },
+  {
+    "id": 62,
+    "category": "Gastronomía",
+    "difficulty": 1,
+    "question": "¿Cuál de estos productos es un embutido que no falta en una picada argentina?",
+    "options": ["Queso cremoso", "Salame", "Aceitunas verdes", "Nueces"],
+    "answer": 1,
+    "explanation": "El salame es un embutido curado clásico de las picadas y de las tablas de fiambres.",
+    "visual": "fiambre"
+  },
+  {
+    "id": 63,
+    "category": "Gastronomía",
+    "difficulty": 1,
+    "question": "¿Para qué se usa una tabla de madera en una degustación?",
+    "options": ["Para calentar el vino", "Para limpiar las copas", "Para apoyar los quesos y los fiambres", "Para guardar los corchos"],
+    "answer": 2,
+    "explanation": "La tabla es el soporte de la picada: ordena los quesos, fiambres y acompañamientos para compartir.",
+    "visual": "tabla"
+  },
+  {
+    "id": 64,
+    "category": "Gastronomía",
+    "difficulty": 2,
+    "question": "¿Qué tipo de chocolate acompaña mejor a un Malbec de buena estructura?",
+    "options": ["Chocolate blanco muy dulce", "Chocolate con leche", "Chocolate relleno de dulce de leche", "Chocolate amargo con alto porcentaje de cacao"],
+    "answer": 3,
+    "explanation": "El chocolate amargo, con 70 % de cacao o más, armoniza con los taninos y los frutos negros del Malbec.",
+    "visual": "chocolate"
+  },
+  {
+    "id": 65,
+    "category": "Gastronomía",
+    "difficulty": 2,
+    "question": "¿Con qué se suele maridar un vino de cosecha tardía, dulce y aromático?",
+    "options": ["Con quesos azules y postres", "Con un asado de tira", "Con pescado a la plancha", "Con ensalada verde"],
+    "answer": 0,
+    "explanation": "Los vinos dulces se llevan bien con quesos azules y postres: el azúcar equilibra la intensidad del queso.",
+    "visual": "queso"
+  },
+  {
+    "id": 66,
+    "category": "Gastronomía",
+    "difficulty": 1,
+    "question": "¿Cuál de estas experiencias gastronómicas forma parte de la propuesta de Vino a Rodríguez?",
+    "options": ["La Ruta del Asado", "Vino la Morfi", "El Torneo del Corcho", "La Vendimia del Postre"],
+    "answer": 1,
+    "explanation": "Vino la Morfi es una de las actividades de Vino a Rodríguez que cruza el vino con la gastronomía."
+  },
+  {
+    "id": 67,
+    "category": "Gastronomía",
+    "difficulty": 1,
+    "question": "¿Qué significa la palabra maridar cuando se habla de vino?",
+    "options": ["Enfriar el vino antes de servir", "Mezclar dos vinos en la misma copa", "Combinar el vino con la comida", "Envejecer el vino en barrica"],
+    "answer": 2,
+    "explanation": "Maridar es buscar la combinación entre un vino y un plato para que ambos se potencien."
+  },
+  {
+    "id": 68,
+    "category": "Gastronomía",
+    "difficulty": 2,
+    "question": "¿Qué acompaña naturalmente a una tabla de quesos en una degustación?",
+    "options": ["Gaseosa cola", "Papas fritas con kétchup", "Ensalada de frutas", "Pan y frutos secos"],
+    "answer": 3,
+    "explanation": "El pan neutro limpia el paladar y los frutos secos suman texturas que acompañan a los quesos."
+  },
+  {
+    "id": 69,
+    "category": "Gastronomía",
+    "difficulty": 2,
+    "question": "¿Qué es una cata guiada?",
+    "options": ["Una degustación conducida por alguien que explica cada vino", "Una prueba de manejo", "Una carrera de mozos", "Una feria de productores"],
+    "answer": 0,
+    "explanation": "En una cata guiada un especialista propone los vinos y conduce la observación, el aroma y el sabor de cada uno."
+  },
+  {
+    "id": 70,
+    "category": "Gastronomía",
+    "difficulty": 3,
+    "question": "¿Cuál es la mejor temperatura para servir una picada de quesos?",
+    "options": ["Recién salida de la heladera", "A temperatura ambiente, retirada un rato antes", "Caliente al horno", "Congelada"],
+    "answer": 1,
+    "explanation": "Los quesos expresan mejor sus aromas y su textura cuando se sirven a temperatura ambiente, no recién sacados del frío."
+  },
+  {
+    "id": 71,
+    "category": "Maridajes",
+    "difficulty": 1,
+    "question": "¿Qué vino marida clásicamente con un asado de carnes rojas?",
+    "options": ["Un moscato dulce", "Un vino blanco de postre", "Un Malbec tinto", "Un vino naranja"],
+    "answer": 2,
+    "explanation": "El Malbec, con cuerpo y taninos amables, es el compañero clásico de las carnes rojas a la parrilla.",
+    "visual": "glass-tinto"
+  },
+  {
+    "id": 72,
+    "category": "Maridajes",
+    "difficulty": 2,
+    "question": "¿Cuál es el maridaje recomendado para un Torrontés salteño?",
+    "options": ["Carnes rojas con salsa barbacoa", "Chocolate amargo", "Quesos azules intensos", "Comidas especiadas y aromáticas"],
+    "answer": 3,
+    "explanation": "El Torrontés combina bien con cocinas especiadas: sus aromas florales y su frescura equilibran el picante.",
+    "visual": "glass-blanco"
+  },
+  {
+    "id": 73,
+    "category": "Maridajes",
+    "difficulty": 1,
+    "question": "¿Con qué se lleva mejor un vino espumoso bruto natural?",
+    "options": ["Con frituras y aperitivos salados", "Con un guiso de lentejas", "Con carne al horno bien cocida", "Con helado de chocolate"],
+    "answer": 0,
+    "explanation": "La burbuja y la acidez del espumoso limpian la boca y cortan la grasitud de las frituras.",
+    "visual": "glass-blanco"
+  },
+  {
+    "id": 74,
+    "category": "Maridajes",
+    "difficulty": 2,
+    "question": "¿Qué vino conviene para acompañar un pescado blanco a la plancha?",
+    "options": ["Un tinto con mucha madera", "Un blanco fresco y sin demasiada madera", "Un vino dulce de postre", "Un oporto"],
+    "answer": 1,
+    "explanation": "Los pescados blancos piden blancos frescos que no tapen su sabor delicado."
+  },
+  {
+    "id": 75,
+    "category": "Maridajes",
+    "difficulty": 2,
+    "question": "¿Qué vino tinto marida muy bien con un postre de chocolate amargo?",
+    "options": ["Un rosado dulce", "Un vino de aguja", "Un tinto con cuerpo y fruta madura", "Un blanco seco de acidez alta"],
+    "answer": 2,
+    "explanation": "Un tinto con cuerpo y notas de fruta madura acompaña al cacao intenso sin quedar chico.",
+    "visual": "chocolate"
+  },
+  {
+    "id": 76,
+    "category": "Maridajes",
+    "difficulty": 2,
+    "question": "¿Qué tipo de vino suele acompañar a un plato de pastas con salsa de tomate?",
+    "options": ["Un vino dulce natural", "Un espumoso dulce", "Un blanco con crianza prolongada", "Un tinto joven frutado y de acidez media"],
+    "answer": 3,
+    "explanation": "La acidez del tomate pide un vino con buena frescura y fruta, sin exceso de madera."
+  },
+  {
+    "id": 77,
+    "category": "Maridajes",
+    "difficulty": 3,
+    "question": "¿Qué maridaje se propone habitualmente para el sushi?",
+    "options": ["Un blanco con acidez o un espumoso", "Un vino dulce de postre", "Un tinto con mucha crianza", "Un vermut rojo"],
+    "answer": 0,
+    "explanation": "La acidez y la burbuja armonizan con el pescado crudo y el arroz, y limpian el paladar."
+  },
+  {
+    "id": 78,
+    "category": "Maridajes",
+    "difficulty": 3,
+    "question": "¿Qué vino es el maridaje clásico de un queso azul?",
+    "options": ["Un blanco seco muy joven", "Un vino dulce", "Un tinto muy ácido", "Un espumoso extra brut"],
+    "answer": 1,
+    "explanation": "Los vinos dulces, como un cosecha tardía o un licoroso, equilibran la sal y la intensidad del queso azul.",
+    "visual": "queso"
+  },
+  {
+    "id": 79,
+    "category": "Maridajes",
+    "difficulty": 2,
+    "question": "¿Qué vino queda bien con una picada de fiambres y quesos?",
+    "options": ["Un vino dulce de postre", "Un tinto de guarda muy maduro", "Un rosado o un tinto joven frutado", "Un vino de hielo"],
+    "answer": 2,
+    "explanation": "Las picadas se disfrutan con vinos frescos y frutados que no compitan con la variedad de sabores.",
+    "visual": "tabla"
+  },
+  {
+    "id": 80,
+    "category": "Maridajes",
+    "difficulty": 3,
+    "question": "¿Qué conviene elegir para acompañar un plato muy picante?",
+    "options": ["Un tinto con mucho alcohol y madera", "Un vino de postre fortificado", "Un tinto de guarda con taninos fuertes", "Un blanco aromático con algo de dulzor"],
+    "answer": 3,
+    "explanation": "El picante se lleva mejor con blancos aromáticos que tengan un punto dulce: el alcohol y la madera lo amplifican."
+  },
+  {
+    "id": 81,
+    "category": "Aromas",
+    "difficulty": 1,
+    "question": "¿Cómo se llaman los aromas que provienen directamente de la uva y de la fruta?",
+    "options": ["Aromas primarios", "Aromas secundarios", "Aromas terciarios", "Aromas de crianza"],
+    "answer": 0,
+    "explanation": "Los aromas primarios son varietales: ciruela, cítricos o flores, según la uva con la que se elaboró.",
+    "visual": "aroma"
+  },
+  {
+    "id": 82,
+    "category": "Aromas",
+    "difficulty": 3,
+    "question": "¿De qué etapa provienen los aromas secundarios de un vino?",
+    "options": ["De la crianza en barrica", "De la fermentación", "Del suelo del viñedo", "Del corcho"],
+    "answer": 1,
+    "explanation": "Los aromas secundarios surgen durante la fermentación, como las notas lácteas o de pan recién hecho."
+  },
+  {
+    "id": 83,
+    "category": "Aromas",
+    "difficulty": 2,
+    "question": "¿A qué se deben los aromas terciarios de un vino?",
+    "options": ["Al agregado de esencias", "A la uva de mesa", "A la crianza en madera y en botella", "Al frío del traslado"],
+    "answer": 2,
+    "explanation": "Los aromas terciarios aparecen con la crianza: vainilla, cuero, tabaco o fruta seca, entre otros.",
+    "visual": "barrel"
+  },
+  {
+    "id": 84,
+    "category": "Aromas",
+    "difficulty": 1,
+    "question": "¿Qué notas aromáticas son típicas de un Malbec?",
+    "options": ["Tomillo y lavanda", "Coco y ananá", "Pan tostado y manteca", "Ciruela, mora y violeta"],
+    "answer": 3,
+    "explanation": "El Malbec joven recuerda a frutos rojos y negros maduros y suele mostrar un rasgo floral de violeta.",
+    "visual": "aroma"
+  },
+  {
+    "id": 85,
+    "category": "Aromas",
+    "difficulty": 2,
+    "question": "¿Qué nota floral es característica del Torrontés?",
+    "options": ["La rosa y el jazmín", "El pino", "El tabaco", "El café"],
+    "answer": 0,
+    "explanation": "El Torrontés es un blanco muy aromático que recuerda a la rosa, al jazmín y a la uva moscatel.",
+    "visual": "aroma"
+  },
+  {
+    "id": 86,
+    "category": "Aromas",
+    "difficulty": 3,
+    "question": "¿Qué aromas aporta típicamente la crianza en roble?",
+    "options": ["Pimiento verde y pasto", "Vainilla, coco y notas tostadas", "Menta y eucalipto", "Anís e hinojo"],
+    "answer": 1,
+    "explanation": "La barrica de roble transfiere compuestos que recuerdan a la vainilla, el coco, el caramelo y el tostado.",
+    "visual": "barrel"
+  },
+  {
+    "id": 87,
+    "category": "Aromas",
+    "difficulty": 2,
+    "question": "¿Qué notas son típicas de un Cabernet Sauvignon?",
+    "options": ["Fruta blanca y miel", "Rosa y jazmín", "Pimiento, mora y cedro", "Plátano y chicle"],
+    "answer": 2,
+    "explanation": "El Cabernet Sauvignon suele mostrar frutos negros, un rasgo vegetal de pimiento y notas de cedro cuando cría en madera.",
+    "visual": "aroma"
+  },
+  {
+    "id": 88,
+    "category": "Aromas",
+    "difficulty": 1,
+    "question": "¿Qué aromas identifican a un Sauvignon Blanc joven?",
+    "options": ["Cuero y tabaco", "Chocolate y café", "Miel y pasas", "Notas herbáceas y cítricas"],
+    "answer": 3,
+    "explanation": "El Sauvignon Blanc se reconoce por sus notas verdes, cítricas y de fruta tropical fresca.",
+    "visual": "aroma"
+  },
+  {
+    "id": 89,
+    "category": "Aromas",
+    "difficulty": 3,
+    "question": "¿Cómo se llama el conjunto de aromas que un vino desarrolla con los años de crianza?",
+    "options": ["Bouquet", "Pruina", "Lágrima", "Cuerpo"],
+    "answer": 0,
+    "explanation": "El bouquet es el conjunto de aromas terciarios que aparecen con la crianza en madera y en botella."
+  },
+  {
+    "id": 90,
+    "category": "Aromas",
+    "difficulty": 3,
+    "question": "¿Qué defecto aromático se reconoce por un olor a cartón o corcho húmedo?",
+    "options": ["La reducción", "El olor a TCA, asociado al corcho", "La acidez volátil", "La fermentación maloláctica"],
+    "answer": 1,
+    "explanation": "El compuesto TCA, presente en algunos corchos, da un aroma a mojado o cartón húmedo conocido como olor a corcho.",
+    "visual": "cork"
+  },
+  {
+    "id": 91,
+    "category": "Historia vitivinícola",
+    "difficulty": 2,
+    "question": "¿En qué región del mundo se encontraron los restos de vino más antiguos conocidos?",
+    "options": ["La península itálica", "El valle del Nilo", "El Cáucaso, entre Georgia y Armenia", "La península ibérica"],
+    "answer": 2,
+    "explanation": "Los restos más antiguos de vino aparecen en el Cáucaso, con unos 8000 años de historia."
+  },
+  {
+    "id": 92,
+    "category": "Historia vitivinícola",
+    "difficulty": 1,
+    "question": "¿Qué pueblo de la Antigüedad difundió el cultivo de la vid por buena parte del Mediterráneo?",
+    "options": ["Los egipcios", "Los mongoles", "Los aztecas", "Los romanos"],
+    "answer": 3,
+    "explanation": "Los romanos expandieron la vitivinicultura por las tierras que conquistaron y dejaron técnicas que aún se reconocen."
+  },
+  {
+    "id": 93,
+    "category": "Historia vitivinícola",
+    "difficulty": 1,
+    "question": "¿Qué variedad traída por los españoles fue la base de los primeros viñedos de América?",
+    "options": ["La uva criolla", "El Merlot", "El Riesling", "El Sangiovese"],
+    "answer": 0,
+    "explanation": "La uva criolla, también conocida como Criolla Chica o Listán Prieto, llegó con los colonizadores españoles."
+  },
+  {
+    "id": 94,
+    "category": "Historia vitivinícola",
+    "difficulty": 2,
+    "question": "¿Qué orden religiosa impulsó los primeros viñedos de la región de Cuyo?",
+    "options": ["Los franciscanos", "Los jesuitas", "Los dominicos", "Los benedictinos"],
+    "answer": 1,
+    "explanation": "Los jesuitas plantaron viñas en Cuyo para la elaboración del vino de misa y para el consumo local."
+  },
+  {
+    "id": 95,
+    "category": "Historia vitivinícola",
+    "difficulty": 3,
+    "question": "¿Qué obra de transporte impulsó la vitivinicultura mendocina a fines del siglo XIX?",
+    "options": ["El canal de Panamá", "El puerto de Buenos Aires", "El ferrocarril", "El avión"],
+    "answer": 2,
+    "explanation": "La llegada del ferrocarril a Mendoza permitió llevar vinos al litoral y crecer como industria."
+  },
+  {
+    "id": 96,
+    "category": "Historia vitivinícola",
+    "difficulty": 3,
+    "question": "¿Qué organismo nacional argentino controla y fiscaliza la producción de vino?",
+    "options": ["El SENASA", "La AFIP", "El INTI", "El INV (Instituto Nacional de Vitivinicultura)"],
+    "answer": 3,
+    "explanation": "El INV es el organismo estatal que controla la vitivinicultura argentina: fiscaliza vinos, mostos y su origen."
+  },
+  {
+    "id": 97,
+    "category": "Historia vitivinícola",
+    "difficulty": 3,
+    "question": "¿Qué ola inmigratoria transformó la vitivinicultura argentina entre fines del siglo XIX y comienzos del XX?",
+    "options": ["La inmigración europea, principalmente italiana y española", "La inmigración asiática", "La inmigración africana", "La inmigración oceánica"],
+    "answer": 0,
+    "explanation": "La inmigración europea trajo oficios, viñas y bodegas, y consolidó la vitivinicultura argentina moderna."
+  },
+  {
+    "id": 98,
+    "category": "Historia vitivinícola",
+    "difficulty": 3,
+    "question": "¿Qué cepa francesa, promovida en el siglo XIX en Mendoza, resurgió en los años 90 como emblema argentino?",
+    "options": ["El Pinot Noir", "El Malbec", "El Merlot", "El Cabernet Franc"],
+    "answer": 1,
+    "explanation": "El Malbec fue impulsado en el siglo XIX por Sarmiento y Pouget, y décadas después se convirtió en la bandera del vino argentino."
+  },
+  {
+    "id": 99,
+    "category": "Historia vitivinícola",
+    "difficulty": 2,
+    "question": "¿En qué mes se celebra la Fiesta Nacional de la Vendimia en Mendoza?",
+    "options": ["Enero", "Julio", "Marzo", "Noviembre"],
+    "answer": 2,
+    "explanation": "La Fiesta Nacional de la Vendimia se celebra en marzo, al inicio de la cosecha en Mendoza."
+  },
+  {
+    "id": 100,
+    "category": "Historia vitivinícola",
+    "difficulty": 3,
+    "question": "¿Qué país europeo fue referencia histórica de la vitivinicultura y origen de cepas como el Malbec?",
+    "options": ["Alemania", "Escocia", "Polonia", "Francia"],
+    "answer": 3,
+    "explanation": "Francia es la referencia clásica del mundo del vino y el origen de cepas como el Malbec, el Cabernet Sauvignon o la Chardonnay."
+  },
+  {
+    "id": 101,
+    "category": "Curiosidades",
+    "difficulty": 1,
+    "question": "¿Para qué se usa un sacacorchos?",
+    "options": ["Para extraer el corcho de la botella", "Para cortar la cápsula", "Para airear el vino", "Para medir el alcohol"],
+    "answer": 0,
+    "explanation": "El sacacorchos es la herramienta que permite sacar el corcho entero y servir el vino sin que se rompa.",
+    "visual": "corkscrew"
+  },
+  {
+    "id": 102,
+    "category": "Curiosidades",
+    "difficulty": 1,
+    "question": "¿De qué madera se elaboran las barricas de vino?",
+    "options": ["Pino", "Roble", "Eucalipto", "Cedro"],
+    "answer": 1,
+    "explanation": "El roble, francés o americano, es la madera tradicional porque aporta aromas y permite una micro-oxigenación suave.",
+    "visual": "barrel"
+  },
+  {
+    "id": 103,
+    "category": "Curiosidades",
+    "difficulty": 2,
+    "question": "¿Cuántos litros tiene una barrica bordelesa estándar?",
+    "options": ["50 litros", "500 litros", "225 litros", "1000 litros"],
+    "answer": 2,
+    "explanation": "La barrica bordelesa de 225 litros equivale a 300 botellas y es el formato más usado en las bodegas.",
+    "visual": "barrel"
+  },
+  {
+    "id": 104,
+    "category": "Curiosidades",
+    "difficulty": 2,
+    "question": "¿Cuántas copas de 125 ml salen aproximadamente de una botella de 750 ml?",
+    "options": ["2 copas", "4 copas", "12 copas", "6 copas"],
+    "answer": 3,
+    "explanation": "Una botella de 750 ml rinde unas seis copas de 125 ml, la medida habitual de una degustación.",
+    "visual": "glass-tinto"
+  },
+  {
+    "id": 105,
+    "category": "Curiosidades",
+    "difficulty": 3,
+    "question": "¿Por qué se guardan las botellas con corcho acostadas?",
+    "options": ["Para que el corcho se mantenga húmedo y el cierre no se seque", "Para que el vino tome color", "Para que baje la acidez", "Para que no se vea la etiqueta"],
+    "answer": 0,
+    "explanation": "Con la botella acostada el vino humedece el corcho, que conserva su elasticidad y sella mejor.",
+    "visual": "cork"
+  },
+  {
+    "id": 106,
+    "category": "Curiosidades",
+    "difficulty": 3,
+    "question": "¿Qué diferencia aporta el roble americano frente al roble francés en la crianza?",
+    "options": ["Menos aromas y más acidez", "Notas más dulces y de coco", "Ninguna: son la misma madera", "Solo color verde"],
+    "answer": 1,
+    "explanation": "El roble americano suele dar notas más dulces y marcadas de coco y vainilla; el francés es más sutil y especiado.",
+    "visual": "barrel"
+  },
+  {
+    "id": 107,
+    "category": "Curiosidades",
+    "difficulty": 2,
+    "question": "¿Qué dos vinotecas se unieron para dar origen a Vino a Rodríguez?",
+    "options": ["La Cava de Rodríguez y Vinos del Oeste", "Copa y Corcho y Vino y Locura", "Tomo & Obligo y Vino y Psicodrama", "Bodega Rodríguez y Vinoteca Sur"],
+    "answer": 2,
+    "explanation": "Vino a Rodríguez nació de la unión de Tomo & Obligo y Vino y Psicodrama, dos vinotecas con la misma pasión."
+  },
+  {
+    "id": 108,
+    "category": "Curiosidades",
+    "difficulty": 2,
+    "question": "¿Cuál es el eslogan de Vino a Rodríguez?",
+    "options": ["El vino se disfruta", "Vino para todos", "La ruta del buen vino", "Sabemos de vino porque lo vivimos"],
+    "answer": 3,
+    "explanation": "'Sabemos de vino porque lo vivimos' resume la idea de Vino a Rodríguez: experiencia propia y vínculo con la gente."
+  },
+  {
+    "id": 109,
+    "category": "Curiosidades",
+    "difficulty": 3,
+    "question": "¿Qué actividad de Vino a Rodríguez cruza la degustación de vinos con la astrología?",
+    "options": ["12 Vinos, 12 Signos", "Vino a Cuento", "Vino al Mercado", "Mini Feria de Invierno"],
+    "answer": 0,
+    "explanation": "12 Vinos, 12 Signos propone una degustación en la que cada signo del zodíaco se lleva con un vino distinto."
+  },
+  {
+    "id": 110,
+    "category": "Curiosidades",
+    "difficulty": 3,
+    "question": "¿Qué es el vino naranja?",
+    "options": ["Un vino tinto mezclado con jugo de naranja", "Un vino blanco con maceración con pieles", "Un vino espumoso dulce", "Un vino fortificado de postre"],
+    "answer": 1,
+    "explanation": "El vino naranja se elabora como un blanco pero con maceración con los hollejos, y toma ese tono ambarino."
+  }
+]

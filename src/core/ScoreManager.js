@@ -1,9 +1,9 @@
 export function congratsMessage({ isRecord, position, score, previousBest = 0 }) {
   if (score <= 0) return '¡Buen intento! La próxima sale mejor.';
-  if (isRecord && previousBest > 0) return '¡Nuevo récord personal!';
+  if (isRecord && previousBest > 0) return '¡Salud! Nuevo récord personal.';
   if (isRecord) return '¡Inauguraste la tabla con tu marca!';
-  if (position === 1) return '¡Mejor puntuación de la bodega!';
-  if (position <= 3) return '¡Top 3 de la bodega!';
+  if (position === 1) return '¡Mejor puntuación de la feria!';
+  if (position <= 3) return '¡Top 3 de la feria!';
   return '¡Gran partida! Seguí sumando marcas.';
 }
 

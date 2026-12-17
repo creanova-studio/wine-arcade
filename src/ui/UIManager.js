@@ -298,7 +298,7 @@ export class UIManager {
   // -------------------------------------------------------------------------
   // Loading overlay
   // -------------------------------------------------------------------------
-  showLoading(title = 'WINE ARCADE') {
+  showLoading(title = 'Vino a Rodríguez') {
     this.hideLoading();
     this._loading = el('div', { class: 'loading-overlay' }, [
       el('div', { class: 'loading-card' }, [
@@ -593,7 +593,7 @@ export class UIManager {
         );
         const card = el('div', { class: 'records-card' }, [
           el('div', { class: 'records-head' }, [
-            el('div', { class: 'records-kicker', text: 'RANKING DE LA BODEGA' }),
+            el('div', { class: 'records-kicker', text: 'RANKING DE LA FERIA' }),
             el('h2', { class: 'records-title', text: 'RÉCORDS' }),
           ]),
           el('div', { class: 'records-total' }, [

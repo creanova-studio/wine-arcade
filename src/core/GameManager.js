@@ -3,6 +3,7 @@ import { SceneManager } from './SceneManager.js';
 import { InputManager } from './InputManager.js';
 import { AudioManager } from './AudioManager.js';
 import { ScoreManager } from './ScoreManager.js';
+import { Resources } from './Resources.js';
 import { UIManager } from '../ui/UIManager.js';
 import { GAMES, getGameMeta, loadGame } from '../games/index.js';
 import { createMenuScene } from '../scenes/MenuScene.js';
@@ -27,6 +28,7 @@ export class GameManager {
     this.module = null;
     this.menu = null;
     this.gameId = null;
+    this.runResources = new Resources();
     this.paused = false;
     this.errors = [];
     this._busy = false;
@@ -78,6 +80,9 @@ export class GameManager {
       assets: this.assets,
       ui: this.ui,
       games: GAMES,
+      get resources() {
+        return manager.runResources;
+      },
       get quality() {
         return manager.perf.level;
       },
@@ -256,6 +261,13 @@ export class GameManager {
       }
     }
     this._cleanups.clear();
+    const previousResources = this.runResources;
+    this.runResources = new Resources();
+    try {
+      previousResources.dispose();
+    } catch (err) {
+      this._reportError(err);
+    }
     this.sceneManager.setWorld(null);
     if (gameId) this.score.run = null;
   }
@@ -267,7 +279,7 @@ export class GameManager {
     if (this._busy) return;
     const meta = getGameMeta(id);
     if (!meta) {
-      this.ui.toast('Juego no disponible');
+      this.ui.toast('Estación no disponible');
       return;
     }
     this._busy = true;
@@ -288,7 +300,7 @@ export class GameManager {
       } catch (err) {
         this._reportError(err);
         this.ui.hideLoading();
-        this.ui.toast('No se pudo iniciar el juego');
+        this.ui.toast('No se pudo abrir la estación. Probá de nuevo.');
         this._leaveCurrent();
         this.state = 'menu';
         this._buildMenu(false);
@@ -341,7 +353,7 @@ export class GameManager {
     this.paused = true;
     const ok = await this.ui.confirm({
       title: '¿Salir de la partida?',
-      text: 'Se perderá el progreso de esta ronda.',
+      text: 'Se pierde el progreso de esta ronda.',
       confirmLabel: 'SALIR AL MENÚ',
       cancelLabel: 'SEGUIR JUGANDO',
     });
@@ -398,7 +410,7 @@ export class GameManager {
       };
     }
     if (this.state !== 'results') return;
-    result.gameTitle = module?.title || '';
+    result.gameTitle = module?.fullTitle || module?.title || '';
     result.accent = module?.accent || '#D6AD62';
     result.statsRows = Array.isArray(payload.rows) ? payload.rows : [];
     result.duration = duration;

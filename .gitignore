@@ -6,3 +6,4 @@ dist-check-*/
 .DS_Store
 .vite/
 .tmp-check-*/
+artifacts/
