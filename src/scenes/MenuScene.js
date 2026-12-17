@@ -52,7 +52,6 @@ const LAUNCH_DELAY = 0.45;
 // rendered plane heights cover the full visible frustum so no dark side bands
 // or letterbox bars appear at any aspect.
 const HILLS_DESIGN_WIDTH = 44;
-const FERIA_DESIGN_WIDTH = 30;
 const STAR_MAX_COUNT = 420;
 const STAR_MIN_COUNT = 60;
 
@@ -630,10 +629,9 @@ export function createMenuScene(ctx, handlers = {}) {
   // Parallax backdrop layers (T7 complete redesign)
   // Depth/value order:
   //   sky gradient + stars (z -18) -> moon/rays/haze (z -15) -> far rolling
-  //   hills (z -12) -> lit near vineyard hills (z -10.2) -> vivid feria
-  //   panorama (z -8.5) -> gold arch, banner, lanterns and garland bulbs
-  //   (z -6.5) -> anchored 3D cart/barrels/crates/lantern posts (z -5..-3.4)
-  //   -> foreground vine clusters framing the corners (z 0.6).
+  //   hills (z -12) -> layered vineyard rows (z -10.2) -> timber trellis,
+  //   banner and restrained warm lights (z -6.5) -> anchored harvest props
+  //   (z -5..-3.4) -> leaf framing at the screen edges (z 0.6).
   // Every plane is fitted to the live camera bounds at its own depth on
   // resize, so 16:9 / 21:9 / square never show dark side bands or letterbox.
   // -------------------------------------------------------------------------
@@ -920,32 +918,14 @@ export function createMenuScene(ctx, handlers = {}) {
   hillsLayer.add(nearHills);
   addLayer(hillsLayer, 0.16, 0.55);
 
-  // 4. Feria panorama: stalls, gazebo, ferris wheels, bunting, warm windows.
-  const feriaLayer = new THREE.Group();
-  const feriaPlane = new THREE.Mesh(
-    reg(new THREE.PlaneGeometry(1, 1)),
-    reg(
-      new THREE.MeshBasicMaterial({
-        map: tex('menuFeria'),
-        transparent: true,
-        depthWrite: false,
-        fog: false,
-        toneMapped: false,
-      }),
-    ),
-  );
-  feriaPlane.position.set(0, -5.75, -8.5);
-  feriaPlane.renderOrder = -9;
-  feriaPlane.frustumCulled = false;
-  feriaLayer.add(feriaPlane);
-  addLayer(feriaLayer, 0.2, 0.72);
+  // 4. Omit the old feria mural to open the existing layered vineyard view.
 
-  // 5. Gold festival arch + banner + hanging lanterns + bulb garlands.
+  // 5. Timber vineyard trellis + official banner + hanging lanterns and lights.
   const archLayer = new THREE.Group();
   const archZ = -6.5;
   const postGeo = reg(new THREE.CylinderGeometry(0.17, 0.22, 7.8, 10));
   const bandGeo = reg(new THREE.CylinderGeometry(0.25, 0.27, 0.3, 12));
-  const woodArchMat = Materials.wood();
+  const woodArchMat = Materials.woodDark();
   const goldArchMat = Materials.gold();
   const vineWrap = (() => {
     const pts = [];
@@ -987,13 +967,14 @@ export function createMenuScene(ctx, handlers = {}) {
     leaf.rotation.z = sx * -0.6;
     archLayer.add(leaf);
   }
-  const archCurve = new THREE.QuadraticBezierCurve3(
-    new THREE.Vector3(-3.3, -1.5, archZ),
-    new THREE.Vector3(0, -0.15, archZ),
-    new THREE.Vector3(3.3, -1.5, archZ),
-  );
-  const archBeam = new THREE.Mesh(reg(new THREE.TubeGeometry(archCurve, 28, 0.15, 8, false)), goldArchMat);
+  const archBeam = new THREE.Mesh(reg(new THREE.BoxGeometry(6.9, 0.24, 0.34)), woodArchMat);
+  archBeam.position.set(0, -0.38, archZ);
   archLayer.add(archBeam);
+  const archCurve = new THREE.QuadraticBezierCurve3(
+    new THREE.Vector3(-3.3, -0.38, archZ),
+    new THREE.Vector3(0, -0.92, archZ),
+    new THREE.Vector3(3.3, -0.38, archZ),
+  );
 
   const banner = new THREE.Mesh(
     reg(new THREE.PlaneGeometry(4.3, 1.075)),
@@ -1015,7 +996,7 @@ export function createMenuScene(ctx, handlers = {}) {
   const wireGeo = reg(new THREE.CylinderGeometry(0.014, 0.014, 0.72, 4));
   for (const lx of [-1.95, 1.95]) {
     const t = (lx / 3.3 + 1) / 2;
-    const yOnCurve = (1 - t) * (1 - t) * -1.5 + 2 * (1 - t) * t * -0.15 + t * t * -1.5;
+    const yOnCurve = archCurve.getPoint(t).y;
     const lantern = createLantern();
     lantern.scale.setScalar(0.72);
     lantern.position.set(lx, yOnCurve - 1.18, archZ + 0.24);
@@ -1201,29 +1182,14 @@ export function createMenuScene(ctx, handlers = {}) {
     addAnchored(stack, { z: -3.8, fx: 0.8, y: -5.15 });
   }
 
-  // Left/right lantern posts framing the fair.
-  function makeLanternPost() {
-    const g = new THREE.Group();
-    const post = new THREE.Mesh(reg(new THREE.CylinderGeometry(0.055, 0.08, 2.9, 8)), Materials.woodDark());
-    post.position.y = 1.45;
-    g.add(post);
-    const arm = new THREE.Mesh(reg(new THREE.CylinderGeometry(0.035, 0.035, 0.72, 8)), Materials.woodDark());
-    arm.rotation.z = Math.PI / 2;
-    arm.position.set(-0.32, 2.84, 0);
-    g.add(arm);
-    const lantern = createLantern();
-    lantern.scale.setScalar(0.62);
-    lantern.position.set(-0.62, 2.42, 0);
-    g.add(lantern);
-    const glow = backdropGlow(0xffc46a, 1.9, 0.5);
-    glow.position.set(-0.62, 2.42, -0.06);
-    g.add(glow);
-    return g;
-  }
+  // Mid-depth vine posts make the grape clusters read as tended fruit on
+  // trained vines, rather than decorative objects suspended in the sky.
   {
-    const postL = makeLanternPost();
+    const postL = createVinePost();
+    postL.scale.setScalar(1.2);
     addAnchored(postL, { z: -3.4, fx: -0.85, y: -4.9 });
-    const postR = makeLanternPost();
+    const postR = createVinePost();
+    postR.scale.setScalar(1.2);
     postR.rotation.y = Math.PI;
     addAnchored(postR, { z: -3.4, fx: 0.85, y: -4.9 });
   }
@@ -1244,8 +1210,8 @@ export function createMenuScene(ctx, handlers = {}) {
   }
   addLayer(propsLayer, 0.3, 1.25);
 
-  // 7. Foreground vine leaves + grape clusters framing the corners. They stay
-  // behind the station cards (z < CARD_Z) and behind the hero logo (HERO_Z).
+  // 7. Foreground vine leaves frame the open landscape without oversized
+  // unsupported grape bunches in the upper corners.
   const fgLayer = new THREE.Group();
   const fgItems = [];
   function addFgGroup(group, { z, fx, fy, phase = 0 }) {
@@ -1266,49 +1232,26 @@ export function createMenuScene(ctx, handlers = {}) {
   }
   const midribGeo = reg(new THREE.CylinderGeometry(0.012, 0.032, 0.8, 5));
   {
-    // Left upper cluster (red grapes + leaves).
+    // Leaf-only corner sprays keep the framing organic; visible fruit stays on
+    // the trellis, cart and crates where its support is clear.
     const g = new THREE.Group();
-    const cluster = createWineObject('grapes-red');
-    cluster.scale.setScalar(0.78);
-    cluster.rotation.z = 0.28;
-    g.add(cluster);
     leafAt(g, 'green', 0.1, 0.62, 0.08, 0.98, 0.5);
     leafAt(g, 'green', 0.42, 0.22, 0.16, 0.78, -0.5, 0.3);
     leafAt(g, 'green', -0.26, -0.36, 0.12, 0.7, 2.3, -0.2);
-    const glow = backdropGlow(0xffcf8a, 1.3, 0.4);
-    glow.position.set(0.15, 0.2, -0.08);
-    g.add(glow);
     addFgGroup(g, { z: 0.62, fx: -0.9, fy: 0.52, phase: 0.4 });
 
-    // Right upper cluster (white/green grapes + leaves).
     const g2 = new THREE.Group();
-    const cluster2 = createWineObject('grapes-white');
-    cluster2.scale.setScalar(0.74);
-    cluster2.rotation.z = -0.26;
-    g2.add(cluster2);
     leafAt(g2, 'green', -0.1, 0.6, 0.08, 0.95, -0.5);
     leafAt(g2, 'green', -0.4, 0.18, 0.16, 0.74, 0.5, -0.3);
     leafAt(g2, 'dry', 0.3, -0.34, 0.12, 0.64, 2.2, 0.25);
-    const glow2 = backdropGlow(0xffdca0, 1.25, 0.36);
-    glow2.position.set(-0.12, 0.18, -0.08);
-    g2.add(glow2);
     addFgGroup(g2, { z: 0.66, fx: 0.9, fy: 0.48, phase: 2.2 });
 
-    // Lower-left / lower-right leaves + small clusters.
     const gl = new THREE.Group();
-    const cl = createWineObject('grapes-red');
-    cl.scale.setScalar(0.5);
-    cl.rotation.z = 0.45;
-    gl.add(cl);
     leafAt(gl, 'green', 0.24, 0.32, 0.06, 0.72, 0.7);
     leafAt(gl, 'dry', -0.2, 0.18, 0.1, 0.58, 2.0, 0.2);
     addFgGroup(gl, { z: 0.66, fx: -0.88, fy: -0.62, phase: 3.1 });
 
     const gr = new THREE.Group();
-    const cr = createWineObject('grapes-white');
-    cr.scale.setScalar(0.48);
-    cr.rotation.z = -0.4;
-    gr.add(cr);
     leafAt(gr, 'green', -0.22, 0.34, 0.06, 0.7, -0.6);
     leafAt(gr, 'green', 0.18, 0.14, 0.12, 0.54, -2.0, 0.25);
     addFgGroup(gr, { z: 0.6, fx: 0.88, fy: -0.58, phase: 4.4 });
@@ -1361,13 +1304,8 @@ export function createMenuScene(ctx, handlers = {}) {
 
     const bNear = planeBounds(camera, -10.2);
     const nearW = HILLS_DESIGN_WIDTH * backdropCoverScale(bNear.width * 1.06, HILLS_DESIGN_WIDTH);
-    nearHills.position.set(bNear.cx, -6.9, -10.2);
-    nearHills.scale.set(nearW, 10.5, 1);
-
-    const bFeria = planeBounds(camera, -8.5);
-    const feriaW = FERIA_DESIGN_WIDTH * backdropCoverScale(bFeria.width * 1.06, FERIA_DESIGN_WIDTH);
-    feriaPlane.position.set(bFeria.cx, -5.75, -8.5);
-    feriaPlane.scale.set(feriaW, 11.25, 1);
+    nearHills.position.set(bNear.cx, -5.0, -10.2);
+    nearHills.scale.set(nearW, 15, 1);
 
     for (const item of anchored) {
       const b = planeBounds(camera, item.z);
@@ -2282,8 +2220,8 @@ export function createMenuScene(ctx, handlers = {}) {
       }
     }
 
-    // Background motion: twinkling stars/garland, swaying god rays, lanterns
-    // and foreground grape clusters, plus the station-view scrim fade.
+    // Background motion: twinkling stars/trellis lights, swaying god rays and
+    // edge leaves, plus the station-view scrim fade.
     stars.rotation.z = elapsed * 0.004;
     starMat.opacity = 0.78 + Math.sin(elapsed * 0.8) * 0.12;
     moonHalo.material.opacity = 0.38 + Math.sin(elapsed * 0.65) * 0.06;
