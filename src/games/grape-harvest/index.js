@@ -166,6 +166,7 @@ export default {
     let state = createRunState();
 
     let backdrop = null;
+    let horizonGlow = null;
     let table = null;
     let barrelL = null;
     let barrelR = null;
@@ -176,6 +177,8 @@ export default {
     let basket = null;
     let ring = null;
     let ringMat = null;
+    let catchGuide = null;
+    let catchGuideMat = null;
     let particles = null;
     let physics = null;
     let basketBody = null;
@@ -215,13 +218,27 @@ export default {
     const backdropGeo = new THREE.PlaneGeometry(1, 1);
     const backdropMat = new THREE.MeshBasicMaterial({
       map: tex('vineyard'),
-      color: 0x8e8189,
+      color: 0xa79892,
       depthWrite: false,
     });
     backdrop = new THREE.Mesh(backdropGeo, backdropMat);
     backdrop.renderOrder = -10;
     scene.add(backdrop);
     register(backdropGeo, backdropMat);
+
+    const horizonGlowMat = new THREE.SpriteMaterial({
+      map: tex('glow'),
+      color: 0xff8050,
+      transparent: true,
+      opacity: 0.22,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    horizonGlow = new THREE.Sprite(horizonGlowMat);
+    horizonGlow.renderOrder = -9;
+    scene.add(horizonGlow);
+    register(horizonGlowMat);
 
     const tableGeo = new THREE.BoxGeometry(1, 1, 0.5);
     table = new THREE.Mesh(tableGeo, Materials.woodDark());
@@ -287,18 +304,34 @@ export default {
     const ringGeo = new THREE.PlaneGeometry(1, 1);
     ringMat = new THREE.MeshBasicMaterial({
       map: tex('ring'),
-      color: 0xffd88a,
+      color: 0xffd36b,
       transparent: true,
-      opacity: 0.42,
+      opacity: 0.56,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
     ring = new THREE.Mesh(ringGeo, ringMat);
-    ring.scale.set(2.3, 0.86, 1);
-    ring.position.z = -0.7;
+    ring.scale.set(2.45, 0.96, 1);
+    ring.position.z = -0.52;
     ring.renderOrder = 1;
     scene.add(ring);
     register(ringGeo, ringMat);
+
+    const catchGuideGeo = new THREE.RingGeometry(0.45, 0.49, 56);
+    catchGuideMat = new THREE.MeshBasicMaterial({
+      color: 0xffe8ad,
+      transparent: true,
+      opacity: 0.62,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    catchGuide = new THREE.Mesh(catchGuideGeo, catchGuideMat);
+    catchGuide.scale.set(2.45, 0.96, 1);
+    catchGuide.position.set(0, basketY - 0.44, -0.36);
+    catchGuide.renderOrder = 2;
+    scene.add(catchGuide);
+    register(catchGuideGeo, catchGuideMat);
 
     // One pooled particle system for juice, sparkles and warnings.
     particles = new ParticleSystem({
@@ -400,7 +433,8 @@ export default {
     layoutReady = true;
     applyLayout();
     basket.position.set(0, basketY, 0);
-    ring.position.set(0, basketY - 0.44, -0.7);
+    ring.position.set(0, basketY - 0.44, -0.52);
+    catchGuide.position.set(0, basketY - 0.44, -0.36);
 
     // ---------------------------------------------------------------------
     // Functions (hoisted so the world object above can reference them)
@@ -410,6 +444,9 @@ export default {
       const bBack = ctx.bounds(-6);
       backdrop.scale.set(bBack.width * 1.06, bBack.height * 1.06, 1);
       backdrop.position.set(bBack.cx, bBack.cy, -6);
+
+      horizonGlow.scale.set(bounds.width * 1.35, bounds.height * 0.34, 1);
+      horizonGlow.position.set(bounds.cx, bounds.bottom + bounds.height * 0.31, -5.7);
 
       table.position.set(bounds.cx, bounds.bottom + 0.42, -1.4);
       table.scale.set(bounds.width * 1.35, 0.75, 1);
@@ -819,8 +856,10 @@ export default {
         BASKET_SCALE * (1 - 0.09 * squash),
         BASKET_SCALE,
       );
-      ring.position.set(basketX, basketY - 0.44, -0.7);
-      ringMat.opacity = 0.34 + 0.1 * Math.sin(tNow * 2.1);
+      ring.position.set(basketX, basketY - 0.44, -0.52);
+      ringMat.opacity = 0.46 + 0.12 * Math.sin(tNow * 2.1);
+      catchGuide.position.set(basketX, basketY - 0.44, -0.36);
+      catchGuideMat.opacity = 0.52 + 0.12 * Math.sin(tNow * 2.1 + 0.6);
 
       // Fixed-step physics (max 3 substeps per frame, timeScaled dt).
       // Skipped entirely while idling with nothing in the air.
