@@ -89,6 +89,10 @@ export class SceneManager {
     this.renderer.setSize(w, h, false);
     this.postfx.setSize(w, h, pr);
     const info = { width: w, height: h, aspect: w / h, pixelRatio: pr };
+    if (this.world?.camera) {
+      this.world.camera.aspect = w / h;
+      this.world.camera.updateProjectionMatrix();
+    }
     this.world?.onResize?.(w, h, info);
   }
 

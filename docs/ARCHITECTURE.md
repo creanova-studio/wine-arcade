@@ -56,7 +56,7 @@ export default {
       bloomStrength: 1,            // optional multiplier (default 1)
       environmentIntensity: 0.45,  // optional (default 0.45)
       update(dt, elapsed) { /* gameplay simulation; dt is already scaled by timeScale */ },
-      onResize(w, h, info) {},     // optional
+      onResize(w, h, info) {},     // optional: SceneManager already updated camera.aspect; re-layout your UI/objects here
       onQuality(level, settings) {}, // optional: level 0=high,1=medium,2=low,3=minimal; settings.particles is a 0.3..1 scale
     });
     // Return the game instance:

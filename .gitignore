@@ -5,3 +5,4 @@ dist-check-*/
 *.log
 .DS_Store
 .vite/
+.tmp-check-*/
