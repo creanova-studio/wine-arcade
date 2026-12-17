@@ -113,8 +113,9 @@ export default {
     scene.add(backdrop);
 
     // Warm string lights (guirnaldas) across the top of the playfield.
-    const bulbGeo = own(new THREE.SphereGeometry(0.07, 8, 6));
+    const bulbGeo = own(new THREE.SphereGeometry(0.075, 12, 8));
     const bulbMat = own(new THREE.MeshBasicMaterial({ color: 0xffe2a8, toneMapped: false }));
+    const bulbTints = [0xffffff, 0xf0bd69, 0xfff0d7].map((color) => new THREE.Color(color));
     const garlandSprites = [];
     const garlands = [
       { xa: -5.8, xb: 5.8, y: 5.35, sag: 1.05, z: -1.9, count: 15 },
@@ -132,7 +133,7 @@ export default {
       const wireGeo = own(new THREE.BufferGeometry());
       wireGeo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
       const wireMat = own(
-        new THREE.LineBasicMaterial({ color: 0x2a0a16, transparent: true, opacity: 0.9 }),
+        new THREE.LineBasicMaterial({ color: 0x442026, transparent: true, opacity: 0.68 }),
       );
       scene.add(new THREE.Line(wireGeo, wireMat));
 
@@ -140,26 +141,32 @@ export default {
       const m = new THREE.Matrix4();
       for (let i = 0; i < g.count; i++) {
         const t = (i + 0.5) / g.count;
-        m.makeTranslation(
+        const bulbScale = 0.88 + (i % 3) * 0.08;
+        m.makeScale(bulbScale, bulbScale, bulbScale);
+        m.setPosition(
           g.xa + (g.xb - g.xa) * t,
           g.y - Math.sin(Math.PI * t) * g.sag - 0.05,
           g.z,
         );
+        const tintOffset = g.z > -2.5 ? 0 : 1;
         inst.setMatrixAt(i, m);
+        inst.setColorAt(i, bulbTints[(i + tintOffset) % bulbTints.length]);
       }
       inst.instanceMatrix.needsUpdate = true;
+      if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
       scene.add(inst);
 
+      const glowBase = g.z > -2.5 ? 0.95 : 0.72;
       for (let i = 0; i < 3; i++) {
         const t = (i + 0.5) / 3;
-        const sprite = createGlowSprite(0xffd88a, 0.9);
+        const sprite = createGlowSprite(0xffd88a, glowBase);
         sprite.position.set(
           g.xa + (g.xb - g.xa) * t,
           g.y - Math.sin(Math.PI * t) * g.sag,
           g.z + 0.08,
         );
         scene.add(sprite);
-        garlandSprites.push({ sprite, phase: i * 2.1 + g.z, base: 0.9 });
+        garlandSprites.push({ sprite, phase: i * 2.1 + g.z, base: glowBase });
       }
     }
 
