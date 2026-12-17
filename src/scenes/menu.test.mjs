@@ -2,11 +2,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   computeMenuLayout,
+  computeHeroLayout,
   hitTestStation,
   parallaxOffset,
   attractCameraTarget,
   attractSequence,
   wrapCountLines,
+  nextMenuView,
+  backdropCoverScale,
+  MENU_MAX_STATION_WIDTH,
+  heroLogoFit,
+  HERO_LOGO_ASPECT,
+  rankingRows,
+  progressLabel,
+  playedScoreLabel,
 } from './menuLogic.js';
 
 const BOUNDS_9_16 = {
@@ -93,6 +102,47 @@ test('hitTestStation: returns the station under the point and -1 outside', () =>
   assert.equal(hitTestStation(layout, s0.x, BOUNDS_9_16.bottom), -1);
 });
 
+test('computeHeroLayout: hero-only view keeps a large medallion in the upper band and a play band at the bottom', () => {
+  const layout = computeHeroLayout(BOUNDS_9_16);
+  assert.ok(layout.hero.width > 0);
+  assert.ok(layout.hero.width <= BOUNDS_9_16.width * 0.92 + 1e-6);
+  assert.ok(layout.hero.centerY > 0 && layout.hero.centerY < BOUNDS_9_16.top);
+  const heroBottom = layout.hero.centerY - layout.hero.height / 2;
+  assert.ok(heroBottom >= BOUNDS_9_16.bottom);
+  assert.ok(layout.footerTop <= heroBottom);
+  assert.ok(layout.footerTop > BOUNDS_9_16.bottom);
+  // the hero-only medallion is at least as wide as the compact station-list one
+  assert.ok(layout.hero.width >= computeMenuLayout(BOUNDS_9_16).hero.width);
+
+  const off = computeHeroLayout({ left: 1, right: 7, bottom: -6, top: 6, width: 6, height: 12, cx: 4 });
+  assert.ok(off.hero.centerY > 0);
+  assert.ok(off.hero.width <= 6 * 0.92 + 1e-6);
+  assert.ok(off.footerTop <= off.hero.centerY - off.hero.height / 2);
+  // zero / missing bounds stay finite
+  const empty = computeHeroLayout(null);
+  assert.ok(Number.isFinite(empty.hero.centerY) && Number.isFinite(empty.footerTop));
+});
+
+test('nextMenuView: hero -> player -> stations -> playing -> results and back, idle/attract force hero', () => {
+  assert.equal(nextMenuView('boot', 'boot'), 'hero');
+  assert.equal(nextMenuView('hero', 'play'), 'player');
+  assert.equal(nextMenuView('player', 'confirm'), 'stations');
+  assert.equal(nextMenuView('player', 'cancel'), 'hero');
+  assert.equal(nextMenuView('stations', 'start'), 'playing');
+  assert.equal(nextMenuView('playing', 'finish'), 'results');
+  assert.equal(nextMenuView('results', 'replay'), 'playing');
+  assert.equal(nextMenuView('results', 'switch'), 'stations');
+  assert.equal(nextMenuView('results', 'end'), 'hero');
+  assert.equal(nextMenuView('stations', 'attract'), 'hero');
+  assert.equal(nextMenuView('hero', 'attract'), 'hero');
+  for (const state of ['hero', 'player', 'stations', 'results']) {
+    assert.equal(nextMenuView(state, 'idle'), 'hero', `idle from ${state}`);
+  }
+  // unknown state/event stays stable
+  assert.equal(nextMenuView('nope', 'nope'), 'hero');
+  assert.equal(nextMenuView('stations', 'nope'), 'stations');
+});
+
 test('parallaxOffset: sign and scale per layer factor', () => {
   assert.deepEqual(parallaxOffset(1, 0, 2, 1), { x: -2, y: 0 });
   assert.deepEqual(parallaxOffset(0, 1, 2, 1), { x: 0, y: 1.2 });
@@ -161,4 +211,178 @@ test('wrapCountLines: counts wrapped lines for canvas text', () => {
   assert.equal(wrapCountLines('a b c d', 1), 4);
   // trailing/multiple spaces are ignored
   assert.equal(wrapCountLines('  dos   palabras  ', 30), 1);
+});
+
+test('computeMenuLayout: wide 16:9 bounds cap and centre the station column (4K landscape)', () => {
+  const WIDE = {
+    left: -11.04,
+    right: 11.04,
+    bottom: -6.21,
+    top: 6.21,
+    width: 22.08,
+    height: 12.42,
+    cx: 0,
+    cy: 0,
+  };
+  const portrait = computeMenuLayout(BOUNDS_9_16);
+  const wide = computeMenuLayout(WIDE);
+  assert.equal(wide.stations.length, 5);
+  const portraitAspect = portrait.stations[0].width / portrait.stations[0].height;
+  for (const s of wide.stations) {
+    // capped to design width, never stretched across the full 22-unit plane
+    assert.ok(s.width <= MENU_MAX_STATION_WIDTH + 1e-6, `station width ${s.width} exceeds cap`);
+    assert.ok(s.width > 6, `station width ${s.width} collapsed`);
+    assert.ok(Math.abs(s.x) < 1e-6, 'wide station column is centred');
+    assert.ok(s.x - s.width / 2 >= WIDE.left && s.x + s.width / 2 <= WIDE.right);
+    // card silhouette keeps its portrait aspect (no gross horizontal stretch)
+    const aspect = s.width / s.height;
+    assert.ok(aspect <= 5.1, `station aspect ${aspect} is stretched`);
+    assert.ok(Math.abs(aspect - portraitAspect) <= 0.35, `aspect drift ${aspect} vs ${portraitAspect}`);
+    assert.ok(hitTestStation(wide, s.x, s.y) === s.index);
+  }
+  for (let i = 0; i < wide.stations.length - 1; i++) {
+    const above = wide.stations[i];
+    const below = wide.stations[i + 1];
+    assert.ok(above.y - above.height / 2 > below.y + below.height / 2);
+  }
+  const first = wide.stations[0];
+  assert.ok(wide.hero.centerY - wide.hero.height / 2 >= first.y + first.height / 2);
+  const last = wide.stations[4];
+  assert.ok(wide.footerTop <= last.y - last.height / 2);
+});
+
+test('computeMenuLayout: off-centre wide bounds keep the capped column on cx', () => {
+  const bounds = { left: 2, right: 24.08, bottom: -6.21, top: 6.21, width: 22.08, height: 12.42, cx: 13.04 };
+  const layout = computeMenuLayout(bounds, 4);
+  assert.equal(layout.stations.length, 4);
+  for (const s of layout.stations) {
+    assert.ok(s.width <= MENU_MAX_STATION_WIDTH + 1e-6);
+    assert.ok(Math.abs(s.x - 13.04) < 1e-6);
+    assert.ok(s.x - s.width / 2 >= bounds.left && s.x + s.width / 2 <= bounds.right);
+  }
+});
+
+test('computeMenuLayout: portrait 1080x1920 station width is unchanged (pixel-exact) and compact hero sits above', () => {
+  const layout = computeMenuLayout(BOUNDS_9_16);
+  assert.ok(Math.abs(layout.stations[0].width - BOUNDS_9_16.width * 0.9) < 1e-9);
+  // compact station-view logo is smaller than the hero-only medallion
+  const heroOnly = computeHeroLayout(BOUNDS_9_16);
+  assert.ok(layout.hero.width <= 2.8 + 1e-6);
+  assert.ok(layout.hero.width < heroOnly.hero.width);
+  // its top band leaves room below the header and above the first card
+  assert.ok(layout.hero.centerY + layout.hero.height / 2 <= BOUNDS_9_16.top);
+  assert.ok(layout.hero.centerY > layout.stations[0].y);
+});
+
+test('computeHeroLayout: wide and tall bounds cap the medallion and keep finite bands', () => {
+  const wide = computeHeroLayout({
+    left: -11.04,
+    right: 11.04,
+    bottom: -6.21,
+    top: 6.21,
+    width: 22.08,
+    height: 12.42,
+    cx: 0,
+  });
+  assert.ok(wide.hero.width <= 6.2 + 1e-6);
+  assert.ok(wide.hero.width > 5.5);
+  assert.ok(wide.hero.centerY > 0 && wide.hero.centerY < 6.21);
+  assert.ok(wide.footerTop < wide.hero.centerY - wide.hero.height / 2);
+
+  const tall = computeHeroLayout({ left: -2.5, right: 2.5, bottom: -7, top: 7, width: 5, height: 14, cx: 0 });
+  assert.ok(tall.hero.width <= 5 * 0.92 + 1e-6);
+  assert.ok(tall.hero.width <= 6.2 + 1e-6);
+  assert.ok(Number.isFinite(tall.hero.centerY) && Number.isFinite(tall.footerTop));
+  assert.ok(tall.footerTop < tall.hero.centerY - tall.hero.height / 2);
+
+  const square = computeHeroLayout({ left: -6.21, right: 6.21, bottom: -6.21, top: 6.21, width: 12.42, height: 12.42, cx: 0 });
+  assert.ok(square.hero.width <= 6.2 + 1e-6);
+  assert.ok(square.hero.centerY - square.hero.height / 2 >= -6.21);
+});
+
+test('backdropCoverScale: panorama stays 1:1 when it fits and grows to cover wide layers', () => {
+  // Portrait/normal landscape widths fit inside the designed panorama: no stretch.
+  assert.equal(backdropCoverScale(12.6, 42), 1);
+  assert.equal(backdropCoverScale(39.7, 42), 1);
+  assert.equal(backdropCoverScale(19.5, 30), 1);
+  // Ultrawide visible width beyond the design width scales up to cover (no side bands).
+  const ultrawide = backdropCoverScale(52.2, 42);
+  assert.ok(ultrawide >= 52.2 / 42 - 1e-9);
+  assert.ok(ultrawide > 1.2);
+  assert.ok(backdropCoverScale(25.6, 30) === 1, 'feria fits 21:9 slice');
+  assert.ok(backdropCoverScale(40, 30) >= 40 / 30 - 1e-9);
+  // Invalid input degrades to identity, never NaN.
+  assert.equal(backdropCoverScale(null, 42), 1);
+  assert.equal(backdropCoverScale(10, 0), 1);
+  assert.equal(backdropCoverScale(undefined, undefined), 1);
+});
+
+test('heroLogoFit keeps the logo lockup inside the hero medallion circle', () => {
+  const radius = 1.28;
+  const fit = heroLogoFit(radius);
+  // Aspect ratio of the official lockup is preserved.
+  assert.ok(Math.abs(fit.width / fit.height - HERO_LOGO_ASPECT) < 1e-9);
+  // Never wider than the 78% of the medallion diameter budget.
+  assert.ok(fit.width <= 2 * radius * 0.78 + 1e-9);
+  assert.ok(fit.width > 2 * radius * 0.6, 'logo stays legible, not tiny');
+  // Every corner of the plane stays inside the medallion circle.
+  assert.ok(Math.hypot(fit.width / 2, fit.height / 2) < radius);
+  // Scales monotonically with the medallion size (compact stations hero, 4K).
+  const double = heroLogoFit(radius * 2);
+  assert.ok(Math.abs(double.width - fit.width * 2) < 1e-9);
+  // Degenerate input still yields a finite, positive plane.
+  const fallback = heroLogoFit(0);
+  assert.ok(fallback.width > 0 && Number.isFinite(fallback.height));
+});
+
+test('rankingRows: sanitises the player leaderboard into positioned rows with a safe limit', () => {
+  const board = [
+    { name: 'ANA', total: 707, runs: 4 },
+    { name: 'BETO', total: 60 },
+    { name: '  ', total: -5 },
+  ];
+  assert.deepEqual(rankingRows(board), [
+    { pos: 1, name: 'ANA', total: 707 },
+    { pos: 2, name: 'BETO', total: 60 },
+    { pos: 3, name: 'Jugador', total: 0 },
+  ]);
+  assert.deepEqual(rankingRows(board, 2), [
+    { pos: 1, name: 'ANA', total: 707 },
+    { pos: 2, name: 'BETO', total: 60 },
+  ]);
+  assert.deepEqual(rankingRows(board, 0), []);
+  // Invalid/blank entries are skipped and do not consume positions.
+  assert.deepEqual(
+    rankingRows([null, { name: 'Carla', total: '120.4' }, 'x', { player: 'DANI', total: Infinity }], 8),
+    [
+      { pos: 1, name: 'Carla', total: 120 },
+      { pos: 2, name: 'DANI', total: 0 },
+    ],
+  );
+  assert.deepEqual(rankingRows(null), []);
+  assert.deepEqual(rankingRows('nope', 5), []);
+  // Non-finite limit falls back to the default cap of 8.
+  const many = Array.from({ length: 12 }, (_, i) => ({ name: `P${i}`, total: 12 - i }));
+  assert.equal(rankingRows(many, NaN).length, 8);
+  assert.equal(rankingRows(many).length, 8);
+});
+
+test('progressLabel: formats played/total progress and clamps invalid counts', () => {
+  assert.equal(progressLabel({ played: 2, total: 5 }), '2/5');
+  assert.equal(progressLabel({ played: 0, total: 5 }), '0/5');
+  assert.equal(progressLabel({ played: 5, total: 5 }), '5/5');
+  assert.equal(progressLabel({ played: 9, total: 5 }), '5/5');
+  assert.equal(progressLabel({ played: -2, total: 5 }), '0/5');
+  assert.equal(progressLabel(null), '0/0');
+  assert.equal(progressLabel({ played: 3 }), '0/0');
+  assert.equal(progressLabel({ played: '2', total: '5' }), '2/5');
+});
+
+test('playedScoreLabel: builds the played-card score pill text from a safe score', () => {
+  assert.equal(playedScoreLabel(120), 'TU PUNTAJE 120');
+  assert.equal(playedScoreLabel(0), 'TU PUNTAJE 0');
+  assert.equal(playedScoreLabel(119.6), 'TU PUNTAJE 120');
+  assert.equal(playedScoreLabel(-50), 'TU PUNTAJE 0');
+  assert.equal(playedScoreLabel(NaN), 'TU PUNTAJE 0');
+  assert.equal(playedScoreLabel(undefined), 'TU PUNTAJE 0');
 });

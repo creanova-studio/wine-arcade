@@ -9,24 +9,24 @@
 :root {
   color-scheme: dark;
 
-  /* Brand palette (official poster + research) */
-  --magenta: #90143B;
-  --bordo: #5E0E27;
-  --borgona: #3A0A1A;
-  --noche: #1E0812;
-  --negro: #120810;
-  --arena: #D6B77A;
-  --oro: #C9A45C;
-  --crema: #F7EFE1;
-  --beige: #E8D9BE;
-  --vinedo: #547A46;
-  --verde: #39B54A;
-  --ok: #4F8F4A;
-  --error: #C42B57;
+  /* Brand palette — vivid accents, deeper bordeaux inks (brand stays recognizable) */
+  --magenta: #B3123F;
+  --bordo: #580C24;
+  --borgona: #330715;
+  --noche: #1A0611;
+  --negro: #0F050B;
+  --arena: #E0A93F;
+  --oro: #C68E2C;
+  --crema: #F4E8D4;
+  --beige: #DFCBA6;
+  --vinedo: #4C8038;
+  --verde: #2FBF52;
+  --ok: #3F9440;
+  --error: #D32255;
 
   /* Brand gradients */
-  --gold-grad: linear-gradient(135deg, #F2D9A6 0%, #D6B77A 45%, #A67C3A 100%);
-  --magenta-grad: linear-gradient(135deg, #B01C49 0%, #90143B 55%, #5E0E27 100%);
+  --gold-grad: linear-gradient(135deg, #F4D28A 0%, #E0A93F 45%, #B07A22 100%);
+  --magenta-grad: linear-gradient(135deg, #C81A4D 0%, #B3123F 55%, #580C24 100%);
 
   /* Offline font stacks (graceful fallbacks, no webfont requests) */
   --serif: Georgia, "Times New Roman", serif;
@@ -39,23 +39,30 @@
   --glass-border: rgba(214, 183, 122, 0.6);
   --paper-ink: var(--bordo);
 
-  /* Cream "paper" panel surface: speckled flyer paper over a warm vignette.
+  /* Warm parchment "paper" panel surface: speckled flyer paper, deliberately
+     deeper than the old bright cream so ink contrast reads on the totem.
      Used through `background: var(--paper-bg)` by every paper panel. */
   --paper-bg:
-    radial-gradient(circle at 24% 22%, rgba(144, 20, 59, 0.055) 0 calc(1.5 * var(--u)), transparent calc(2.2 * var(--u))) 0 0 / calc(37 * var(--u)) calc(37 * var(--u)) repeat,
-    radial-gradient(circle at 76% 70%, rgba(201, 164, 92, 0.1) 0 calc(2.1 * var(--u)), transparent calc(2.9 * var(--u))) calc(11 * var(--u)) calc(7 * var(--u)) / calc(53 * var(--u)) calc(53 * var(--u)) repeat,
-    radial-gradient(circle at 52% 40%, rgba(94, 14, 39, 0.035) 0 calc(1.1 * var(--u)), transparent calc(1.8 * var(--u))) calc(5 * var(--u)) calc(13 * var(--u)) / calc(29 * var(--u)) calc(29 * var(--u)) repeat,
-    radial-gradient(circle at 50% 12%, #FFFBF2 0%, #F8EFDF 46%, #F3E8D4 100%);
+    radial-gradient(circle at 24% 22%, rgba(179, 18, 63, 0.07) 0 calc(1.5 * var(--u)), transparent calc(2.2 * var(--u))) 0 0 / calc(37 * var(--u)) calc(37 * var(--u)) repeat,
+    radial-gradient(circle at 76% 70%, rgba(198, 142, 44, 0.13) 0 calc(2.1 * var(--u)), transparent calc(2.9 * var(--u))) calc(11 * var(--u)) calc(7 * var(--u)) / calc(53 * var(--u)) calc(53 * var(--u)) repeat,
+    radial-gradient(circle at 52% 40%, rgba(88, 12, 36, 0.045) 0 calc(1.1 * var(--u)), transparent calc(1.8 * var(--u))) calc(5 * var(--u)) calc(13 * var(--u)) / calc(29 * var(--u)) calc(29 * var(--u)) repeat,
+    radial-gradient(circle at 50% 12%, #F3E6CC 0%, #EADBBE 46%, #E1CFAB 100%);
 
-  /* Design unit: 1u === 1px on the 1080×1920 portrait totem */
-  --u: calc(100vw / 1080);
-}
-
-/* Landscape preview: keep the 1080×1920 pixel-exact scale, driven by height */
-@media (orientation: landscape) {
-  :root {
-    --u: calc(100vh / 1920);
-  }
+  /* --- Responsive design unit (T8) --------------------------------------
+     Design frame: 1080×1920 portrait totem, 1u === 1px on the totem.
+     --u is the largest scale at which the full design frame fits BOTH axes:
+     min(width / 1080, height / 1920). Consequences:
+       - 1080×1920 totem: 1u = 1px (pixel-exact, unchanged layout).
+       - 2160×3840 (4K portrait): 1u = 2px (exact 2× design).
+       - Landscape / wide / square viewports: height-driven; the viewport is
+         always at least 1080u × 1920u, so the portrait layout can never clip
+         and the extra width becomes breathing room (UI columns are capped and
+         centered via max-width + margin-inline: auto in ui.css).
+     No floor/ceiling clamp is needed: the frame can never overflow at this
+     scale. 100dvh (below) keeps mobile browser chrome from cropping it. */
+  --vw: 100vw;
+  --vh: 100vh;
+  --u: min(calc(var(--vw) / 1080), calc(var(--vh) / 1920));
 }
 
 /* --------------------------------------------------------------------------
@@ -88,6 +95,20 @@ body {
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+}
+
+/* Dynamic viewport units: --u, the app shell and the canvas follow the visible
+   area when mobile/tablet browser chrome slides in and out. */
+@supports (height: 100dvh) {
+  :root {
+    --vw: 100dvw;
+    --vh: 100dvh;
+  }
+
+  html,
+  body {
+    height: 100dvh;
+  }
 }
 
 button {
@@ -128,7 +149,7 @@ canvas {
   inset: 0;
   z-index: 2;
   pointer-events: none;
-  background: radial-gradient(ellipse at 50% 46%, rgba(12, 4, 10, 0) 55%, rgba(12, 4, 10, 0.55) 100%);
+  background: radial-gradient(ellipse at 50% 46%, rgba(10, 3, 8, 0) 46%, rgba(10, 3, 8, 0.44) 82%, rgba(8, 2, 6, 0.7) 100%);
 }
 
 #ui-root {
@@ -259,7 +280,6 @@ canvas {
   -webkit-user-select: none;
   touch-action: manipulation;
   transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
-  will-change: transform;
 }
 
 .btn:active {
@@ -296,14 +316,15 @@ canvas {
     inset 0 calc(2 * var(--u)) calc(6 * var(--u)) rgba(58, 10, 26, 0.5);
 }
 
-/* Secondary: translucent cream fill, gold rim, cream text */
+/* Secondary: dark glass fill, gold rim, cream text. Solid translucent fill
+   instead of backdrop-filter: blurring the WebGL canvas behind the button
+   forces a full-layer readback every frame on the totem compositor. */
 .btn-ghost {
-  background: rgba(247, 239, 225, 0.08);
+  background: rgba(24, 8, 18, 0.72);
   color: var(--crema);
   border: calc(2 * var(--u)) solid rgba(214, 183, 122, 0.85);
   box-shadow: inset 0 calc(1 * var(--u)) calc(2 * var(--u)) rgba(255, 255, 255, 0.14),
     0 calc(4 * var(--u)) calc(14 * var(--u)) rgba(10, 3, 8, 0.35);
-  backdrop-filter: blur(8px);
 }
 
 .btn-ghost:active {
@@ -335,15 +356,14 @@ canvas {
   }
 }
 
-/* Gentle attention pulse (attract prompt) */
+/* Gentle attention pulse (attract prompt): transform-only so the compositor
+   does not repaint freshly filtered text every frame. */
 @keyframes pulse {
   from {
     transform: scale(1);
-    filter: brightness(1);
   }
   to {
     transform: scale(1.055);
-    filter: brightness(1.16);
   }
 }
 

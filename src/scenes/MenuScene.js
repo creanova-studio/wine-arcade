@@ -19,33 +19,42 @@ import {
   createCheese,
   createChocolate,
   createTabla,
+  createLantern,
+  createWineCart,
 } from '../objects/models.js';
 import { PALETTE, BRAND, speckle, textTexture } from '../objects/textures.js';
 import { ParticleSystem } from '../effects/ParticleSystem.js';
 import { clamp, lerp, damp, mulberry32, planeBounds, formatScore } from '../core/utils.js';
 import {
   computeMenuLayout,
+  computeHeroLayout,
   hitTestStation,
   parallaxOffset,
-  attractCameraTarget,
-  attractSequence,
+  normalizeMenuView,
   wrapCountLines,
+  backdropCoverScale,
+  heroLogoFit,
+  rankingRows,
+  progressLabel,
+  playedScoreLabel,
 } from './menuLogic.js';
+import { stationCardState } from '../core/session.js';
+import { DEFAULT_NAME } from '../ui/playerName.js';
 
-const BG_COLOR = 0x1a0712;
+const BG_COLOR = 0x0b0420;
 const CARD_Z = 0.9;
 const HERO_Z = 1.6;
-const ATTRACT_DWELL = 2.3;
 const DEFAULT_GAME_ID = 'grape-ninja';
 const LAUNCH_DELAY = 0.45;
-
-const SHORT_TITLES = {
-  'grape-ninja': 'Ninja',
-  'grape-harvest': 'Cosecha',
-  'wine-target': 'Target',
-  'sommelier-challenge': 'Sommelier',
-  'wine-quiz': 'Enólogo',
-};
+// Backdrop panorama design widths in world units at their own depth. On wide
+// viewports they scale horizontally only when the visible plane exceeds them
+// (backdropCoverScale), so 16:9 shows the panorama without stretching. The
+// rendered plane heights cover the full visible frustum so no dark side bands
+// or letterbox bars appear at any aspect.
+const HILLS_DESIGN_WIDTH = 44;
+const FERIA_DESIGN_WIDTH = 30;
+const STAR_MAX_COUNT = 420;
+const STAR_MIN_COUNT = 60;
 
 // ---------------------------------------------------------------------------
 // Small DOM / canvas helpers (no DOM work at module import time).
@@ -112,75 +121,207 @@ function canvasTexture(canvas) {
   return t;
 }
 
-function createCardTexture(meta, index) {
-  const [c, ctx] = makeCanvas(1024, 256);
-  // Cream speckled paper (official flyer style).
-  ctx.fillStyle = '#F7EFE1';
-  ctx.fillRect(0, 0, 1024, 256);
-  const g = ctx.createRadialGradient(420, 80, 30, 512, 128, 640);
-  g.addColorStop(0, 'rgba(255,252,244,0.9)');
-  g.addColorStop(0.65, 'rgba(247,239,225,0)');
-  g.addColorStop(1, 'rgba(214,183,122,0.22)');
+function createCardTexture(meta, index, state = null) {
+  const played = !!state?.played;
+  const score = played ? Math.max(0, Math.round(Number(state?.score) || 0)) : 0;
+  // 1536×320 design units rendered at 2048×427 (crisp at 4K totems and sharp
+  // at the 1080×1920 kiosk); drawing coordinates stay in design units.
+  const W = 1536;
+  const H = 320;
+  const CW = 2048;
+  const CH = Math.round((CW * H) / W);
+  const [c, ctx] = makeCanvas(CW, CH);
+  ctx.scale(CW / W, CH / H);
+  // Vivid cream paper (open stations) or muted grey parchment (played
+  // stations) with a warm top-left sheen, deeper toward the bottom.
+  const paper = ctx.createLinearGradient(0, 0, W * 0.6, H);
+  if (played) {
+    paper.addColorStop(0, '#DCD4C8');
+    paper.addColorStop(0.55, '#C9BFB0');
+    paper.addColorStop(1, '#B4A796');
+  } else {
+    paper.addColorStop(0, '#FBEFD8');
+    paper.addColorStop(0.55, '#F1DEBD');
+    paper.addColorStop(1, '#DFC69D');
+  }
+  ctx.fillStyle = paper;
+  ctx.fillRect(0, 0, W, H);
+  const g = ctx.createRadialGradient(520, 60, 30, 620, 150, 900);
+  if (played) {
+    g.addColorStop(0, 'rgba(255,252,246,0.45)');
+    g.addColorStop(0.62, 'rgba(214,202,186,0)');
+    g.addColorStop(1, 'rgba(74,48,54,0.26)');
+  } else {
+    g.addColorStop(0, 'rgba(255,253,244,0.85)');
+    g.addColorStop(0.62, 'rgba(246,231,205,0)');
+    g.addColorStop(1, 'rgba(176,122,34,0.2)');
+  }
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 1024, 256);
-  speckle(ctx, 1024, 256, 101 + index * 17, 280, 0.09);
+  ctx.fillRect(0, 0, W, H);
+  speckle(ctx, W, H, 101 + index * 17, 420, played ? 0.05 : 0.085);
+  if (played) {
+    // Cool desaturating wash so played cards read as completed at a glance.
+    ctx.fillStyle = 'rgba(66, 42, 52, 0.12)';
+    ctx.fillRect(0, 0, W, H);
+  }
 
-  // Gold / magenta double border.
-  ctx.strokeStyle = '#C9A45C';
-  ctx.lineWidth = 5;
-  roundRectPath(ctx, 8, 8, 1008, 240, 26);
+  // Double border: bold gold rim + vivid magenta inner rule (muted on played).
+  ctx.strokeStyle = played ? '#B79A63' : '#E0A93F';
+  ctx.lineWidth = 9;
+  roundRectPath(ctx, 10, 10, W - 20, H - 20, 32);
   ctx.stroke();
-  ctx.strokeStyle = 'rgba(144,20,59,0.38)';
+  ctx.strokeStyle = played ? '#8E5566' : '#B3123F';
+  ctx.lineWidth = 3.4;
+  roundRectPath(ctx, 27, 27, W - 54, H - 54, 24);
+  ctx.stroke();
+  ctx.strokeStyle = played ? 'rgba(248,242,232,0.42)' : 'rgba(255,246,228,0.65)';
   ctx.lineWidth = 2;
-  roundRectPath(ctx, 20, 20, 984, 216, 20);
+  roundRectPath(ctx, 38, 38, W - 76, H - 76, 20);
   ctx.stroke();
 
-  // Magenta accent bar on the left.
-  const bar = ctx.createLinearGradient(0, 0, 0, 256);
-  bar.addColorStop(0, '#B01C49');
-  bar.addColorStop(1, '#5E0E27');
+  // Magenta accent bar on the left with gold core line and diamond ends.
+  const bar = ctx.createLinearGradient(0, 48, 0, H - 48);
+  if (played) {
+    bar.addColorStop(0, '#9A556B');
+    bar.addColorStop(0.55, '#7C3B52');
+    bar.addColorStop(1, '#54243A');
+  } else {
+    bar.addColorStop(0, '#D21E53');
+    bar.addColorStop(0.55, '#B3123F');
+    bar.addColorStop(1, '#6D0D2B');
+  }
   ctx.fillStyle = bar;
-  roundRectPath(ctx, 28, 32, 16, 192, 8);
+  roundRectPath(ctx, 54, 52, 24, H - 104, 11);
   ctx.fill();
+  ctx.strokeStyle = played ? 'rgba(232,214,178,0.45)' : 'rgba(255,214,138,0.7)';
+  ctx.lineWidth = 2.4;
+  roundRectPath(ctx, 60, 62, 12, H - 124, 6);
+  ctx.stroke();
+  ctx.fillStyle = played ? '#B79A63' : '#E0A93F';
+  for (const dy of [48, H - 48]) {
+    ctx.save();
+    ctx.translate(66, dy);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillRect(-7, -7, 14, 14);
+    ctx.restore();
+  }
 
-  // Subtle medallion watermark behind the floating 3D illustration.
-  ctx.strokeStyle = 'rgba(201,164,92,0.45)';
+  // Illustration medallion watermark behind the floating 3D object.
+  const mx = W - 228;
+  const my = H / 2;
+  const halo = ctx.createRadialGradient(mx, my, 20, mx, my, 132);
+  halo.addColorStop(0, played ? 'rgba(250,246,238,0.62)' : 'rgba(255,250,236,0.92)');
+  halo.addColorStop(0.72, played ? 'rgba(208,190,162,0.35)' : 'rgba(240,210,150,0.45)');
+  halo.addColorStop(1, played ? 'rgba(150,126,98,0.12)' : 'rgba(224,169,63,0.12)');
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(mx, my, 126, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = played ? 'rgba(183,154,99,0.6)' : 'rgba(224,169,63,0.85)';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.arc(mx, my, 118, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = played ? 'rgba(142,85,102,0.45)' : 'rgba(179,18,63,0.55)';
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.arc(868, 128, 84, 0, Math.PI * 2);
+  ctx.arc(mx, my, 100, 0, Math.PI * 2);
   ctx.stroke();
-  ctx.strokeStyle = 'rgba(144,20,59,0.25)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(868, 128, 70, 0, Math.PI * 2);
-  ctx.stroke();
+  // tiny gold dots around the ring
+  ctx.fillStyle = played ? 'rgba(142,85,102,0.4)' : 'rgba(179,18,63,0.55)';
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.arc(mx + Math.cos(a) * 109, my + Math.sin(a) * 109, 2.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = '#A67C3A';
-  ctx.font = 'bold 20px "Segoe UI", system-ui, sans-serif';
-  ctx.fillText(`ESTACIÓN ${String(index + 1).padStart(2, '0')}`, 72, 58, 620);
+  // Kicker with gold rule above.
+  ctx.fillStyle = played ? '#7E6A5C' : '#B07A22';
+  ctx.fillRect(108, 46, 58, 5);
+  ctx.font = 'bold 27px "Segoe UI", system-ui, sans-serif';
+  ctx.fillText(`ESTACIÓN ${String(index + 1).padStart(2, '0')}`, 108, 80, 720);
 
-  ctx.fillStyle = '#5E0E27';
-  ctx.font = 'bold 50px Georgia, "Times New Roman", serif';
-  ctx.fillText(meta.title, 70, 118, 700);
+  // Title: deep bordo serif with a subtle cream lift shadow.
+  ctx.fillStyle = played ? 'rgba(250,245,236,0.5)' : 'rgba(255,246,228,0.85)';
+  ctx.font = 'bold 66px Georgia, "Times New Roman", serif';
+  ctx.fillText(meta.title, 107, 141, played ? 760 : 1030);
+  ctx.fillStyle = played ? '#5B4A4C' : '#580C24';
+  ctx.fillText(meta.title, 105, 139, played ? 760 : 1030);
 
-  ctx.fillStyle = '#A67C3A';
-  ctx.font = 'italic 25px Georgia, "Times New Roman", serif';
-  ctx.fillText(meta.subtitle || '', 72, 152, 690);
+  // Subtitle amber italic + thin gold divider rule.
+  ctx.fillStyle = played ? '#7C6C5C' : '#A56B18';
+  ctx.font = 'italic 32px Georgia, "Times New Roman", serif';
+  ctx.fillText(meta.subtitle || '', 108, 180, 1020);
+  ctx.strokeStyle = played ? 'rgba(183,154,99,0.65)' : 'rgba(224,169,63,0.8)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(108, 195);
+  ctx.lineTo(108 + 880, 195);
+  ctx.stroke();
 
-  const lineCount = wrapCountLines(meta.description, 62);
-  const descSize = lineCount <= 2 ? 23 : 20;
-  ctx.fillStyle = '#5A1A2C';
-  ctx.font = `${descSize}px "Segoe UI", system-ui, sans-serif`;
-  const lines = wrapLines(meta.description, 62).slice(0, 3);
-  lines.forEach((ln, i) => ctx.fillText(ln, 72, 186 + i * (descSize + 4), 700));
+  if (played) {
+    // JUGADO badge (top-right, clear of the 3D illustration medallion).
+    const bx = 892;
+    const by = 44;
+    const bw = 272;
+    const bh = 70;
+    const badge = ctx.createLinearGradient(bx, by, bx + bw, by + bh);
+    badge.addColorStop(0, '#D62156');
+    badge.addColorStop(0.55, '#B3123F');
+    badge.addColorStop(1, '#7A0D32');
+    ctx.fillStyle = badge;
+    roundRectPath(ctx, bx, by, bw, bh, 20);
+    ctx.fill();
+    ctx.strokeStyle = '#E8C680';
+    ctx.lineWidth = 4;
+    roundRectPath(ctx, bx, by, bw, bh, 20);
+    ctx.stroke();
+    ctx.fillStyle = '#FFF3DC';
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 38px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText('JUGADO', bx + bw / 2, by + bh / 2 + 14, bw - 24);
+
+    // Obtained score pill replacing the description.
+    const px = 108;
+    const py = 202;
+    const pw = 640;
+    const ph = 88;
+    const pill = ctx.createLinearGradient(px, py, px, py + ph);
+    pill.addColorStop(0, '#F9F0DC');
+    pill.addColorStop(0.55, '#EBD8AE');
+    pill.addColorStop(1, '#D6B978');
+    ctx.fillStyle = pill;
+    roundRectPath(ctx, px, py, pw, ph, 44);
+    ctx.fill();
+    ctx.strokeStyle = '#B3123F';
+    ctx.lineWidth = 5;
+    roundRectPath(ctx, px, py, pw, ph, 44);
+    ctx.stroke();
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#B3123F';
+    ctx.font = 'bold 44px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(playedScoreLabel(score), px + 38, py + 58, pw - 76);
+  } else {
+    // Description in deep ink so it reads from across the fairground.
+    const lineCount = wrapCountLines(meta.description, 60);
+    const descSize = lineCount <= 2 ? 29 : 25;
+    const descStart = lineCount <= 2 ? 231 : 224;
+    const descStep = lineCount <= 2 ? 32 : 27;
+    ctx.fillStyle = '#421526';
+    ctx.font = `${descSize}px "Segoe UI", system-ui, sans-serif`;
+    const lines = wrapLines(meta.description, 60).slice(0, 3);
+    lines.forEach((ln, i) => ctx.fillText(ln, 108, descStart + i * descStep, 1040));
+  }
 
   return canvasTexture(c);
 }
 
 function createMedallionTexture() {
-  const [c, ctx] = makeCanvas(512, 512);
+  const [c, ctx] = makeCanvas(1024, 1024);
+  ctx.scale(2, 2);
   const g = ctx.createRadialGradient(256, 236, 30, 256, 256, 300);
   g.addColorStop(0, '#FFFCF4');
   g.addColorStop(0.65, '#F7EFE1');
@@ -264,7 +405,9 @@ export function createMenuScene(ctx, handlers = {}) {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(BG_COLOR);
-  scene.fog = new THREE.Fog(BG_COLOR, 16, 48);
+  // No brown fog wash: depth separation comes from the designed layer values
+  // (indigo sky → plum hills → vivid feria → gold props → green foreground).
+  scene.fog = null;
 
   const initialAspect =
     typeof window !== 'undefined' && window.innerWidth && window.innerHeight
@@ -326,12 +469,13 @@ export function createMenuScene(ctx, handlers = {}) {
 
   let isAttractState = false;
   let launching = false;
-  let attractElapsed = 0;
-  let attractStepKey = '';
   let attractBlend = 0;
   let elapsedTotal = 0;
   let heroBaseY = 0;
-  let layout = computeMenuLayout(planeBounds(camera, 0), GAMES.length);
+  let stationLayout = computeMenuLayout(planeBounds(camera, 0), GAMES.length);
+  let heroLayout = computeHeroLayout(planeBounds(camera, 0));
+  let layout = stationLayout;
+  let currentView = 'hero';
 
   const pointer = { nx: 0, ny: 0, lastTime: -100 };
   let smoothNx = 0;
@@ -359,19 +503,22 @@ export function createMenuScene(ctx, handlers = {}) {
     attractCaption,
   ]);
 
-  const bestValues = new Map();
-  const bestsEl = domEl('div', { class: 'menu-bests' });
-  for (const meta of GAMES) {
-    const best = domEl('b', { text: '0' });
-    bestValues.set(meta.id, best);
-    bestsEl.append(
-      domEl('div', { class: 'menu-best' }, [domEl('span', { text: SHORT_TITLES[meta.id] || meta.title }), best]),
-    );
-  }
-  const recordValue = domEl('b', { text: '0' });
-  const recordEl = domEl('div', { class: 'menu-record' }, [
-    domEl('span', { text: 'RÉCORD GENERAL' }),
-    recordValue,
+  const playerNameEl = domEl('b', { class: 'menu-player-name', text: DEFAULT_NAME });
+  const playerTotalEl = domEl('b', { class: 'menu-player-total', text: '0' });
+  const playerProgressLabelEl = domEl('span', { class: 'menu-player-progress-label', text: 'JUGADAS' });
+  const playerProgressEl = domEl('b', { class: 'menu-player-progress', text: '0/5' });
+  const playerProgressWrap = domEl('span', { class: 'menu-player-progress-wrap' }, [
+    playerProgressLabelEl,
+    playerProgressEl,
+  ]);
+  const playerChip = domEl('div', { class: 'menu-player-chip is-guest' }, [
+    domEl('span', { class: 'menu-player-label', text: 'JUGADOR' }),
+    playerNameEl,
+    playerProgressWrap,
+    domEl('span', { class: 'menu-player-total-wrap' }, [
+      domEl('span', { class: 'menu-player-total-label', text: 'TOTAL' }),
+      playerTotalEl,
+    ]),
   ]);
 
   const recordsBtn = domEl('button', {
@@ -401,24 +548,37 @@ export function createMenuScene(ctx, handlers = {}) {
     },
     [soundIcon, soundText],
   );
-  const playSub = domEl('span', { class: 'menu-play-sub', text: '' });
-  const playBtn = domEl(
-    'button',
-    {
-      class: 'menu-play btn btn-gold pe',
-      type: 'button',
-      onclick: () => {
-        ctx?.audio?.sfx?.('button');
+  const playBtn = domEl('button', {
+    class: 'menu-play btn btn-gold pe',
+    type: 'button',
+    text: 'JUGAR',
+    onclick: () => {
+      ctx?.audio?.sfx?.('button');
+      if (isAttractState) setAttract(false);
+      if (typeof handlers.onPlay === 'function') handlers.onPlay();
+      else {
         const meta = GAMES[focusedIndex] || GAMES[0];
         if (meta) activateStation(meta.id);
-      },
+      }
     },
-    ['JUGAR', playSub],
-  );
-  const actionsEl = domEl('div', { class: 'menu-actions' }, [recordsBtn, soundBtn, playBtn]);
-  const footerEl = domEl('div', { class: 'menu-footer' }, [bestsEl, recordEl, actionsEl]);
+  });
+  const heroActionsEl = domEl('div', { class: 'menu-hero-actions' }, [playBtn]);
+  const actionsEl = domEl('div', { class: 'menu-actions' }, [recordsBtn, soundBtn]);
+  const footerEl = domEl('div', { class: 'menu-footer' }, [playerChip, actionsEl]);
+  // Hero start-screen ranking: accumulated player leaderboard (S10).
+  const heroRankingEl = domEl('div', {
+    class: 'hero-ranking',
+    role: 'list',
+    'aria-label': 'Ranking de jugadores',
+  });
+  const rankingEl = domEl('div', { class: 'menu-ranking' }, [
+    domEl('div', { class: 'menu-ranking-title', text: 'RANKING' }),
+    heroRankingEl,
+  ]);
 
-  layer.append(header, tagWrap, fadeEl, attractEl, footerEl);
+  layer.classList.add('view-hero');
+  layer.dataset.view = 'hero';
+  layer.append(header, tagWrap, fadeEl, attractEl, rankingEl, heroActionsEl, footerEl);
   root.append(layer);
 
   function updateSoundLabel(on) {
@@ -428,24 +588,21 @@ export function createMenuScene(ctx, handlers = {}) {
     soundBtn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
   }
 
-  function updatePlayLabel() {
-    playSub.textContent = GAMES[focusedIndex]?.title || '';
-  }
-
   updateSoundLabel(ctx?.audio?.enabled !== false);
-  updatePlayLabel();
 
   // -------------------------------------------------------------------------
   // Lights
   // -------------------------------------------------------------------------
-  const hemi = new THREE.HemisphereLight(0xffdcb0, 0x2a0a18, 0.3);
+  const hemi = new THREE.HemisphereLight(0xffd9b0, 0x24102e, 0.36);
   scene.add(hemi);
 
-  const keyLight = new THREE.DirectionalLight(0xffe2b8, 1.05);
+  const initialQuality = ctx?.perf?.settings || {};
+  const keyLight = new THREE.DirectionalLight(0xffe4bc, 0.95);
   keyLight.position.set(4.5, 8, 11);
   keyLight.target.position.set(0, 0.5, 0);
-  keyLight.castShadow = !!ctx?.perf?.settings?.shadows;
-  keyLight.shadow.mapSize.set(1024, 1024);
+  keyLight.castShadow = !!initialQuality.shadows;
+  const initialShadowSize = initialQuality.shadowSize || 1024;
+  keyLight.shadow.mapSize.set(initialShadowSize, initialShadowSize);
   keyLight.shadow.camera.near = 1;
   keyLight.shadow.camera.far = 42;
   keyLight.shadow.camera.left = -8;
@@ -455,22 +612,30 @@ export function createMenuScene(ctx, handlers = {}) {
   keyLight.shadow.bias = -0.0006;
   scene.add(keyLight, keyLight.target);
 
-  const rimMagenta = new THREE.DirectionalLight(0xa8325a, 0.6);
+  const rimMagenta = new THREE.DirectionalLight(0xc8205a, 0.48);
   rimMagenta.position.set(-7, 3.5, -4);
   rimMagenta.target.position.set(0, 0, 0);
   scene.add(rimMagenta, rimMagenta.target);
 
-  const rimGold = new THREE.DirectionalLight(0xd6b77a, 0.6);
+  const rimGold = new THREE.DirectionalLight(0xffb85c, 0.44);
   rimGold.position.set(7, 2.5, -3);
   rimGold.target.position.set(0, 0, 0);
   scene.add(rimGold, rimGold.target);
 
-  const heroPoint = new THREE.PointLight(0xffcf8a, 5, 12, 2);
-  heroPoint.position.set(0, 3.5, 4.2);
+  const heroPoint = new THREE.PointLight(0xffcf8a, 10, 14, 2);
+  heroPoint.position.set(0, 3.2, 4.2);
   scene.add(heroPoint);
 
   // -------------------------------------------------------------------------
-  // Parallax layers
+  // Parallax backdrop layers (T7 complete redesign)
+  // Depth/value order:
+  //   sky gradient + stars (z -18) -> moon/rays/haze (z -15) -> far rolling
+  //   hills (z -12) -> lit near vineyard hills (z -10.2) -> vivid feria
+  //   panorama (z -8.5) -> gold arch, banner, lanterns and garland bulbs
+  //   (z -6.5) -> anchored 3D cart/barrels/crates/lantern posts (z -5..-3.4)
+  //   -> foreground vine clusters framing the corners (z 0.6).
+  // Every plane is fitted to the live camera bounds at its own depth on
+  // resize, so 16:9 / 21:9 / square never show dark side bands or letterbox.
   // -------------------------------------------------------------------------
   const layers = [];
   function addLayer(group, strength, factor) {
@@ -486,251 +651,673 @@ export function createMenuScene(ctx, handlers = {}) {
     return entry;
   }
 
-  // 1. Far night sky / stars.
-  const starLayer = new THREE.Group();
-  {
-    const count = 190;
-    const positions = new Float32Array(count * 3);
-    const rng = mulberry32(1337);
-    for (let i = 0; i < count; i++) {
-      positions[i * 3] = (rng() - 0.5) * 32;
-      positions[i * 3 + 1] = (rng() - 0.5) * 24;
-      positions[i * 3 + 2] = -16 + rng() * 4;
-    }
-    const starGeo = reg(new THREE.BufferGeometry());
-    starGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    const starMat = reg(
-      new THREE.PointsMaterial({
-        color: 0xffe8c8,
-        size: 0.3,
+  function backdropGlow(color, size, opacity = 0.6) {
+    const mat = reg(
+      new THREE.SpriteMaterial({
         map: tex('glow'),
+        color,
         transparent: true,
-        opacity: 0.85,
-        depthWrite: false,
+        opacity,
         blending: THREE.AdditiveBlending,
-        sizeAttenuation: true,
+        depthWrite: false,
+        fog: false,
         toneMapped: false,
       }),
     );
-    const stars = new THREE.Points(starGeo, starMat);
-    stars.frustumCulled = false;
-    starLayer.add(stars);
-    starLayer.userData.stars = stars;
+    const sprite = new THREE.Sprite(mat);
+    sprite.scale.set(size, size, 1);
+    return sprite;
   }
-  addLayer(starLayer, 0.16, 0.4);
 
-  // 2. Vineyard night backdrop.
-  const vineyardLayer = new THREE.Group();
-  {
-    const geo = reg(new THREE.PlaneGeometry(30, 22));
-    const mat = reg(new THREE.MeshBasicMaterial({ map: tex('vineyard'), color: 0x7c7c7c }));
-    const plane = new THREE.Mesh(geo, mat);
-    plane.position.set(0, 0.6, -10);
-    vineyardLayer.add(plane);
-  }
-  addLayer(vineyardLayer, 0.18, 0.7);
+  // 1. Twilight sky gradient + multi-colour star field.
+  const skyLayer = new THREE.Group();
+  const skyMesh = new THREE.Mesh(
+    reg(new THREE.PlaneGeometry(1, 1)),
+    reg(
+      new THREE.MeshBasicMaterial({
+        map: tex('menuSky'),
+        depthWrite: false,
+        fog: false,
+        toneMapped: false,
+      }),
+    ),
+  );
+  skyMesh.position.z = -18;
+  skyMesh.renderOrder = -20;
+  skyMesh.frustumCulled = false;
+  skyLayer.add(skyMesh);
 
-  // 3. Fair stands mural.
-  const feriaLayer = new THREE.Group();
+  const starPositions = new Float32Array(STAR_MAX_COUNT * 3);
+  const starColors = new Float32Array(STAR_MAX_COUNT * 3);
   {
-    const geo = reg(new THREE.PlaneGeometry(22, 11));
-    const mat = reg(new THREE.MeshBasicMaterial({ map: tex('feria'), color: 0x7c7c7c }));
-    const plane = new THREE.Mesh(geo, mat);
-    plane.position.set(0, -2.6, -7);
-    feriaLayer.add(plane);
-  }
-  addLayer(feriaLayer, 0.2, 1.0);
-
-  // 4. Mid-depth props + string lights (z -3 .. 0).
-  const midLayer = new THREE.Group();
-  {
-    // Festive string lights along two catenary curves across the top.
-    const rows = [
-      { y0: 6.9, sag: 0.85, z: -4.6, n: 15 },
-      { y0: 7.75, sag: 0.75, z: -5.6, n: 15 },
+    const starRng = mulberry32(7331);
+    const swatches = [
+      [1.0, 0.94, 0.82],
+      [1.0, 0.82, 0.55],
+      [1.0, 0.62, 0.72],
+      [0.78, 0.86, 1.0],
     ];
-    const bulbPositions = [];
-    for (const row of rows) {
-      const pts = [];
-      for (let i = 0; i <= 26; i++) {
-        const t = i / 26;
-        pts.push(new THREE.Vector3(-5.6 + t * 11.2, row.y0 - Math.sin(Math.PI * t) * row.sag, row.z));
-      }
-      const wireGeo = reg(new THREE.BufferGeometry().setFromPoints(pts));
-      const wireMat = reg(
-        new THREE.LineBasicMaterial({ color: 0x2a0e18, transparent: true, opacity: 0.85 }),
-      );
-      midLayer.add(new THREE.Line(wireGeo, wireMat));
-      for (let i = 0; i < row.n; i++) {
-        const t = (i + 0.5) / row.n;
-        bulbPositions.push(
-          -5.5 + t * 11.0,
-          row.y0 - Math.sin(Math.PI * t) * row.sag - 0.06,
-          row.z + 0.05,
-        );
-      }
+    for (let i = 0; i < STAR_MAX_COUNT; i++) {
+      starPositions[i * 3] = (starRng() - 0.5) * 68;
+      starPositions[i * 3 + 1] = -2.5 + starRng() * 16.5;
+      starPositions[i * 3 + 2] = -17.2 + starRng() * 2.4;
+      const c = swatches[Math.floor(starRng() * swatches.length)];
+      const b = 0.55 + starRng() * 0.45;
+      starColors[i * 3] = c[0] * b;
+      starColors[i * 3 + 1] = c[1] * b;
+      starColors[i * 3 + 2] = c[2] * b;
     }
-    const bulbGeo = reg(new THREE.SphereGeometry(0.075, 8, 6));
-    const bulbMat = reg(new THREE.MeshBasicMaterial({ color: 0xffe9bf, toneMapped: false }));
-    const bulbCount = bulbPositions.length / 3;
-    const bulbMesh = new THREE.InstancedMesh(bulbGeo, bulbMat, bulbCount);
-    const m = new THREE.Matrix4();
-    for (let i = 0; i < bulbCount; i++) {
-      m.makeTranslation(bulbPositions[i * 3], bulbPositions[i * 3 + 1], bulbPositions[i * 3 + 2]);
-      bulbMesh.setMatrixAt(i, m);
-    }
-    bulbMesh.instanceMatrix.needsUpdate = true;
-    midLayer.add(bulbMesh);
+  }
+  const starGeo = reg(new THREE.BufferGeometry());
+  starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+  starGeo.setAttribute('color', new THREE.BufferAttribute(starColors, 3));
+  const starMat = reg(
+    new THREE.PointsMaterial({
+      color: 0xffffff,
+      size: 0.14,
+      map: tex('glow'),
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.85,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      sizeAttenuation: true,
+      fog: false,
+      toneMapped: false,
+    }),
+  );
+  const stars = new THREE.Points(starGeo, starMat);
+  stars.frustumCulled = false;
+  stars.renderOrder = -19;
+  skyLayer.add(stars);
+  addLayer(skyLayer, 0.1, 0.28);
 
-    const bulbGlowGeo = reg(new THREE.BufferGeometry());
-    bulbGlowGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(bulbPositions), 3));
-    const bulbGlowMat = reg(
-      new THREE.PointsMaterial({
-        map: tex('glow'),
-        color: 0xffcf8a,
-        size: 0.95,
+  // 2. Harvest moon + god rays + horizon haze.
+  const celestialLayer = new THREE.Group();
+  const moonMesh = new THREE.Mesh(
+    reg(new THREE.CircleGeometry(1.15, 48)),
+    reg(
+      new THREE.MeshBasicMaterial({
+        map: tex('menuMoon'),
         transparent: true,
-        opacity: 0.7,
         depthWrite: false,
+        fog: false,
+        toneMapped: false,
+      }),
+    ),
+  );
+  moonMesh.position.set(3.0, 6.2, -15);
+  moonMesh.renderOrder = -15;
+  celestialLayer.add(moonMesh);
+
+  const moonHalo = backdropGlow(0xffc46a, 4.0, 0.3);
+  moonHalo.position.set(3.0, 6.2, -15.2);
+  moonHalo.renderOrder = -16;
+  celestialLayer.add(moonHalo);
+  const moonHaloWide = backdropGlow(0xd6527e, 8.8, 0.08);
+  moonHaloWide.position.set(3.0, 6.2, -15.3);
+  moonHaloWide.renderOrder = -17;
+  celestialLayer.add(moonHaloWide);
+
+  const rays = [];
+  const rayDefs = [
+    { color: 0xffd79a, opacity: 0.13, w: 3.8, h: 12, dx: -1.8, dy: -4.0, rot: -0.52 },
+    { color: 0xffb06a, opacity: 0.08, w: 2.4, h: 10, dx: -0.4, dy: -3.4, rot: -0.34 },
+    { color: 0xe25a8c, opacity: 0.06, w: 2.0, h: 9, dx: -2.6, dy: -2.8, rot: -0.72 },
+  ];
+  for (const [i, def] of rayDefs.entries()) {
+    const mat = reg(
+      new THREE.MeshBasicMaterial({
+        map: tex('menuRay'),
+        color: def.color,
+        transparent: true,
+        opacity: def.opacity,
         blending: THREE.AdditiveBlending,
-        sizeAttenuation: true,
+        depthWrite: false,
+        fog: false,
         toneMapped: false,
       }),
     );
-    const bulbGlow = new THREE.Points(bulbGlowGeo, bulbGlowMat);
-    bulbGlow.frustumCulled = false;
-    midLayer.add(bulbGlow);
-    midLayer.userData.bulbGlowMat = bulbGlowMat;
-
-    // Barrels / crates / vines / bottles framing the station column.
-    const barrel = createBarrel();
-    barrel.scale.setScalar(1.05);
-    barrel.position.set(-3.45, -4.3, -2.6);
-    barrel.rotation.y = 0.35;
-    midLayer.add(barrel);
-
-    const barrel2 = createBarrel();
-    barrel2.scale.setScalar(0.95);
-    barrel2.position.set(3.5, -4.5, -3.2);
-    barrel2.rotation.y = -0.42;
-    midLayer.add(barrel2);
-
-    const crate = createCrate();
-    crate.scale.setScalar(0.82);
-    crate.position.set(-3.55, 1.7, -2.4);
-    crate.rotation.y = 0.35;
-    midLayer.add(crate);
-    const crateCluster = createWineObject('grapes-red');
-    crateCluster.scale.setScalar(0.5);
-    crateCluster.position.set(-3.5, 2.35, -2.32);
-    midLayer.add(crateCluster);
-
-    const crate2 = createCrate();
-    crate2.scale.setScalar(0.76);
-    crate2.position.set(3.5, 2.55, -2.9);
-    crate2.rotation.y = -0.32;
-    midLayer.add(crate2);
-
-    const vineL = createVinePost();
-    vineL.scale.setScalar(0.85);
-    vineL.position.set(-3.8, -1.05, -3.0);
-    midLayer.add(vineL);
-    const vineR = createVinePost();
-    vineR.scale.setScalar(0.85);
-    vineR.position.set(3.85, -0.45, -3.4);
-    vineR.rotation.y = Math.PI;
-    midLayer.add(vineR);
-
-    const bottleL = createBottle('red');
-    bottleL.scale.setScalar(0.55);
-    bottleL.position.set(-3.25, 2.72, -2.0);
-    bottleL.rotation.z = 0.08;
-    midLayer.add(bottleL);
-    const bottleR = createBottle('white');
-    bottleR.scale.setScalar(0.55);
-    bottleR.position.set(3.3, 0.75, -2.2);
-    bottleR.rotation.z = -0.06;
-    midLayer.add(bottleR);
-
-    // Gastronomic touch: tasting board with cheese and chocolate.
-    const tablaGroup = new THREE.Group();
-    const tabla = createTabla();
-    tablaGroup.add(tabla);
-    const cheese = createCheese();
-    cheese.scale.setScalar(0.45);
-    cheese.position.set(-0.22, 0.2, 0.02);
-    tablaGroup.add(cheese);
-    const choco = createChocolate();
-    choco.scale.setScalar(0.42);
-    choco.position.set(0.25, 0.13, 0.1);
-    tablaGroup.add(choco);
-    tablaGroup.position.set(-3.55, 3.35, -2.2);
-    tablaGroup.rotation.set(1.05, 0.25, 0);
-    tablaGroup.scale.setScalar(0.62);
-    midLayer.add(tablaGroup);
+    const ray = new THREE.Mesh(reg(new THREE.PlaneGeometry(1, 1)), mat);
+    ray.scale.set(def.w, def.h, 1);
+    ray.rotation.z = def.rot;
+    ray.position.set(3.0 + def.dx, 6.2 + def.dy, -15.35);
+    ray.renderOrder = -18;
+    celestialLayer.add(ray);
+    rays.push({ mesh: ray, mat, def, phase: i * 1.7, baseOpacity: def.opacity });
   }
-  addLayer(midLayer, 0.22, 1.3);
 
-  // 5. Foreground floating props (z ~ 4).
-  const fgLayer = new THREE.Group();
-  const floaters = [];
-  function addFloater(obj, x, y, z, opts = {}) {
-    obj.position.set(x, y, z);
-    fgLayer.add(obj);
-    floaters.push({
-      obj,
-      baseX: x,
-      baseY: y,
-      phase: opts.phase ?? floaters.length * 1.63,
-      bobAmp: opts.bobAmp ?? 0.13,
-      bobSpeed: opts.bobSpeed ?? 0.85,
-      spin: opts.spin ?? 0,
-      tilt: opts.tilt ?? 0.1,
-    });
+  const hazeGoldMat = reg(
+    new THREE.SpriteMaterial({
+      map: tex('glow'),
+      color: 0xffa25c,
+      transparent: true,
+      opacity: 0.12,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+      toneMapped: false,
+    }),
+  );
+  const hazeGold = new THREE.Sprite(hazeGoldMat);
+  hazeGold.position.set(0, -2.0, -14.9);
+  hazeGold.scale.set(26, 2.8, 1);
+  hazeGold.renderOrder = -14;
+  celestialLayer.add(hazeGold);
+  const hazeMagentaMat = reg(
+    new THREE.SpriteMaterial({
+      map: tex('glow'),
+      color: 0xd23a7a,
+      transparent: true,
+      opacity: 0.07,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+      toneMapped: false,
+    }),
+  );
+  const hazeMagenta = new THREE.Sprite(hazeMagentaMat);
+  hazeMagenta.position.set(0, 0.4, -15.0);
+  hazeMagenta.scale.set(32, 4.2, 1);
+  hazeMagenta.renderOrder = -15;
+  celestialLayer.add(hazeMagenta);
+  addLayer(celestialLayer, 0.14, 0.42);
+
+  // 3. Rolling hills: far hazy plum ridge + near lit vineyard slopes.
+  const hillsLayer = new THREE.Group();
+  const farHills = new THREE.Mesh(
+    reg(new THREE.PlaneGeometry(1, 1)),
+    reg(
+      new THREE.MeshBasicMaterial({
+        map: tex('menuHillsFar'),
+        transparent: true,
+        depthWrite: false,
+        fog: false,
+        toneMapped: false,
+      }),
+    ),
+  );
+  farHills.position.set(0, -5.4, -12);
+  farHills.renderOrder = -12;
+  farHills.frustumCulled = false;
+  hillsLayer.add(farHills);
+
+  const nearHills = new THREE.Mesh(
+    reg(new THREE.PlaneGeometry(1, 1)),
+    reg(
+      new THREE.MeshBasicMaterial({
+        map: tex('menuHillsNear'),
+        transparent: true,
+        depthWrite: false,
+        fog: false,
+        toneMapped: false,
+      }),
+    ),
+  );
+  nearHills.position.set(0, -6.9, -10.2);
+  nearHills.renderOrder = -11;
+  nearHills.frustumCulled = false;
+  hillsLayer.add(nearHills);
+  addLayer(hillsLayer, 0.16, 0.55);
+
+  // 4. Feria panorama: stalls, gazebo, ferris wheels, bunting, warm windows.
+  const feriaLayer = new THREE.Group();
+  const feriaPlane = new THREE.Mesh(
+    reg(new THREE.PlaneGeometry(1, 1)),
+    reg(
+      new THREE.MeshBasicMaterial({
+        map: tex('menuFeria'),
+        transparent: true,
+        depthWrite: false,
+        fog: false,
+        toneMapped: false,
+      }),
+    ),
+  );
+  feriaPlane.position.set(0, -5.75, -8.5);
+  feriaPlane.renderOrder = -9;
+  feriaPlane.frustumCulled = false;
+  feriaLayer.add(feriaPlane);
+  addLayer(feriaLayer, 0.2, 0.72);
+
+  // 5. Gold festival arch + banner + hanging lanterns + bulb garlands.
+  const archLayer = new THREE.Group();
+  const archZ = -6.5;
+  const postGeo = reg(new THREE.CylinderGeometry(0.17, 0.22, 7.8, 10));
+  const bandGeo = reg(new THREE.CylinderGeometry(0.25, 0.27, 0.3, 12));
+  const woodArchMat = Materials.wood();
+  const goldArchMat = Materials.gold();
+  const vineWrap = (() => {
+    const pts = [];
+    for (let k = 0; k <= 26; k++) {
+      const t = k / 26;
+      const a = t * Math.PI * 3.4;
+      pts.push(new THREE.Vector3(Math.cos(a) * 0.235, -7.75 + t * 6.9, Math.sin(a) * 0.235));
+    }
+    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 56, 0.048, 6, false);
+  })();
+  const vineWrapGeo = reg(vineWrap);
+  for (const sx of [-1, 1]) {
+    const post = new THREE.Mesh(postGeo, woodArchMat);
+    post.position.set(sx * 3.3, -4.5, archZ);
+    archLayer.add(post);
+    const wrap = new THREE.Mesh(vineWrapGeo, Materials.leaf());
+    wrap.position.set(sx * 3.3, 0, archZ);
+    archLayer.add(wrap);
+    for (const [ly, lr] of [[-2.1, 0.5], [-4.1, -0.55], [-6.0, 0.45]]) {
+      const postLeaf = createLeaf('green');
+      postLeaf.scale.setScalar(0.58);
+      postLeaf.position.set(sx * 3.3 + lr * 0.42, ly, archZ + 0.2);
+      postLeaf.rotation.z = sx * lr;
+      archLayer.add(postLeaf);
+    }
+    for (const by of [-8.2, -0.75]) {
+      const band = new THREE.Mesh(bandGeo, goldArchMat);
+      band.position.set(sx * 3.3, by, archZ);
+      archLayer.add(band);
+    }
+    const cluster = createWineObject(sx < 0 ? 'grapes-red' : 'grapes-white');
+    cluster.scale.setScalar(0.55);
+    cluster.position.set(sx * 2.98, -1.2, archZ + 0.3);
+    cluster.rotation.z = sx * 0.22;
+    archLayer.add(cluster);
+    const leaf = createLeaf('green');
+    leaf.scale.setScalar(0.85);
+    leaf.position.set(sx * 3.68, -0.9, archZ + 0.12);
+    leaf.rotation.z = sx * -0.6;
+    archLayer.add(leaf);
+  }
+  const archCurve = new THREE.QuadraticBezierCurve3(
+    new THREE.Vector3(-3.3, -1.5, archZ),
+    new THREE.Vector3(0, -0.15, archZ),
+    new THREE.Vector3(3.3, -1.5, archZ),
+  );
+  const archBeam = new THREE.Mesh(reg(new THREE.TubeGeometry(archCurve, 28, 0.15, 8, false)), goldArchMat);
+  archLayer.add(archBeam);
+
+  const banner = new THREE.Mesh(
+    reg(new THREE.PlaneGeometry(4.3, 1.075)),
+    reg(
+      new THREE.MeshBasicMaterial({
+        map: tex('menuBanner'),
+        transparent: true,
+        depthWrite: false,
+        fog: false,
+        toneMapped: false,
+      }),
+    ),
+  );
+  banner.position.set(0, -1.42, archZ + 0.26);
+  banner.renderOrder = 1;
+  archLayer.add(banner);
+
+  const archLanterns = [];
+  const wireGeo = reg(new THREE.CylinderGeometry(0.014, 0.014, 0.72, 4));
+  for (const lx of [-1.95, 1.95]) {
+    const t = (lx / 3.3 + 1) / 2;
+    const yOnCurve = (1 - t) * (1 - t) * -1.5 + 2 * (1 - t) * t * -0.15 + t * t * -1.5;
+    const lantern = createLantern();
+    lantern.scale.setScalar(0.72);
+    lantern.position.set(lx, yOnCurve - 1.18, archZ + 0.24);
+    archLayer.add(lantern);
+    const wire = new THREE.Mesh(wireGeo, Materials.iron());
+    wire.position.set(lx, yOnCurve - 0.52, archZ + 0.24);
+    archLayer.add(wire);
+    const glow = backdropGlow(0xffc46a, 2.1, 0.56);
+    glow.position.set(lx, yOnCurve - 1.18, archZ + 0.18);
+    archLayer.add(glow);
+    archLanterns.push({ lantern, glow, baseY: yOnCurve - 1.18, phase: lx });
+  }
+
+  // Bulb garlands: two catenaries across the sky/feria + bulbs along the arch.
+  const bulbPositions = [];
+  const bulbColorList = [];
+  const wireMat = reg(new THREE.LineBasicMaterial({ color: 0x2a0e20, transparent: true, opacity: 0.85 }));
+  const warmPalette = [
+    [1.0, 0.88, 0.63],
+    [1.0, 0.95, 0.82],
+    [1.0, 0.7, 0.28],
+    [1.0, 0.49, 0.62],
+    [1.0, 0.82, 0.48],
+  ];
+  const garlandRng = mulberry32(4040);
+  const garlandRows = [
+    { x0: -5.4, x1: 5.4, y0: 4.45, sag: 1.0, z: -5.6, bulbs: 21 },
+    { x0: -5.0, x1: 5.0, y0: 0.95, sag: 0.62, z: -5.85, bulbs: 18 },
+  ];
+  for (const row of garlandRows) {
+    const pts = [];
+    for (let i = 0; i <= 28; i++) {
+      const t = i / 28;
+      pts.push(
+        new THREE.Vector3(
+          row.x0 + (row.x1 - row.x0) * t,
+          row.y0 - Math.sin(Math.PI * t) * row.sag,
+          row.z,
+        ),
+      );
+    }
+    archLayer.add(new THREE.Line(reg(new THREE.BufferGeometry().setFromPoints(pts)), wireMat));
+    for (let i = 0; i < row.bulbs; i++) {
+      const t = (i + 0.5) / row.bulbs;
+      bulbPositions.push(
+        row.x0 + (row.x1 - row.x0) * t,
+        row.y0 - Math.sin(Math.PI * t) * row.sag - 0.06,
+        row.z + 0.04,
+      );
+      const c = warmPalette[Math.floor(garlandRng() * warmPalette.length)];
+      bulbColorList.push(c[0], c[1], c[2]);
+    }
+  }
+  for (let i = 0; i < 12; i++) {
+    const t = (i + 0.5) / 12;
+    const p = archCurve.getPoint(t);
+    bulbPositions.push(p.x, p.y - 0.17, archZ + 0.12);
+    const c = warmPalette[Math.floor(garlandRng() * warmPalette.length)];
+    bulbColorList.push(c[0], c[1], c[2]);
+  }
+  const bulbCount = bulbPositions.length / 3;
+  const bulbGeo = reg(new THREE.SphereGeometry(0.075, 8, 6));
+  const bulbMat = reg(new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, fog: false }));
+  const bulbMesh = new THREE.InstancedMesh(bulbGeo, bulbMat, bulbCount);
+  const bulbMatrix = new THREE.Matrix4();
+  const bulbColor = new THREE.Color();
+  for (let i = 0; i < bulbCount; i++) {
+    bulbMatrix.makeTranslation(bulbPositions[i * 3], bulbPositions[i * 3 + 1], bulbPositions[i * 3 + 2]);
+    bulbMesh.setMatrixAt(i, bulbMatrix);
+    bulbColor.setRGB(
+      bulbColorList[i * 3] * 1.25,
+      bulbColorList[i * 3 + 1] * 1.25,
+      bulbColorList[i * 3 + 2] * 1.25,
+    );
+    bulbMesh.setColorAt(i, bulbColor);
+  }
+  bulbMesh.instanceMatrix.needsUpdate = true;
+  if (bulbMesh.instanceColor) bulbMesh.instanceColor.needsUpdate = true;
+  archLayer.add(bulbMesh);
+
+  const bulbGlowGeo = reg(new THREE.BufferGeometry());
+  bulbGlowGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(bulbPositions), 3));
+  bulbGlowGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(bulbColorList), 3));
+  const bulbGlowMat = reg(
+    new THREE.PointsMaterial({
+      map: tex('glow'),
+      color: 0xffffff,
+      vertexColors: true,
+      size: 1.05,
+      transparent: true,
+      opacity: 0.62,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      sizeAttenuation: true,
+      fog: false,
+      toneMapped: false,
+    }),
+  );
+  const bulbGlow = new THREE.Points(bulbGlowGeo, bulbGlowMat);
+  bulbGlow.frustumCulled = false;
+  bulbGlow.renderOrder = 2;
+  archLayer.add(bulbGlow);
+  addLayer(archLayer, 0.26, 1.0);
+
+  // 6. Mid-depth 3D props anchored to the visible side edges on every aspect.
+  const propsLayer = new THREE.Group();
+  const anchored = [];
+  function addAnchored(obj, { z, fx, y }) {
+    obj.position.set(0, y, z);
+    propsLayer.add(obj);
+    anchored.push({ obj, z, fx, y });
+    return obj;
+  }
+
+  // Left: harvest cart loaded with barrel, crate, bottle and grapes.
+  {
+    const cart = createWineCart();
+    cart.scale.setScalar(0.95);
+    const cartBarrel = createBarrel({ withTop: true });
+    cartBarrel.scale.setScalar(0.62);
+    cartBarrel.position.set(-0.42, 1.14, 0);
+    cart.add(cartBarrel);
+    const cartCrate = createCrate();
+    cartCrate.scale.setScalar(0.5);
+    cartCrate.position.set(0.55, 0.92, 0.04);
+    cartCrate.rotation.y = 0.15;
+    cart.add(cartCrate);
+    const cartBottle = createBottle('red');
+    cartBottle.scale.setScalar(0.36);
+    cartBottle.position.set(-0.76, 0.64, 0.26);
+    cart.add(cartBottle);
+    const cartGrapes = createWineObject('grapes-red');
+    cartGrapes.scale.setScalar(0.42);
+    cartGrapes.position.set(0.55, 1.62, 0.14);
+    cartGrapes.rotation.z = -0.2;
+    cart.add(cartGrapes);
+    addAnchored(cart, { z: -4.2, fx: -0.78, y: -5.65 });
+  }
+
+  // Right: barrel + crate + white grape cluster + bottle stack.
+  {
+    const stack = new THREE.Group();
+    const barrel = createBarrel();
+    barrel.scale.setScalar(0.82);
+    barrel.position.set(0, 0.66, 0);
+    stack.add(barrel);
+    const crate = createCrate();
+    crate.scale.setScalar(0.6);
+    crate.position.set(0.62, 0.33, -0.12);
+    crate.rotation.y = -0.3;
+    stack.add(crate);
+    const grapes = createWineObject('grapes-white');
+    grapes.scale.setScalar(0.55);
+    grapes.position.set(-0.04, 1.56, 0.12);
+    stack.add(grapes);
+    const bottle = createBottle('red');
+    bottle.scale.setScalar(0.44);
+    bottle.position.set(-0.6, 0.44, 0.24);
+    bottle.rotation.z = 0.12;
+    stack.add(bottle);
+    addAnchored(stack, { z: -3.8, fx: 0.8, y: -5.15 });
+  }
+
+  // Left/right lantern posts framing the fair.
+  function makeLanternPost() {
+    const g = new THREE.Group();
+    const post = new THREE.Mesh(reg(new THREE.CylinderGeometry(0.055, 0.08, 2.9, 8)), Materials.woodDark());
+    post.position.y = 1.45;
+    g.add(post);
+    const arm = new THREE.Mesh(reg(new THREE.CylinderGeometry(0.035, 0.035, 0.72, 8)), Materials.woodDark());
+    arm.rotation.z = Math.PI / 2;
+    arm.position.set(-0.32, 2.84, 0);
+    g.add(arm);
+    const lantern = createLantern();
+    lantern.scale.setScalar(0.62);
+    lantern.position.set(-0.62, 2.42, 0);
+    g.add(lantern);
+    const glow = backdropGlow(0xffc46a, 1.9, 0.5);
+    glow.position.set(-0.62, 2.42, -0.06);
+    g.add(glow);
+    return g;
   }
   {
-    const clusterRed = createWineObject('grapes-red');
-    clusterRed.scale.setScalar(0.55);
-    addFloater(clusterRed, -2.85, 3.55, 0.55, { spin: 0.16, bobAmp: 0.14 });
-
-    const clusterWhite = createWineObject('grapes-white');
-    clusterWhite.scale.setScalar(0.5);
-    addFloater(clusterWhite, 2.85, 3.3, 0.55, { spin: -0.13, bobAmp: 0.12, phase: 1.4 });
-
-    const glass = createGlass('tinto');
-    glass.scale.setScalar(0.5);
-    addFloater(glass, 3.05, -3.65, 0.55, { bobAmp: 0.1, phase: 2.6 });
-
-    const cork = createCork();
-    cork.scale.setScalar(0.9);
-    addFloater(cork, -3.05, -3.5, 0.55, { spin: 0.24, tilt: 0.22, phase: 3.4 });
-
-    const leaf = createLeaf('green');
-    leaf.scale.setScalar(0.45);
-    addFloater(leaf, -3.1, -1.55, 0.55, { spin: 0.28, tilt: 0.18, phase: 0.8 });
-
-    const dryLeaf = createLeaf('dry');
-    dryLeaf.scale.setScalar(0.4);
-    addFloater(dryLeaf, 3.1, 0.2, 0.55, { spin: -0.22, tilt: 0.16, phase: 4.1 });
-
-    addFloater(createGlowSprite(0xffcf8a, 0.85), -3.12, 1.15, 0.55, { bobAmp: 0.16, phase: 0.4 });
-    addFloater(createGlowSprite(0xffcf8a, 0.7), 3.12, -1.35, 0.55, { bobAmp: 0.14, phase: 2.1 });
-    addFloater(createGlowSprite(0xffd88a, 0.75), 1.75, 4.0, 0.55, { bobAmp: 0.12, phase: 3.3 });
+    const postL = makeLanternPost();
+    addAnchored(postL, { z: -3.4, fx: -0.85, y: -4.9 });
+    const postR = makeLanternPost();
+    postR.rotation.y = Math.PI;
+    addAnchored(postR, { z: -3.4, fx: 0.85, y: -4.9 });
   }
-  addLayer(fgLayer, 0.3, 1.7);
+
+  // Low flanking props by the arch base (below the JUGAR button).
+  {
+    const bL = createBarrel({ withTop: true });
+    bL.scale.setScalar(0.62);
+    addAnchored(bL, { z: -5.2, fx: -0.68, y: -6.45 });
+    const bR = createCrate();
+    bR.scale.setScalar(0.55);
+    bR.rotation.y = 0.25;
+    const gR = createWineObject('grapes-red');
+    gR.scale.setScalar(0.44);
+    gR.position.set(0, 0.52, 0.08);
+    bR.add(gR);
+    addAnchored(bR, { z: -5.2, fx: 0.68, y: -6.85 });
+  }
+  addLayer(propsLayer, 0.3, 1.25);
+
+  // 7. Foreground vine leaves + grape clusters framing the corners. They stay
+  // behind the station cards (z < CARD_Z) and behind the hero logo (HERO_Z).
+  const fgLayer = new THREE.Group();
+  const fgItems = [];
+  function addFgGroup(group, { z, fx, fy, phase = 0 }) {
+    fgLayer.add(group);
+    fgItems.push({ group, z, fx, fy, phase, baseY: 0 });
+    return group;
+  }
+  function leafAt(parent, kind, x, y, z, scale, rotZ, rotY = 0) {
+    const leaf = createLeaf(kind);
+    leaf.scale.setScalar(scale);
+    leaf.position.set(x, y, z);
+    leaf.rotation.set(0.12, rotY, rotZ);
+    const midrib = new THREE.Mesh(midribGeo, Materials.stem());
+    midrib.position.set(0, 0.02, 0.07);
+    leaf.add(midrib);
+    parent.add(leaf);
+    return leaf;
+  }
+  const midribGeo = reg(new THREE.CylinderGeometry(0.012, 0.032, 0.8, 5));
+  {
+    // Left upper cluster (red grapes + leaves).
+    const g = new THREE.Group();
+    const cluster = createWineObject('grapes-red');
+    cluster.scale.setScalar(0.78);
+    cluster.rotation.z = 0.28;
+    g.add(cluster);
+    leafAt(g, 'green', 0.1, 0.62, 0.08, 0.98, 0.5);
+    leafAt(g, 'green', 0.42, 0.22, 0.16, 0.78, -0.5, 0.3);
+    leafAt(g, 'green', -0.26, -0.36, 0.12, 0.7, 2.3, -0.2);
+    const glow = backdropGlow(0xffcf8a, 1.3, 0.4);
+    glow.position.set(0.15, 0.2, -0.08);
+    g.add(glow);
+    addFgGroup(g, { z: 0.62, fx: -0.9, fy: 0.52, phase: 0.4 });
+
+    // Right upper cluster (white/green grapes + leaves).
+    const g2 = new THREE.Group();
+    const cluster2 = createWineObject('grapes-white');
+    cluster2.scale.setScalar(0.74);
+    cluster2.rotation.z = -0.26;
+    g2.add(cluster2);
+    leafAt(g2, 'green', -0.1, 0.6, 0.08, 0.95, -0.5);
+    leafAt(g2, 'green', -0.4, 0.18, 0.16, 0.74, 0.5, -0.3);
+    leafAt(g2, 'dry', 0.3, -0.34, 0.12, 0.64, 2.2, 0.25);
+    const glow2 = backdropGlow(0xffdca0, 1.25, 0.36);
+    glow2.position.set(-0.12, 0.18, -0.08);
+    g2.add(glow2);
+    addFgGroup(g2, { z: 0.66, fx: 0.9, fy: 0.48, phase: 2.2 });
+
+    // Lower-left / lower-right leaves + small clusters.
+    const gl = new THREE.Group();
+    const cl = createWineObject('grapes-red');
+    cl.scale.setScalar(0.5);
+    cl.rotation.z = 0.45;
+    gl.add(cl);
+    leafAt(gl, 'green', 0.24, 0.32, 0.06, 0.72, 0.7);
+    leafAt(gl, 'dry', -0.2, 0.18, 0.1, 0.58, 2.0, 0.2);
+    addFgGroup(gl, { z: 0.66, fx: -0.88, fy: -0.62, phase: 3.1 });
+
+    const gr = new THREE.Group();
+    const cr = createWineObject('grapes-white');
+    cr.scale.setScalar(0.48);
+    cr.rotation.z = -0.4;
+    gr.add(cr);
+    leafAt(gr, 'green', -0.22, 0.34, 0.06, 0.7, -0.6);
+    leafAt(gr, 'green', 0.18, 0.14, 0.12, 0.54, -2.0, 0.25);
+    addFgGroup(gr, { z: 0.6, fx: 0.88, fy: -0.58, phase: 4.4 });
+  }
+  addLayer(fgLayer, 0.42, 1.75);
+
+  // 8. Station-view backdrop scrim: dims the scene behind the cards so their
+  // paper and ink stay vivid and readable; fades out on hero/attract.
+  const scrimMat = reg(
+    new THREE.MeshBasicMaterial({
+      color: 0x0c0518,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      fog: false,
+    }),
+  );
+  const scrim = new THREE.Mesh(reg(new THREE.PlaneGeometry(1, 1)), scrimMat);
+  scrim.position.z = 0.34;
+  scrim.renderOrder = 5;
+  scrim.frustumCulled = false;
+  scene.add(scrim);
+  let scrimTarget = 0;
+
+  // Fit every backdrop plane to the live frustum (no side bands at 16:9,
+  // 21:9 or square; panorama widths only stretch beyond their design width).
+  function fitBackdrop() {
+    const bSky = planeBounds(camera, -18);
+    skyMesh.position.set(bSky.cx, bSky.cy, -18);
+    skyMesh.scale.set(bSky.width * 1.12, bSky.height * 1.12, 1);
+
+    const bMoon = planeBounds(camera, -15);
+    const moonX = bMoon.cx + bMoon.width * 0.33;
+    const moonY = bMoon.cy + bMoon.height * 0.34;
+    moonMesh.position.set(moonX, moonY, -15);
+    moonHalo.position.set(moonX, moonY, -15.2);
+    moonHaloWide.position.set(moonX, moonY, -15.3);
+    for (const ray of rays) {
+      ray.mesh.position.set(moonX + ray.def.dx, moonY + ray.def.dy, -15.35);
+    }
+    hazeGold.position.set(bMoon.cx, bMoon.cy - 2.0, -14.9);
+    hazeMagenta.position.set(bMoon.cx, bMoon.cy + 0.4, -15.0);
+    hazeGold.scale.set(Math.max(26, bMoon.width * 0.86), 2.8, 1);
+    hazeMagenta.scale.set(Math.max(32, bMoon.width * 1.05), 4.2, 1);
+
+    const bFar = planeBounds(camera, -12);
+    const farW = HILLS_DESIGN_WIDTH * backdropCoverScale(bFar.width * 1.06, HILLS_DESIGN_WIDTH);
+    farHills.position.set(bFar.cx, -5.4, -12);
+    farHills.scale.set(farW, 11, 1);
+
+    const bNear = planeBounds(camera, -10.2);
+    const nearW = HILLS_DESIGN_WIDTH * backdropCoverScale(bNear.width * 1.06, HILLS_DESIGN_WIDTH);
+    nearHills.position.set(bNear.cx, -6.9, -10.2);
+    nearHills.scale.set(nearW, 10.5, 1);
+
+    const bFeria = planeBounds(camera, -8.5);
+    const feriaW = FERIA_DESIGN_WIDTH * backdropCoverScale(bFeria.width * 1.06, FERIA_DESIGN_WIDTH);
+    feriaPlane.position.set(bFeria.cx, -5.75, -8.5);
+    feriaPlane.scale.set(feriaW, 11.25, 1);
+
+    for (const item of anchored) {
+      const b = planeBounds(camera, item.z);
+      item.obj.position.set(b.cx + b.width * 0.5 * item.fx, item.y, item.z);
+    }
+    for (const item of fgItems) {
+      const b = planeBounds(camera, item.z);
+      item.group.position.set(
+        b.cx + b.width * 0.5 * item.fx,
+        b.cy + b.height * 0.5 * item.fy,
+        item.z,
+      );
+      item.baseY = item.group.position.y;
+    }
+    const bScrim = planeBounds(camera, 0.34);
+    scrim.position.set(bScrim.cx, bScrim.cy, 0.34);
+    scrim.scale.set(bScrim.width * 1.16, bScrim.height * 1.16, 1);
+  }
+  fitBackdrop();
 
   // -------------------------------------------------------------------------
   // Hero: levitating official logo + cream medallion + seal + monogram
   // -------------------------------------------------------------------------
   const heroGroup = new THREE.Group();
   heroGroup.name = 'hero';
-  heroGroup.position.set(0, layout.hero.centerY, HERO_Z);
+  heroGroup.position.set(0, heroLayout.hero.centerY, HERO_Z);
   scene.add(heroGroup);
 
   const heroGlowMat = reg(
     new THREE.SpriteMaterial({
       map: tex('glow'),
-      color: 0xffd88a,
+      color: 0xffc87a,
       transparent: true,
       opacity: 0.12,
       blending: THREE.AdditiveBlending,
@@ -738,7 +1325,7 @@ export function createMenuScene(ctx, handlers = {}) {
     }),
   );
   const heroGlow = new THREE.Sprite(heroGlowMat);
-  heroGlow.scale.set(4.0, 3.0, 1);
+  heroGlow.scale.set(4.2, 3.1, 1);
   heroGlow.position.set(0, 0, -0.35);
   heroGroup.add(heroGlow);
 
@@ -773,9 +1360,9 @@ export function createMenuScene(ctx, handlers = {}) {
   const haloGeo = reg(new THREE.RingGeometry(1.56, 1.72, 64));
   const haloMat = reg(
     new THREE.MeshBasicMaterial({
-      color: 0xf0d9a4,
+      color: 0xf6d48a,
       transparent: true,
-      opacity: 0.2,
+      opacity: 0.08,
       side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
@@ -787,7 +1374,9 @@ export function createMenuScene(ctx, handlers = {}) {
   heroGroup.add(haloRing);
 
   // Official logo PNG on a levitating plane (text fallback if the load fails).
-  const logoGeo = reg(new THREE.PlaneGeometry(4.6, (4.6 * 178) / 494));
+  // Fitted inside the medallion circle so no glyph crosses the ring or seal.
+  const logoFit = heroLogoFit(1.28);
+  const logoGeo = reg(new THREE.PlaneGeometry(logoFit.width, logoFit.height));
   const fallbackLogoMap = reg(
     textTexture('Vino a Rodríguez', {
       width: 1024,
@@ -939,8 +1528,8 @@ export function createMenuScene(ctx, handlers = {}) {
   // -------------------------------------------------------------------------
   // Station cards
   // -------------------------------------------------------------------------
-  const refWidth = layout.stations[0]?.width || 6.3;
-  const refHeight = layout.stations[0]?.height || 1.2;
+  const refWidth = stationLayout.stations[0]?.width || 6.3;
+  const refHeight = stationLayout.stations[0]?.height || 1.2;
   const boardGeo = reg(new THREE.BoxGeometry(refWidth, refHeight, 0.1));
   const faceGeo = reg(new THREE.PlaneGeometry(refWidth, refHeight));
   const cards = [];
@@ -1069,7 +1658,7 @@ export function createMenuScene(ctx, handlers = {}) {
 
   for (let i = 0; i < GAMES.length; i++) {
     const meta = GAMES[i];
-    const station = layout.stations[i] || { x: 0, y: 0, width: refWidth, height: refHeight };
+    const station = stationLayout.stations[i] || { x: 0, y: 0, width: refWidth, height: refHeight };
     const root = new THREE.Group();
     root.position.set(station.x, station.y, CARD_Z);
 
@@ -1092,22 +1681,22 @@ export function createMenuScene(ctx, handlers = {}) {
     inner.add(glow);
 
     const boardMat = reg(
-      new THREE.MeshStandardMaterial({ color: 0x4a1024, roughness: 0.62, metalness: 0.08 }),
+      new THREE.MeshStandardMaterial({ color: 0x3a0c1e, roughness: 0.58, metalness: 0.08 }),
     );
     const board = new THREE.Mesh(boardGeo, boardMat);
     board.castShadow = true;
     inner.add(board);
 
-    const faceTex = reg(createCardTexture(meta, i));
+    // Card face textures are drawn lazily on the first stations visit: boot
+    // only needs the hero medallion, so the five 2048px canvases stay off the
+    // startup path.
+    // Matte paper cards: Lambert keeps the exact paper albedo/emissive look
+    // of the old Standard material without PBR environment sampling per pixel.
     const faceMat = reg(
-      new THREE.MeshStandardMaterial({
-        map: faceTex,
-        color: 0xb2a493,
-        roughness: 0.74,
-        metalness: 0.03,
-        emissive: 0x2a0d18,
-        emissiveIntensity: 0.04,
-        envMapIntensity: 0.5,
+      new THREE.MeshLambertMaterial({
+        color: 0xc9b79d,
+        emissive: 0x220912,
+        emissiveIntensity: 0.03,
       }),
     );
     const face = new THREE.Mesh(faceGeo, faceMat);
@@ -1127,20 +1716,128 @@ export function createMenuScene(ctx, handlers = {}) {
       inner,
       board,
       face,
+      faceMat,
       glowMat,
       illus,
       highlighted: false,
+      played: false,
       phase: i * 1.31,
     });
   }
 
-  function applyLayout(next) {
-    layout = next;
-    heroBaseY = layout.hero.centerY;
-    const heroScale = clamp(layout.hero.width / 4.6, 0.55, 1.12);
-    heroGroup.scale.setScalar(heroScale);
+  let cardTexturesReady = false;
+  const cardTextureCache = new Map();
+  let cardStateKey = '';
+  let cardStates = GAMES.map(() => ({ state: 'open', played: false, score: 0, date: null }));
+
+  function readCardStates() {
+    const score = ctx?.score;
+    const player = score?.getPlayer?.() || '';
+    if (
+      !player ||
+      typeof score?.getPlayerProgress !== 'function' ||
+      typeof score?.getPlayerGameResult !== 'function'
+    ) {
+      return GAMES.map(() => ({ state: 'open', played: false, score: 0, date: null }));
+    }
+    const progress = score.getPlayerProgress(GAMES.map((g) => g.id));
+    return GAMES.map((meta) => stationCardState(progress, meta.id, score.getPlayerGameResult(meta.id)));
+  }
+
+  function applyCardStates(force = false) {
+    cardStates = readCardStates();
+    if (!cardTexturesReady) return;
+    const key = cardStates.map((s) => `${s.played ? 'p' : 'o'}${s.score}`).join('|');
+    if (!force && key === cardStateKey) return;
+    cardStateKey = key;
     for (const card of cards) {
-      const s = layout.stations[card.index];
+      const state = cardStates[card.index];
+      const cacheKey = `${card.index}:${state.played ? 'p' : 'o'}:${state.score}`;
+      let faceTex = cardTextureCache.get(cacheKey);
+      if (!faceTex) {
+        faceTex = reg(createCardTexture(card.meta, card.index, state));
+        cardTextureCache.set(cacheKey, faceTex);
+      }
+      if (card.faceMat.map !== faceTex) {
+        card.faceMat.map = faceTex;
+        card.faceMat.needsUpdate = true;
+      }
+      card.faceMat.color.setHex(state.played ? 0xb7aea2 : 0xc9b79d);
+      card.played = state.played;
+    }
+    if (ctx?.renderer?.shadowMap) ctx.renderer.shadowMap.needsUpdate = true;
+  }
+
+  // Card faces stay lazy (first stations visit builds the five 2048px
+  // canvases); the cache is keyed per card + played state + score so a score
+  // or player change only repaints the cards that changed.
+  function ensureCardTextures() {
+    if (!cardTexturesReady) {
+      cardTexturesReady = true;
+      applyCardStates(true);
+      return;
+    }
+    applyCardStates();
+  }
+
+  // Freeze local matrices of static meshes (backdrop layers, props, station
+  // card boards): the per-frame matrix update then only touches the few
+  // objects that really animate. Transforms changed on resize are re-baked by
+  // refreshFrozen() after fitBackdrop().
+  const frozenNodes = [];
+  function freezeNode(node, animated) {
+    if (!node || node.isLight) return;
+    if (animated.has(node)) {
+      for (const child of node.children) freezeNode(child, animated);
+      return;
+    }
+    node.updateMatrix();
+    node.matrixAutoUpdate = false;
+    frozenNodes.push(node);
+    for (const child of node.children) freezeNode(child, animated);
+  }
+  function refreshFrozen() {
+    for (const node of frozenNodes) node.updateMatrix();
+  }
+  {
+    const animated = new Set([
+      ...layers.map((l) => l.group),
+      heroGroup,
+      logo,
+      haloRing,
+      sealGroup,
+      sealPlane,
+      monoGroup,
+      heroGlow,
+      shadowMesh,
+      stars,
+      ...attractRings.map((r) => r.sprite),
+      ...rays.map((r) => r.mesh),
+      ...archLanterns.map((l) => l.lantern),
+      ...fgItems.map((f) => f.group),
+      ...cards.flatMap((c) => [c.root, c.inner, c.illus]),
+    ]);
+    for (const child of scene.children) freezeNode(child, animated);
+  }
+
+  function applyLayout(bounds = null) {
+    if (bounds) {
+      stationLayout = computeMenuLayout(bounds, GAMES.length);
+      heroLayout = computeHeroLayout(bounds);
+    }
+    layout = stationLayout;
+    scrimTarget = currentView === 'stations' ? 0.52 : 0;
+    const activeHero = currentView === 'hero' ? heroLayout : stationLayout;
+    heroBaseY = activeHero.hero.centerY;
+    const heroScale = clamp(
+      activeHero.hero.width / 4.6,
+      currentView === 'hero' ? 0.7 : 0.55,
+      currentView === 'hero' ? 1.3 : 1.12,
+    );
+    heroGroup.scale.setScalar(heroScale);
+    heroGroup.position.y = heroBaseY;
+    for (const card of cards) {
+      const s = stationLayout.stations[card.index];
       if (!s) continue;
       card.root.position.x = s.x;
       card.root.position.y = s.y;
@@ -1148,14 +1845,35 @@ export function createMenuScene(ctx, handlers = {}) {
       card.inner.scale.set(s.width / refWidth, s.height / refHeight, 1);
     }
   }
-  applyLayout(layout);
+
+  /**
+   * Switch the menu between its two views:
+   * - `hero`: only the 3D logo medallion + parallax scene and the JUGAR button.
+   * - `stations`: station cards column, compact logo on top and the player footer.
+   */
+  function showView(requested) {
+    const view = normalizeMenuView(requested);
+    currentView = view;
+    layer.classList.toggle('view-hero', view === 'hero');
+    layer.classList.toggle('view-stations', view === 'stations');
+    layer.dataset.view = view;
+    const showCards = view === 'stations';
+    if (showCards) ensureCardTextures();
+    for (const card of cards) card.root.visible = showCards;
+    applyLayout();
+    setHighlight(showCards ? focusedIndex : -1);
+    // The menu refreshes its shadow map manually; view changes toggle casters.
+    if (ctx?.renderer?.shadowMap) ctx.renderer.shadowMap.needsUpdate = true;
+    return view;
+  }
+  showView('hero');
 
   // -------------------------------------------------------------------------
   // Ambient golden particles
   // -------------------------------------------------------------------------
   const particles = new ParticleSystem({
-    max: 160,
-    size: 0.34,
+    max: 220,
+    size: 0.36,
     resources: ctx?.resources || null,
     qualityScale: ctx?.perf?.settings?.particles ?? 1,
     texture: null,
@@ -1191,76 +1909,45 @@ export function createMenuScene(ctx, handlers = {}) {
         overwrite: true,
       });
       gsap.to(card.glowMat, {
-        opacity: on ? 0.5 : 0,
+        opacity: on ? 0.42 : 0,
         duration: 0.24,
         ease: 'power2.out',
         overwrite: true,
       });
     }
+    if (ctx?.renderer?.shadowMap) ctx.renderer.shadowMap.needsUpdate = true;
   }
 
   function setMenuFocus(index) {
     if (index < 0 || index >= GAMES.length) return;
     focusedIndex = index;
-    updatePlayLabel();
-    if (!isAttractState) setHighlight(index);
-  }
-
-  function attractCaptionFor(step) {
-    if (step.phase === 'station') {
-      const meta = GAMES[step.index];
-      return meta ? `${meta.fullTitle} · ${meta.tagline}` : '';
-    }
-    return `${BRAND.experience} · ${BRAND.slogan}`;
-  }
-
-  function applyAttractStep(step, animate) {
-    const key = `${step.phase}:${step.index}`;
-    if (key === attractStepKey) return;
-    attractStepKey = key;
-    attractCaption.textContent = attractCaptionFor(step);
-    setHighlight(step.phase === 'station' ? step.index : -1);
-    const target = attractCameraTarget(step.phase === 'station' ? step.index : -1, layout);
-    gsap.killTweensOf(camState);
-    gsap.to(camState, {
-      x: target.x,
-      y: target.y,
-      z: target.z,
-      lookX: 0,
-      lookY: target.lookY,
-      lookZ: target.lookZ,
-      duration: animate ? 1.15 : 0.75,
-      ease: animate ? 'power2.inOut' : 'power2.out',
-      overwrite: true,
-    });
+    if (!isAttractState && currentView === 'stations') setHighlight(index);
   }
 
   function setAttract(on) {
     const next = !!on;
     if (disposed || next === isAttractState) return;
     isAttractState = next;
+    // attract always shows the hero medallion view
+    if (next && currentView !== 'hero') showView('hero');
     attractEl.classList.toggle('is-on', next);
     footerEl.classList.toggle('is-dim', next);
-    attractElapsed = 0;
-    attractStepKey = '';
-    if (next) {
-      applyAttractStep({ phase: 'hero', index: -1 }, false);
-    } else {
-      attractCaption.textContent = '';
-      gsap.killTweensOf(camState);
-      gsap.to(camState, {
-        x: 0,
-        y: 0,
-        z: 15,
-        lookX: 0,
-        lookY: 0,
-        lookZ: 0,
-        duration: 0.65,
-        ease: 'power2.inOut',
-        overwrite: true,
-      });
-      setHighlight(focusedIndex);
-    }
+    heroActionsEl.classList.toggle('is-dim', next);
+    rankingEl.classList.toggle('is-dim', next);
+    gsap.killTweensOf(camState);
+    gsap.to(camState, {
+      x: 0,
+      y: 0,
+      z: 15,
+      lookX: 0,
+      lookY: 0,
+      lookZ: 0,
+      duration: next ? 0.75 : 0.65,
+      ease: next ? 'power2.out' : 'power2.inOut',
+      overwrite: true,
+    });
+    attractCaption.textContent = next ? `${BRAND.experience} · ${BRAND.slogan}` : '';
+    setHighlight(currentView === 'stations' && !next ? focusedIndex : -1);
   }
 
   // -------------------------------------------------------------------------
@@ -1270,10 +1957,58 @@ export function createMenuScene(ctx, handlers = {}) {
     ? (seconds, fn) => ctx.after(seconds, fn)
     : (seconds, fn) => setTimeout(fn, seconds * 1000);
 
+  function stationPlayed(index) {
+    if (cardStates[index]?.played) return true;
+    const meta = GAMES[index];
+    if (!meta) return false;
+    const score = ctx?.score;
+    const player = score?.getPlayer?.() || '';
+    if (player && typeof score?.getPlayerGameResult === 'function') {
+      return !!score.getPlayerGameResult(meta.id);
+    }
+    return false;
+  }
+
+  function rejectPlayedStation(card, meta) {
+    if (!meta) return;
+    const idx = card ? card.index : GAMES.indexOf(meta);
+    applyCardStates();
+    setMenuFocus(idx);
+    ctx?.audio?.sfx?.('button');
+    if (card) {
+      const baseScale = card.highlighted ? 1.025 : 1;
+      gsap.killTweensOf(card.inner.position);
+      gsap.killTweensOf(card.root.scale);
+      gsap.to(card.inner.position, {
+        keyframes: [
+          { x: -0.09, duration: 0.05 },
+          { x: 0.09, duration: 0.07 },
+          { x: -0.05, duration: 0.06 },
+          { x: 0, duration: 0.07 },
+        ],
+        overwrite: true,
+      });
+      gsap.to(card.root.scale, {
+        keyframes: [
+          { x: baseScale * 0.97, y: baseScale * 0.97, z: baseScale * 0.97, duration: 0.06 },
+          { x: baseScale * 1.01, y: baseScale * 1.01, z: baseScale * 1.01, duration: 0.09 },
+          { x: baseScale, y: baseScale, z: baseScale, duration: 0.1 },
+        ],
+        overwrite: true,
+      });
+    }
+    ctx?.ui?.toast?.(`Ya jugaste ${meta.title}. Probá con otra estación.`, 1800);
+  }
+
   function activateStation(id) {
     if (launching || disposed) return;
     const meta = GAMES.find((g) => g.id === id) || GAMES[focusedIndex] || GAMES[0];
     if (!meta) return;
+    const idx = GAMES.indexOf(meta);
+    if (stationPlayed(idx)) {
+      rejectPlayedStation(cards[idx], meta);
+      return;
+    }
     launching = true;
     if (isAttractState) setAttract(false);
     try {
@@ -1282,7 +2017,6 @@ export function createMenuScene(ctx, handlers = {}) {
       /* preferences stay in memory */
     }
     ctx?.audio?.sfx?.('go');
-    const idx = GAMES.indexOf(meta);
     setMenuFocus(idx);
     const card = cards[idx];
     const focusPos = card ? card.root.position : { x: 0, y: 0 };
@@ -1330,12 +2064,20 @@ export function createMenuScene(ctx, handlers = {}) {
         setAttract(false);
         return;
       }
-      if (launching) return;
+      // station cards are hit-testable only in the stations view
+      if (launching || currentView !== 'stations') return;
       const idx = stationAtPointer(p);
       if (idx < 0) return;
+      const meta = GAMES[idx];
+      const card = cards[idx];
+      if (!meta) return;
+      // Played stations stay locked: toast + card shake, never launch/fade.
+      if (stationPlayed(idx)) {
+        rejectPlayedStation(card, meta);
+        return;
+      }
       ctx?.audio?.sfx?.('button');
       setMenuFocus(idx);
-      const card = cards[idx];
       if (card) {
         gsap.killTweensOf(card.root.scale);
         gsap.to(card.root.scale, {
@@ -1347,14 +2089,14 @@ export function createMenuScene(ctx, handlers = {}) {
           overwrite: true,
         });
       }
-      activateStation(GAMES[idx].id);
+      activateStation(meta.id);
     },
     onMove(p) {
       updatePointer(p);
     },
     onHover(p) {
       updatePointer(p);
-      if (isAttractState || launching) return;
+      if (isAttractState || launching || currentView !== 'stations') return;
       const idx = stationAtPointer(p);
       if (idx >= 0) setMenuFocus(idx);
     },
@@ -1368,7 +2110,7 @@ export function createMenuScene(ctx, handlers = {}) {
 
   function updateHero(dt, elapsed) {
     const bob = Math.sin(elapsed * 0.9) * 0.07;
-    parallaxOffset(smoothNx, smoothNy, 0.16, 1.0, offScratch);
+    parallaxOffset(smoothNx, smoothNy, 0.24, 1.0, offScratch);
     heroGroup.position.x = offScratch.x;
     heroGroup.position.y = heroBaseY + bob + offScratch.y;
     heroGroup.position.z = HERO_Z;
@@ -1389,12 +2131,12 @@ export function createMenuScene(ctx, handlers = {}) {
 
     if (!launching) {
       const rate = isAttractState ? 3.2 : 1.05;
-      const base = isAttractState ? 0.78 : 0.68;
-      const amp = isAttractState ? 0.22 : 0.12;
+      const base = isAttractState ? 0.24 : 0.12;
+      const amp = isAttractState ? 0.08 : 0.04;
       heroGlowMat.opacity = base + Math.sin(elapsed * rate) * amp;
     }
     const gs = Math.sin(elapsed * 0.8);
-    heroGlow.scale.set(5.8 + gs * 0.12, 4.4 + gs * 0.1, 1);
+    heroGlow.scale.set(4.2 + gs * 0.1, 3.1 + gs * 0.08, 1);
 
     monoGroup.rotation.z = Math.sin(elapsed * 0.68 + 0.5) * 0.05;
 
@@ -1445,56 +2187,65 @@ export function createMenuScene(ctx, handlers = {}) {
       layerEntry.group.position.y = layerEntry.baseY + offScratch.y;
     }
 
-    if (isAttractState) {
-      attractElapsed += dt;
-      const step = attractSequence(attractElapsed, ATTRACT_DWELL, GAMES.length);
-      applyAttractStep(step, true);
-    }
-
     updateHero(dt, elapsed);
 
-    for (const card of cards) {
-      const speed = (card.highlighted ? 1.7 : 1) * (isAttractState ? 1.35 : 1);
-      const amp = card.highlighted ? 0.06 : 0.042;
-      card.illus.position.y = Math.sin(elapsed * 1.25 * speed + card.phase) * amp;
-      card.illus.rotation.y = Math.sin(elapsed * 0.65 * speed + card.phase) * 0.26;
-      card.illus.rotation.z = Math.sin(elapsed * 0.85 * speed + card.phase * 1.3) * 0.03;
+    // Station illustrations only animate while the station cards are visible.
+    if (currentView === 'stations') {
+      for (const card of cards) {
+        const speed = (card.highlighted ? 1.7 : 1) * (isAttractState ? 1.35 : 1);
+        const amp = card.highlighted ? 0.06 : 0.042;
+        card.illus.position.y = Math.sin(elapsed * 1.25 * speed + card.phase) * amp;
+        card.illus.rotation.y = Math.sin(elapsed * 0.65 * speed + card.phase) * 0.26;
+        card.illus.rotation.z = Math.sin(elapsed * 0.85 * speed + card.phase * 1.3) * 0.03;
+      }
     }
 
-    for (const f of floaters) {
-      f.obj.position.y = f.baseY + Math.sin(elapsed * f.bobSpeed + f.phase) * f.bobAmp;
-      f.obj.position.x = f.baseX + Math.sin(elapsed * f.bobSpeed * 0.6 + f.phase) * 0.05;
-      if (f.spin) f.obj.rotation.y += dt * f.spin;
-      if (f.tilt) f.obj.rotation.z = Math.sin(elapsed * 0.6 + f.phase) * f.tilt;
+    // Background motion: twinkling stars/garland, swaying god rays, lanterns
+    // and foreground grape clusters, plus the station-view scrim fade.
+    stars.rotation.z = elapsed * 0.004;
+    starMat.opacity = 0.78 + Math.sin(elapsed * 0.8) * 0.12;
+    moonHalo.material.opacity = 0.38 + Math.sin(elapsed * 0.65) * 0.06;
+    moonHaloWide.material.opacity = 0.14 + Math.sin(elapsed * 0.5 + 1) * 0.03;
+    for (const ray of rays) {
+      ray.mesh.rotation.z = ray.def.rot + Math.sin(elapsed * 0.24 + ray.phase) * 0.05;
+      ray.mat.opacity = ray.baseOpacity * (0.82 + Math.sin(elapsed * 0.5 + ray.phase) * 0.18);
     }
+    bulbGlowMat.opacity = 0.56 + Math.sin(elapsed * 1.4) * 0.12;
+    for (const l of archLanterns) {
+      l.glow.material.opacity = 0.48 + Math.sin(elapsed * 1.9 + l.phase) * 0.1;
+      l.lantern.rotation.z = Math.sin(elapsed * 0.8 + l.phase) * 0.05;
+    }
+    for (const f of fgItems) {
+      f.group.position.y = f.baseY + Math.sin(elapsed * 0.72 + f.phase) * 0.05;
+      f.group.rotation.z = Math.sin(elapsed * 0.46 + f.phase) * 0.04;
+    }
+    scrimMat.opacity = damp(scrimMat.opacity, scrimTarget, 4.5, dt);
 
-    starLayer.userData.stars.rotation.z = elapsed * 0.008;
-    const bulbGlowMat = midLayer.userData.bulbGlowMat;
-    if (bulbGlowMat) bulbGlowMat.opacity = 0.65 + Math.sin(elapsed * 1.4) * 0.12;
+    keyLight.intensity = 0.95 + Math.sin(elapsed * 0.7) * 0.05;
+    rimMagenta.intensity = 0.48 + Math.sin(elapsed * 0.9 + 1.2) * 0.045;
+    rimGold.intensity = 0.44 + Math.sin(elapsed * 0.75 + 2.4) * 0.04;
+    heroPoint.intensity = 10 + Math.sin(elapsed * 1.1) * 1.4;
 
-    keyLight.intensity = 2.1 + Math.sin(elapsed * 0.7) * 0.16;
-    rimMagenta.intensity = 1.35 + Math.sin(elapsed * 0.9 + 1.2) * 0.22;
-    rimGold.intensity = 1.25 + Math.sin(elapsed * 0.75 + 2.4) * 0.2;
-    heroPoint.intensity = 38 + Math.sin(elapsed * 1.1) * 7;
-
+    const qScale = Math.max(0.2, ctx?.perf?.settings?.particles ?? 1);
+    const emitStep = 0.045 / qScale;
     emitAccum += dt;
-    while (emitAccum >= 0.07) {
-      emitAccum -= 0.07;
+    while (emitAccum >= emitStep) {
+      emitAccum -= emitStep;
       const r1 = sparkleRng();
       const r2 = sparkleRng();
       const r3 = sparkleRng();
-      sparkleOrigin.set(-3.1 + r1 * 6.2, -4.4 + r2 * 5.6, -1.5 + r3 * 4.0);
+      sparkleOrigin.set(-4.2 + r1 * 8.4, -5.2 + r2 * 9.2, -3.4 + r3 * 3.8);
       particles.burst(sparkleOrigin, {
         count: 1,
-        colors: [0xffd88a, 0xf0d9a4, 0xffe8c0],
-        speedMin: 0.08,
-        speedMax: 0.35,
-        lifeMin: 2.2,
-        lifeMax: 4.4,
-        gravity: 0.22,
+        colors: [0xffd88a, 0xf0d9a4, 0xffe8c0, 0xff9fbf, 0xd6ee9a],
+        speedMin: 0.06,
+        speedMax: 0.3,
+        lifeMin: 2.4,
+        lifeMax: 4.8,
+        gravity: 0.16,
         drag: 0.12,
-        spread: 0.5,
-        intensity: 0.85,
+        spread: 0.7,
+        intensity: 0.95,
         upward: 1,
       });
     }
@@ -1510,8 +2261,12 @@ export function createMenuScene(ctx, handlers = {}) {
     scene,
     camera,
     bloom: true,
-    bloomStrength: 1.15,
-    environmentIntensity: 0.5,
+    bloomStrength: 0.78,
+    exposure: 0.88,
+    environmentIntensity: 0.36,
+    // The menu backdrop is static apart from tiny bobbing: the shadow map is
+    // refreshed on layout/view/quality changes instead of every frame.
+    shadowAutoUpdate: false,
     update,
     onResize() {
       if (disposed) return;
@@ -1519,14 +2274,16 @@ export function createMenuScene(ctx, handlers = {}) {
       camera.lookAt(0, 0, 0);
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
-      const bounds = ctx?.bounds ? ctx.bounds(0) : planeBounds(camera, 0);
-      applyLayout(computeMenuLayout(bounds, GAMES.length));
+      const bounds = planeBounds(camera, 0);
+      applyLayout(bounds);
+      fitBackdrop();
+      refreshFrozen();
       applyCamera(elapsedTotal);
     },
     onQuality(level, settings) {
       if (disposed) return;
       keyLight.castShadow = !!settings?.shadows;
-      const size = level <= 1 ? 1024 : 512;
+      const size = settings?.shadowSize || 512;
       if (keyLight.shadow.mapSize.x !== size) {
         keyLight.shadow.mapSize.set(size, size);
         if (keyLight.shadow.map) {
@@ -1534,27 +2291,93 @@ export function createMenuScene(ctx, handlers = {}) {
           keyLight.shadow.map = null;
         }
       }
-      particles.qualityScale = settings?.particles ?? 1;
+      const q = Math.max(0.15, settings?.particles ?? 1);
+      particles.qualityScale = q;
+      // Density per quality tier: high 420 stars / 51 garland glows, medium
+      // ~294/36, low ~189/23, minimal ~126/15.
+      starGeo.setDrawRange(0, Math.max(STAR_MIN_COUNT, Math.round(STAR_MAX_COUNT * q)));
+      bulbGlowGeo.setDrawRange(0, Math.max(12, Math.round((bulbPositions.length / 3) * q)));
+      starMat.size = 0.1 + 0.04 * q;
+      bulbGlowMat.size = 0.9 + 0.2 * q;
+      if (ctx?.renderer?.shadowMap) ctx.renderer.shadowMap.needsUpdate = true;
     },
   };
 
   // -------------------------------------------------------------------------
   // Refresh / dispose
   // -------------------------------------------------------------------------
+  function updatePlayerChip() {
+    // Stations footer chip: active turn player name + accumulated total + turn progress.
+    const player = ctx?.score?.getPlayer?.() || '';
+    playerNameEl.textContent = player || DEFAULT_NAME;
+    playerChip.classList.toggle('is-guest', !player);
+    const total = player ? ctx?.score?.getPlayerTotal?.() ?? 0 : 0;
+    playerTotalEl.textContent = formatScore(total);
+    const progress =
+      player && typeof ctx?.score?.getPlayerProgress === 'function'
+        ? ctx.score.getPlayerProgress(GAMES.map((g) => g.id))
+        : { played: 0, total: GAMES.length };
+    playerProgressEl.textContent = progressLabel(progress);
+    const complete = progress.total > 0 && progress.played >= progress.total;
+    playerProgressWrap.classList.toggle('is-complete', complete);
+    playerProgressLabelEl.textContent = complete ? 'COMPLETO' : 'JUGADAS';
+  }
+
+  function updateRanking() {
+    const score = ctx?.score;
+    let rows = [];
+    try {
+      const board =
+        typeof score?.getPlayerLeaderboard === 'function' ? score.getPlayerLeaderboard(8) : [];
+      rows = rankingRows(board, 8);
+    } catch {
+      rows = [];
+    }
+    if (!rows.length) {
+      heroRankingEl.replaceChildren(
+        domEl('div', { class: 'hero-ranking-empty' }, [
+          domEl('b', { text: 'Todavía no hay marcas' }),
+          domEl('span', { text: '¡Jugá tu primera estación y entrá al ranking!' }),
+        ]),
+      );
+      return;
+    }
+    const activeKey = String(score?.getPlayer?.() || '').trim().toLocaleLowerCase('es');
+    heroRankingEl.replaceChildren(
+      ...rows.map((row) => {
+        const active = !!activeKey && row.name.toLocaleLowerCase('es') === activeKey;
+        return domEl(
+          'div',
+          {
+            class:
+              'hero-ranking-row' + (row.pos === 1 ? ' is-first' : '') + (active ? ' is-active' : ''),
+            role: 'listitem',
+          },
+          [
+            domEl('span', { class: 'hero-ranking-pos', text: `${row.pos}` }),
+            domEl('span', { class: 'hero-ranking-name', text: row.name }),
+            domEl('b', { class: 'hero-ranking-total', text: formatScore(row.total) }),
+          ],
+        );
+      }),
+    );
+  }
+
   async function refresh() {
+    updateSoundLabel(ctx?.audio?.enabled !== false);
+    updatePlayerChip();
+    updateRanking();
+    applyCardStates();
     try {
       await ctx?.score?.refresh?.();
     } catch {
       /* keep cached bests */
     }
     if (disposed) return;
-    for (const meta of GAMES) {
-      const b = bestValues.get(meta.id);
-      if (b) b.textContent = formatScore(ctx?.score?.getBest?.(meta.id) ?? 0);
-    }
-    if (recordValue) recordValue.textContent = formatScore(ctx?.score?.getTotalBest?.() ?? 0);
     updateSoundLabel(ctx?.audio?.enabled !== false);
-    updatePlayLabel();
+    updatePlayerChip();
+    updateRanking();
+    applyCardStates();
   }
 
   function dispose() {
@@ -1566,6 +2389,7 @@ export function createMenuScene(ctx, handlers = {}) {
     for (const card of cards) {
       gsap.killTweensOf(card.root.position);
       gsap.killTweensOf(card.root.scale);
+      gsap.killTweensOf(card.inner.position);
       gsap.killTweensOf(card.glowMat);
     }
     try {
@@ -1589,8 +2413,7 @@ export function createMenuScene(ctx, handlers = {}) {
     own.length = 0;
   }
 
-  // Initial focus highlight, caption and footer scores.
-  setHighlight(focusedIndex);
+  // Initial view highlight and footer state.
   refresh();
 
   return {
@@ -1599,6 +2422,10 @@ export function createMenuScene(ctx, handlers = {}) {
     get isAttract() {
       return isAttractState;
     },
+    get view() {
+      return currentView;
+    },
+    showView,
     setAttract,
     refresh,
     dispose,
