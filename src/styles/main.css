@@ -1,0 +1,585 @@
+/* ==========================================================================
+   VINO A RODRÍGUEZ — VIVÍ LA EXPERIENCIA
+   main.css — brand tokens, reset, layout, boot screen, buttons, utilities,
+              and the keyframes shared with ui.css.
+   Totem: portrait 1080×1920. 1 design unit (--u) === 1 px at 1080×1920.
+   Offline only: no imports, no external URLs, no emojis.
+   ========================================================================== */
+
+:root {
+  color-scheme: dark;
+
+  /* Brand palette (official poster + research) */
+  --magenta: #90143B;
+  --bordo: #5E0E27;
+  --borgona: #3A0A1A;
+  --noche: #1E0812;
+  --negro: #120810;
+  --arena: #D6B77A;
+  --oro: #C9A45C;
+  --crema: #F7EFE1;
+  --beige: #E8D9BE;
+  --vinedo: #547A46;
+  --verde: #39B54A;
+  --ok: #4F8F4A;
+  --error: #C42B57;
+
+  /* Brand gradients */
+  --gold-grad: linear-gradient(135deg, #F2D9A6 0%, #D6B77A 45%, #A67C3A 100%);
+  --magenta-grad: linear-gradient(135deg, #B01C49 0%, #90143B 55%, #5E0E27 100%);
+
+  /* Offline font stacks (graceful fallbacks, no webfont requests) */
+  --serif: Georgia, "Times New Roman", serif;
+  --script: "Segoe Script", "Brush Script MT", "Lucida Handwriting", Georgia, cursive;
+  --sans: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+  --round: "Nunito", "Comfortaa", "Segoe UI", system-ui, sans-serif;
+
+  /* Shared surfaces */
+  --glass-bg: rgba(24, 8, 18, 0.72);
+  --glass-border: rgba(214, 183, 122, 0.6);
+  --paper-ink: var(--bordo);
+
+  /* Cream "paper" panel surface: speckled flyer paper over a warm vignette.
+     Used through `background: var(--paper-bg)` by every paper panel. */
+  --paper-bg:
+    radial-gradient(circle at 24% 22%, rgba(144, 20, 59, 0.055) 0 calc(1.5 * var(--u)), transparent calc(2.2 * var(--u))) 0 0 / calc(37 * var(--u)) calc(37 * var(--u)) repeat,
+    radial-gradient(circle at 76% 70%, rgba(201, 164, 92, 0.1) 0 calc(2.1 * var(--u)), transparent calc(2.9 * var(--u))) calc(11 * var(--u)) calc(7 * var(--u)) / calc(53 * var(--u)) calc(53 * var(--u)) repeat,
+    radial-gradient(circle at 52% 40%, rgba(94, 14, 39, 0.035) 0 calc(1.1 * var(--u)), transparent calc(1.8 * var(--u))) calc(5 * var(--u)) calc(13 * var(--u)) / calc(29 * var(--u)) calc(29 * var(--u)) repeat,
+    radial-gradient(circle at 50% 12%, #FFFBF2 0%, #F8EFDF 46%, #F3E8D4 100%);
+
+  /* Design unit: 1u === 1px on the 1080×1920 portrait totem */
+  --u: calc(100vw / 1080);
+}
+
+/* Landscape preview: keep the 1080×1920 pixel-exact scale, driven by height */
+@media (orientation: landscape) {
+  :root {
+    --u: calc(100vh / 1920);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Reset
+   -------------------------------------------------------------------------- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html {
+  height: 100%;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #120810;
+  color: var(--crema);
+  font-family: var(--sans);
+  font-size: calc(28 * var(--u));
+  line-height: 1.2;
+  overscroll-behavior: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+button {
+  font-family: inherit;
+  color: inherit;
+}
+
+img,
+canvas {
+  -webkit-user-drag: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* --------------------------------------------------------------------------
+   App layout
+   -------------------------------------------------------------------------- */
+#app {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--negro);
+  isolation: isolate;
+}
+
+#stage {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  background: var(--negro);
+}
+
+#vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 46%, rgba(12, 4, 10, 0) 55%, rgba(12, 4, 10, 0.55) 100%);
+}
+
+#ui-root {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  font-family: var(--sans);
+  font-size: calc(28 * var(--u));
+  line-height: 1.2;
+  color: var(--crema);
+}
+
+/* --------------------------------------------------------------------------
+   Utilities
+   -------------------------------------------------------------------------- */
+.pe {
+  pointer-events: auto !important;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* --------------------------------------------------------------------------
+   Boot / loading screen
+   -------------------------------------------------------------------------- */
+#boot {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(38 * var(--u));
+  padding: calc(60 * var(--u));
+  background: radial-gradient(circle at 50% 34%, #4A0D24 0%, #1E0812 52%, #0F0509 100%);
+  color: var(--crema);
+  text-align: center;
+  transition: opacity 0.55s ease, visibility 0.55s ease;
+}
+
+#boot.done {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.boot-logo {
+  font-family: var(--script);
+  font-weight: 700;
+  font-size: calc(96 * var(--u));
+  line-height: 1.08;
+  letter-spacing: calc(1 * var(--u));
+  color: var(--crema);
+  text-shadow: 0 calc(6 * var(--u)) calc(26 * var(--u)) rgba(10, 3, 8, 0.7),
+    0 0 calc(44 * var(--u)) rgba(214, 183, 122, 0.32);
+}
+
+.boot-logo span {
+  background: var(--gold-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: var(--arena);
+  filter: drop-shadow(0 calc(4 * var(--u)) calc(14 * var(--u)) rgba(166, 124, 58, 0.55));
+}
+
+.boot-bar {
+  position: relative;
+  width: calc(420 * var(--u));
+  height: calc(14 * var(--u));
+  border-radius: calc(999 * var(--u));
+  background: rgba(247, 239, 225, 0.12);
+  border: calc(2 * var(--u)) solid rgba(214, 183, 122, 0.45);
+  box-shadow: inset 0 calc(2 * var(--u)) calc(6 * var(--u)) rgba(8, 2, 6, 0.6);
+  overflow: hidden;
+}
+
+.boot-bar i {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  width: 38%;
+  height: 100%;
+  border-radius: calc(999 * var(--u));
+  background: linear-gradient(90deg, rgba(144, 20, 59, 0.25) 0%, var(--magenta) 32%, var(--arena) 72%, #F2D9A6 100%);
+  animation: bootShimmer 1.35s ease-in-out infinite;
+}
+
+.boot-hint {
+  font-family: var(--round);
+  font-weight: 700;
+  font-size: calc(24 * var(--u));
+  letter-spacing: calc(4 * var(--u));
+  text-transform: uppercase;
+  color: var(--arena);
+  text-shadow: 0 calc(2 * var(--u)) calc(10 * var(--u)) rgba(10, 3, 8, 0.75);
+}
+
+/* --------------------------------------------------------------------------
+   Buttons (large touch targets, tactile press feedback)
+   -------------------------------------------------------------------------- */
+.btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(10 * var(--u));
+  min-height: calc(112 * var(--u));
+  padding: calc(20 * var(--u)) calc(44 * var(--u));
+  border: none;
+  border-radius: calc(22 * var(--u));
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: calc(34 * var(--u));
+  line-height: 1.1;
+  letter-spacing: calc(1 * var(--u));
+  text-align: center;
+  color: var(--crema);
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-appearance: none;
+  appearance: none;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+  will-change: transform;
+}
+
+.btn:active {
+  transform: scale(0.96);
+}
+
+.btn:focus-visible {
+  outline: calc(4 * var(--u)) solid var(--arena);
+  outline-offset: calc(6 * var(--u));
+}
+
+.btn[disabled],
+.btn.is-disabled {
+  opacity: 0.45;
+  pointer-events: none;
+  filter: grayscale(0.4);
+}
+
+/* Primary: magenta gradient face, gold rim, gold glow */
+.btn-gold {
+  background: var(--magenta-grad);
+  color: var(--crema);
+  border: calc(2 * var(--u)) solid var(--arena);
+  text-shadow: 0 calc(2 * var(--u)) calc(8 * var(--u)) rgba(58, 10, 26, 0.6);
+  box-shadow: 0 calc(8 * var(--u)) calc(22 * var(--u)) rgba(10, 3, 8, 0.45),
+    0 0 calc(28 * var(--u)) rgba(214, 183, 122, 0.42),
+    inset 0 calc(2 * var(--u)) calc(4 * var(--u)) rgba(255, 255, 255, 0.28),
+    inset 0 calc(-4 * var(--u)) calc(10 * var(--u)) rgba(58, 10, 26, 0.55);
+}
+
+.btn-gold:active {
+  box-shadow: 0 calc(3 * var(--u)) calc(10 * var(--u)) rgba(10, 3, 8, 0.5),
+    0 0 calc(18 * var(--u)) rgba(214, 183, 122, 0.5),
+    inset 0 calc(2 * var(--u)) calc(6 * var(--u)) rgba(58, 10, 26, 0.5);
+}
+
+/* Secondary: translucent cream fill, gold rim, cream text */
+.btn-ghost {
+  background: rgba(247, 239, 225, 0.08);
+  color: var(--crema);
+  border: calc(2 * var(--u)) solid rgba(214, 183, 122, 0.85);
+  box-shadow: inset 0 calc(1 * var(--u)) calc(2 * var(--u)) rgba(255, 255, 255, 0.14),
+    0 calc(4 * var(--u)) calc(14 * var(--u)) rgba(10, 3, 8, 0.35);
+  backdrop-filter: blur(8px);
+}
+
+.btn-ghost:active {
+  background: rgba(247, 239, 225, 0.16);
+  filter: brightness(1.08);
+}
+
+/* --------------------------------------------------------------------------
+   Keyframes shared with ui.css
+   -------------------------------------------------------------------------- */
+
+/* Boot / loading bar shimmer */
+@keyframes bootShimmer {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(290%);
+  }
+}
+
+/* Loading overlay bar sweep */
+@keyframes loadingSlide {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(270%);
+  }
+}
+
+/* Gentle attention pulse (attract prompt) */
+@keyframes pulse {
+  from {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+  to {
+    transform: scale(1.055);
+    filter: brightness(1.16);
+  }
+}
+
+/* HUD timer urgent flash (countdown <= 10s) */
+@keyframes urgentPulse {
+  from {
+    filter: brightness(1);
+  }
+  to {
+    filter: brightness(1.4) saturate(1.15);
+  }
+}
+
+/* HUD combo badge glow pulse (no transform, GSAP owns the pop-in scale) */
+@keyframes comboPulse {
+  from {
+    box-shadow: 0 calc(6 * var(--u)) calc(18 * var(--u)) rgba(10, 3, 8, 0.45),
+      0 0 0 rgba(214, 183, 122, 0);
+  }
+  to {
+    box-shadow: 0 calc(6 * var(--u)) calc(18 * var(--u)) rgba(10, 3, 8, 0.45),
+      0 0 calc(26 * var(--u)) rgba(214, 183, 122, 0.75);
+  }
+}
+
+/* Tutorial auto-advance progress fill */
+@keyframes tutfill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* Results confetti fall */
+@keyframes confetti {
+  0% {
+    transform: translateY(0) rotate(0deg);
+    opacity: 0.95;
+  }
+  100% {
+    transform: translateY(112vh) rotate(540deg);
+    opacity: 0.7;
+  }
+}
+
+/* Attract mode expanding ring */
+@keyframes ring {
+  0% {
+    transform: scale(0.7);
+    opacity: 0.95;
+  }
+  70% {
+    opacity: 0.35;
+  }
+  100% {
+    transform: scale(1.4);
+    opacity: 0;
+  }
+}
+
+/* --- Tutorial CSS demos ------------------------------------------------ */
+
+/* demo-swipe: berry halves split after the slash passes */
+@keyframes demoSplitL {
+  0%,
+  26% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  44%,
+  74% {
+    transform: translate(calc(-16 * var(--u)), calc(-5 * var(--u))) rotate(-6deg);
+  }
+  88%,
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+}
+
+@keyframes demoSplitR {
+  0%,
+  26% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  44%,
+  74% {
+    transform: translate(calc(16 * var(--u)), calc(5 * var(--u))) rotate(6deg);
+  }
+  88%,
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+}
+
+@keyframes demoSlash {
+  0%,
+  6% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(-38deg) translateX(calc(-112 * var(--u))) scaleX(0.35);
+  }
+  16% {
+    opacity: 1;
+  }
+  32% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(-38deg) translateX(calc(112 * var(--u))) scaleX(1);
+  }
+  40%,
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(-38deg) translateX(calc(112 * var(--u))) scaleX(1);
+  }
+}
+
+/* demo-drag: basket slide + falling fruit */
+@keyframes demoBasketSlide {
+  from {
+    transform: translateX(calc(-50% - 92 * var(--u)));
+  }
+  to {
+    transform: translateX(calc(-50% + 92 * var(--u)));
+  }
+}
+
+@keyframes demoDropFall {
+  0% {
+    top: calc(-18 * var(--u));
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  10% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  62% {
+    top: calc(110 * var(--u));
+    opacity: 1;
+    transform: scale(1);
+  }
+  72%,
+  100% {
+    top: calc(126 * var(--u));
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+
+/* demo-aim: cork arc + calm target breathing */
+@keyframes demoCorkArc {
+  0%,
+  6% {
+    opacity: 0;
+    transform: translate(-50%, 0) scale(0.7);
+  }
+  12% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+  44% {
+    opacity: 1;
+    transform: translate(calc(-50% + 62 * var(--u)), calc(-104 * var(--u))) scale(1);
+  }
+  64% {
+    opacity: 1;
+    transform: translate(calc(-50% + 122 * var(--u)), calc(-52 * var(--u))) scale(0.85);
+  }
+  72% {
+    opacity: 0;
+    transform: translate(calc(-50% + 122 * var(--u)), calc(-52 * var(--u))) scale(1.7);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + 122 * var(--u)), calc(-52 * var(--u))) scale(0.7);
+  }
+}
+
+@keyframes demoTargetPulse {
+  from {
+    transform: translateY(-50%) scale(1);
+  }
+  to {
+    transform: translateY(-50%) scale(1.06);
+  }
+}
+
+/* demo-memory: 3D card flips with pause */
+@keyframes demoMemFirst {
+  0%,
+  10% {
+    transform: rotateY(0deg);
+  }
+  26%,
+  82% {
+    transform: rotateY(180deg);
+  }
+  100% {
+    transform: rotateY(0deg);
+  }
+}
+
+@keyframes demoMemSecond {
+  0%,
+  34% {
+    transform: rotateY(0deg);
+  }
+  52%,
+  82% {
+    transform: rotateY(180deg);
+  }
+  100% {
+    transform: rotateY(0deg);
+  }
+}
+
+/* demo-quiz: correct answer chip lights up */
+@keyframes demoQuizOk {
+  0%,
+  22% {
+    background: rgba(144, 20, 59, 0.08);
+    border-color: rgba(144, 20, 59, 0.28);
+    box-shadow: none;
+    transform: scale(1);
+  }
+  34%,
+  74% {
+    background: rgba(79, 143, 74, 0.92);
+    border-color: var(--arena);
+    box-shadow: 0 0 calc(18 * var(--u)) rgba(57, 181, 74, 0.5);
+    transform: scale(1.05);
+  }
+  86%,
+  100% {
+    background: rgba(144, 20, 59, 0.08);
+    border-color: rgba(144, 20, 59, 0.28);
+    box-shadow: none;
+    transform: scale(1);
+  }
+}

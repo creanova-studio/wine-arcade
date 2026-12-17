@@ -12,6 +12,7 @@ import {
   speedBonus,
   perfectBonus,
   finalBonus,
+  hudStatus,
   createDeck,
   gridLayout,
   flipTransform,
@@ -189,6 +190,12 @@ test('flipTransform drives rotation, lift and scale pulse', () => {
 test('mismatch constants match the brief', () => {
   assert.equal(MISMATCH_DELAY, 0.85);
   assert.equal(MISMATCH_PENALTY, 10);
+});
+
+test('hudStatus reports pairs found and errors', () => {
+  assert.equal(hudStatus(0, 6, 0), 'Parejas 0/6 · Errores 0');
+  assert.equal(hudStatus(3, 8, 2), 'Parejas 3/8 · Errores 2');
+  assert.equal(hudStatus(12, 12, 0), 'Parejas 12/12 · Errores 0');
 });
 
 test('gridLayout fits every level inside the 9:16 bounds without overlap', () => {

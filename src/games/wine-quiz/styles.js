@@ -1,11 +1,10 @@
 export const QUIZ_STYLE_ID = 'wq-styles';
 
 export const QUIZ_CSS = `
-#wq-styles { all: initial; }
 .wq-layer,
 .wq-layer.pe {
   position: absolute;
-  top: calc(210 * var(--u));
+  top: calc(272 * var(--u));
   left: 0;
   right: 0;
   bottom: calc(56 * var(--u));
@@ -177,6 +176,12 @@ export const QUIZ_CSS = `
 .wq-feedback.is-visible { display: flex; }
 .wq-feedback.is-correct { border-color: #547A46; }
 .wq-feedback.is-wrong { border-color: #90143B; }
+.wq-verdict-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(16 * var(--u));
+}
 .wq-verdict {
   font-family: Georgia, "Times New Roman", serif;
   font-weight: 700;
@@ -185,8 +190,7 @@ export const QUIZ_CSS = `
   color: #90143B;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: calc(16 * var(--u));
+  flex: 1 1 auto;
 }
 .wq-feedback.is-correct .wq-verdict { color: #547A46; }
 .wq-points {
