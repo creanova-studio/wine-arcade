@@ -1,16 +1,26 @@
-export function congratsMessage({ isRecord, position, score, previousBest = 0 }) {
-  if (score <= 0) return '¡Buen intento! La próxima sale mejor.';
-  if (isRecord && previousBest > 0) return '¡Salud! Nuevo récord personal.';
-  if (isRecord) return '¡Inauguraste la tabla con tu marca!';
-  if (position === 1) return '¡Mejor puntuación de la feria!';
-  if (position <= 3) return '¡Top 3 de la feria!';
-  return '¡Gran partida! Seguí sumando marcas.';
+import { cleanPlayerName, GUEST_NAME } from './StorageManager.js';
+
+export function congratsMessage({ isRecord, position, score, previousBest = 0, player = '' }) {
+  const who = player ? `${player}, ` : '';
+  if (score <= 0) return `¡Buen intento, ${player || 'crack'}! La próxima sale mejor.`;
+  if (isRecord && previousBest > 0) return `¡Salud, ${player || 'crack'}! Nuevo récord personal.`;
+  if (isRecord) return `¡Inauguraste tu tabla, ${player || 'crack'}!`;
+  if (position === 1) return `${who}¡Mejor puntuación de la estación!`;
+  if (position <= 3) return `${who}¡Top 3 de la estación!`;
+  return `¡Gran partida, ${player || 'crack'}! Seguí sumando.`;
 }
 
 /**
- * Shared scoring contract for all five games.
- * Live score lives in the active run; finished runs are committed to
- * StorageManager, which returns personal best, local ranking and record flag.
+ * Shared scoring contract for all five stations.
+ * - The active player name is chosen once per turn on the entry screen.
+ * - Live score lives in the active run; finished runs are committed to
+ *   StorageManager, which returns personal best, station ranking position,
+ *   accumulated ranking position and record flag.
+ * - Single-play rule: each player plays each station at most once. `canPlay`
+ *   reports whether the active player can still play a station; `commitRun`
+ *   still records every run in history but only the first run at a station
+ *   counts toward the accumulated total. Results include run progress, total,
+ *   completeness, accumulated rank and the final summary for the turn.
  */
 export class ScoreManager {
   constructor(storage, { gameIds = [] } = {}) {
@@ -19,6 +29,7 @@ export class ScoreManager {
     this.bests = {};
     this.run = null;
     this.lastOutcome = null;
+    this.player = null;
     for (const id of this.gameIds) this.bests[id] = 0;
   }
 
@@ -33,6 +44,63 @@ export class ScoreManager {
     return this.bests;
   }
 
+  // --- Player (turn) -------------------------------------------------------
+  /** Set the name for this turn. Returns the cleaned name or null. */
+  setPlayer(name) {
+    const clean = cleanPlayerName(name);
+    this.player = clean || null;
+    return this.player;
+  }
+
+  getPlayer() {
+    return this.player;
+  }
+
+  /** Name used for a run: the current player, or a guest fallback for automation. */
+  ensurePlayer() {
+    if (!this.player) this.player = cleanPlayerName(GUEST_NAME) || GUEST_NAME;
+    return this.player;
+  }
+
+  getPlayerSummary() {
+    return this.storage.getPlayerSummary(this.ensurePlayer());
+  }
+
+  getPlayerBest(gameId) {
+    return this.getPlayerSummary().bests?.[gameId] || 0;
+  }
+
+  getPlayerTotal() {
+    return this.getPlayerSummary().total || 0;
+  }
+
+  getPlayerLeaderboard(limit = 12) {
+    return this.storage.getPlayerLeaderboard(limit);
+  }
+
+  // --- Single-play session (active player) ---------------------------------
+  /** False once the active player already has a stored result at `gameId`. */
+  canPlay(gameId) {
+    return !this.storage.isGamePlayed(this.ensurePlayer(), gameId);
+  }
+
+  getPlayerGameResult(gameId) {
+    return this.storage.getPlayerGameResult(this.ensurePlayer(), gameId);
+  }
+
+  getPlayerProgress(gameIds = this.gameIds) {
+    return this.storage.getPlayerProgress(this.ensurePlayer(), gameIds);
+  }
+
+  getPlayerRank() {
+    return this.storage.getPlayerRank(this.ensurePlayer());
+  }
+
+  getFinalSummary(gameIds = this.gameIds) {
+    return this.storage.getFinalSummary(this.ensurePlayer(), gameIds);
+  }
+
+  // --- Station bests (any player) -----------------------------------------
   getBest(gameId) {
     if (this.bests[gameId] !== undefined) return this.bests[gameId];
     return this.storage.getBest(gameId);
@@ -44,8 +112,10 @@ export class ScoreManager {
     return total;
   }
 
+  // --- Run -----------------------------------------------------------------
   startRun(gameId) {
-    this.run = { gameId, score: 0, startedAt: Date.now(), stats: {} };
+    this.ensurePlayer();
+    this.run = { gameId, player: this.player, score: 0, startedAt: Date.now(), stats: {} };
     return this.run;
   }
 
@@ -67,37 +137,75 @@ export class ScoreManager {
   }
 
   /**
-   * Commit the run: stores it, updates the cached best and builds the result
-   * object consumed by the results screen.
+   * Commit the run for the current player: stores it, updates cached bests and
+   * builds the result object consumed by the results screen and turn flow.
+   *
+   * Result fields:
+   * - `played`: true when this run is the player's single counting result at the
+   *   station (first run there); false for a history-only duplicate run.
+   * - `playerTotal`: accumulated total under the single-play rule;
+   *   `previousTotal`: accumulated total before this run.
+   * - `total`, `progress: { played, total }`, `complete`, `rank: { position, players }`
+   *   and `finalSummary` (same shape as `getFinalSummary()`) for the active turn.
+   * - Existing compatibility fields (`player`, `position`, `gamePlayers`,
+   *   `totalPosition`, `totalPlayers`, `best`, `previousBest`, `isRecord`,
+   *   `score`, `totalRuns`, `message`) are preserved.
    */
   async commitRun({ score, duration, stats } = {}) {
-    const run = this.run || { gameId: this.gameIds[0], score: 0, startedAt: Date.now() };
+    const run = this.run || { gameId: this.gameIds[0], player: this.ensurePlayer(), score: 0, startedAt: Date.now() };
     const gameId = run.gameId;
+    const playerName = cleanPlayerName(run.player || this.player) || this.ensurePlayer();
     const finalScore = Math.max(0, Math.round(score ?? run.score));
-    const played = duration ?? (Date.now() - run.startedAt) / 1000;
+    const playedSeconds = duration ?? (Date.now() - run.startedAt) / 1000;
+    const firstPlay = !this.storage.isGamePlayed(playerName, gameId);
     let outcome;
     try {
-      outcome = await this.storage.addScore(gameId, finalScore, played, stats || {});
+      outcome = await this.storage.addScore(gameId, finalScore, playedSeconds, stats || {}, playerName);
     } catch {
-      // Persistence must never block the results screen.
+      const prev = this.storage.getPlayerSummary(playerName);
+      const previousBest = prev.bests?.[gameId] || 0;
+      const total = (prev.total || 0) + (firstPlay ? finalScore : 0);
       outcome = {
         id: null,
+        player: playerName,
         gameId,
         score: finalScore,
-        best: Math.max(this.getBest(gameId), finalScore),
-        previousBest: this.getBest(gameId),
-        isRecord: finalScore > this.getBest(gameId),
+        best: Math.max(previousBest, finalScore),
+        previousBest,
+        isRecord: finalScore > previousBest,
         position: 1,
         rank: 1,
-        globalPosition: 1,
+        gamePlayers: 1,
+        totalPosition: 1,
+        totalPlayers: 1,
+        playerTotal: total,
+        previousTotal: prev.total || 0,
         totalRuns: 1,
+        playedGames: this.storage.getPlayerProgress(playerName, this.gameIds).played + (firstPlay ? 1 : 0),
         date: Date.now(),
       };
     }
-    this.bests[gameId] = outcome.best;
+    // `bests` caches the station best across every player (compatibility contract)
+    this.bests[gameId] = Math.max(this.bests[gameId] || 0, finalScore);
     this.lastOutcome = outcome;
     this.run = null;
-    return { ...outcome, message: congratsMessage(outcome), gameId };
+    const summary = this.storage.getPlayerSummary(playerName);
+    const total = outcome.id === null ? outcome.playerTotal : summary.total || 0;
+    const progress = this.storage.getPlayerProgress(playerName, this.gameIds);
+    const complete = progress.total > 0 && progress.played === progress.total;
+    const rank = this.storage.getPlayerRank(playerName);
+    const finalSummary = this.storage.getFinalSummary(playerName, this.gameIds);
+    const result = {
+      ...outcome,
+      played: firstPlay,
+      total,
+      progress: { played: progress.played, total: progress.total },
+      complete,
+      rank: { position: rank.position, players: rank.players },
+      finalSummary,
+      gameId,
+    };
+    return { ...result, message: congratsMessage(result) };
   }
 
   getGameLeaderboard(gameId, limit = 10) {
