@@ -20,13 +20,13 @@ S6 — After every completed scene/model unit run `npm test` and `npm run build`
 ## Tasks
 
 T1 — Menu background refinement; S1-S2; route: parent scene/CSS changes plus bounded worker for menu texture functions; commit: `feat(menu): enrich feria backdrop depth and detail`; **Status: done (commit `71b5921`).**
-T2 — Shared procedural models and canvas textures; S2,S4-S5; route: parent integration with bounded writer support, plus parent-inline visual label follow-up; commit: `feat(models): add detailed shared wine props and textures`.
+T2 — Shared procedural models and canvas textures; S2,S4-S5; route: parent integration with bounded writer support, plus parent-inline visual label follow-up; commit: `feat(models): add detailed shared wine props and textures`; **Status: pending final QA (implementation is present but uncommitted; S4 bottle-label readability remains open and is deferred to T8 per L6).**
 T3 — Grape Ninja scene and target readability; S1-S2,S5; route: parent-inline in the grouped T3–T7 batch after runtime denied repository-root writers; commit: `feat(grape-ninja): clarify vineyard playfield and targets`; **Status: done (commit `0b7b738`).**
-T4 — La Cosecha scene and catch-zone readability; S1-S2,S5; route: parent-inline in the grouped T3–T7 batch; commit: `feat(grape-harvest): enrich warm vineyard scene`.
-T5 — Wine Target scene and smooth presentation; S1-S3,S5; route: parent-inline in the grouped T3–T7 batch; commit: `feat(wine-target): smooth targets and warm the range`.
-T6 — Sommelier scene/card presentation; S1-S2,S5; route: parent-inline in the grouped T3–T7 batch; commit: `feat(sommelier): enrich memory table and card faces`.
-T7 — El Gran Enólogo scene/display; S1-S2,S5; route: parent-inline in the grouped T3–T7 batch; commit: `feat(wine-quiz): ground detailed objects on a display`.
-T8 — Visual QA, smoke, performance evidence and project docs; S1-S6; route: parent; commit: `docs(visual): record scene QA and performance evidence`.
+T4 — La Cosecha scene and catch-zone readability; S1-S2,S5; route: parent-inline in the grouped T3–T7 batch; commit: `feat(grape-harvest): enrich warm vineyard scene`; **Status: done (code commit `5542749`; verification in L11).**
+T5 — Wine Target scene and smooth presentation; S1-S3,S5; route: parent-inline in the grouped T3–T7 batch; commit: `feat(wine-target): smooth targets and warm the range`; **Status: pending.**
+T6 — Sommelier scene/card presentation; S1-S2,S5; route: parent-inline in the grouped T3–T7 batch; commit: `feat(sommelier): enrich memory table and card faces`; **Status: pending.**
+T7 — El Gran Enólogo scene/display; S1-S2,S5; route: parent-inline in the grouped T3–T7 batch; commit: `feat(wine-quiz): ground detailed objects on a display`; **Status: pending.**
+T8 — Visual QA, smoke, performance evidence and project docs; S1-S6; route: parent; commit: `docs(visual): record scene QA and performance evidence`; **Status: pending.**
 
 ## Allowed edit surfaces
 
@@ -58,3 +58,7 @@ L7 (verbatim user direction, 2026-12-17): “y deriva mas subagentes asi no labu
 L8 (runtime evidence, 2026-12-17): Even after interactive repository authorization, `subagent_run` rejected the nested repository with “Foreign repository launch requires an interactive parent session.” No worker started. Following the user's ODD tracking decision and without further dispatch retries, T3–T7 proceed as a parent-inline batch with separate scene verification and commits.
 
 L9 (verified T3, 2026-12-17): Grape Ninja garland bulbs now use slightly smoother shared instanced geometry, varied warm tints/sizes and depth-matched glow; gameplay and object logic were untouched. `npm test` passed 140/140, `npm run build` succeeded with the existing large-chunk warning, and `git diff --check` passed. `node scripts/snap.mjs --only grape-ninja` passed; the second render at `artifacts/snap/game-grape-ninja.png` was inspected and confirmed warm bulb variation without the earlier washed-out tint. T3 code commit: `0b7b738`. Risk: none — scene-only presentation change; no draw call per bulb was added.
+
+L10 (resume reconciliation, 2026-12-17): On `feature/wine-arcade`, HEAD is `8138be9` (`docs(odd): record Grape Ninja unit evidence`); the only tracked working-tree changes are the already-present T2 files `src/objects/models.js` and `src/objects/textures.js` (279 insertions, 47 deletions total), with no untracked files. Prior T2 tests/build/capture evidence remains recorded in L5; its S4 bottle-label issue remains deliberately deferred to T8 under L6. T1 and T3 remain committed; T4 starts now, with T5-T8 pending. Risk: none for this bookkeeping/reconciliation entry.
+
+L11 (verified T4, 2026-12-17): `src/games/grape-harvest/index.js` adds a restrained warm horizon glow and strengthens the moving basket catch-zone glow/outline without changing physics, scoring, input, or pooling. `npm test` passed 140/140; `npm run build` succeeded (59 modules; the existing large-Rapier-chunk warning remains); `node scripts/snap.mjs --only grape-harvest` produced a fresh playing-state capture with `errorCount: 0`; `git diff --check` passed. The generated `artifacts/snap/game-grape-harvest.png` was inspected and confirms the horizon is warmer and the basket zone is clearly outlined. Code commit: `5542749`. Risk: none — isolated scene presentation only.
