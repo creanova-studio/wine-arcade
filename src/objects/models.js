@@ -311,6 +311,10 @@ export function createGrapeCluster(kind = 'red', options = {}) {
     emitter = 0.35;
   } else if (kind === 'rotten') {
     material = Materials.rotten();
+  } else if (kind === 'malbec') {
+    material = Materials.berry(PALETTE.uvaMalbec);
+  } else if (kind === 'torrontes') {
+    material = Materials.berry(PALETTE.uvaTorrontes);
   } else if (kind === 'white') {
     material = Materials.berry(PALETTE.uvaBlanca);
   } else {
@@ -443,10 +447,11 @@ export function createSliceable(kind) {
   return { group: createGrapeCluster('red'), halves: createClusterHalves('red'), radius: 0.58 };
 }
 
-export function createBottle(kind = 'red') {
+export function createBottle(kind = 'red', options = {}) {
   const group = new THREE.Group();
-  const isGold = kind === 'gold';
-  const glassColor = isGold ? 0x8a5a1e : kind === 'white' ? 0x8f9a45 : kind === 'rose' ? 0x9a5560 : 0x17331f;
+  const tone = kind === 'tinto' ? 'red' : kind === 'blanco' ? 'white' : kind === 'rosado' ? 'rose' : kind;
+  const isGold = tone === 'gold';
+  const glassColor = isGold ? 0x8a5a1e : tone === 'white' ? 0x8f9a45 : tone === 'rose' ? 0x9a5560 : 0x17331f;
   const bottle = new THREE.Mesh(
     cachedGeo('bottle', () => lathe(BOTTLE_PROFILE, 20)),
     isGold ? Materials.goldGlow() : Materials.bottle(glassColor),
@@ -455,7 +460,7 @@ export function createBottle(kind = 'red') {
   bottle.castShadow = true;
   group.add(bottle);
 
-  const labelName = isGold ? 'labelGranReserva' : kind === 'white' ? 'labelBlanco' : 'labelReserva';
+  const labelName = options.label || (isGold ? 'labelGranReserva' : tone === 'white' ? 'labelBlanco' : tone === 'rose' ? 'labelMercado' : 'labelReserva');
   const band = new THREE.Mesh(
     cachedGeo('bottleLabel', () => new THREE.CylinderGeometry(0.404, 0.404, 0.8, 20, 1, true)),
     Materials.label(labelName),
@@ -465,30 +470,167 @@ export function createBottle(kind = 'red') {
 
   const capsule = new THREE.Mesh(
     cachedGeo('bottleCapsule', () => new THREE.CylinderGeometry(0.175, 0.17, 0.42, 12)),
-    isGold ? Materials.gold() : kind === 'white' ? Materials.gold() : Materials.bordo(),
+    isGold ? Materials.gold() : tone === 'white' ? Materials.gold() : Materials.bordo(),
   );
   capsule.position.y = 1.2;
   group.add(capsule);
 
-  group.userData.kind = `bottle-${kind}`;
+  group.userData.kind = `bottle-${tone}`;
   return group;
 }
 
 export function createGlass(kind = 'red') {
   const group = new THREE.Group();
+  const tone = kind === 'tinto' ? 'red' : kind === 'blanco' ? 'white' : kind;
   const glass = new THREE.Mesh(cachedGeo('glass', () => lathe(GLASS_PROFILE, 22)), Materials.glass());
   glass.position.y = -1.25;
   glass.renderOrder = 2;
   group.add(glass);
-  if (kind !== 'empty') {
+  if (tone !== 'empty') {
     const liquid = new THREE.Mesh(
       cachedGeo('glassLiquid', () => new THREE.CylinderGeometry(0.41, 0.27, 0.4, 18)),
-      Materials.wine(kind === 'white' ? 0xe6d28a : 0x7a1830),
+      Materials.wine(tone === 'white' ? 0xe6d28a : 0x7a1830),
     );
     liquid.position.y = 0.24;
     group.add(liquid);
   }
-  group.userData.kind = `glass-${kind}`;
+  group.userData.kind = `glass-${tone}`;
+  return group;
+}
+
+/** Golden flying cork (Grape Ninja special). */
+export function createCorkGold() {
+  const group = new THREE.Group();
+  const mesh = new THREE.Mesh(cachedGeo('cork', () => new THREE.CylinderGeometry(0.2, 0.167, 0.55, 16)), Materials.goldGlow());
+  mesh.scale.setScalar(1.35);
+  mesh.castShadow = true;
+  group.add(mesh);
+  const band = new THREE.Mesh(cachedGeo('corkBand', () => new THREE.TorusGeometry(0.205, 0.035, 6, 18)), Materials.bordo());
+  band.rotation.x = Math.PI / 2;
+  band.scale.setScalar(1.35);
+  band.position.y = 0.06;
+  group.add(band);
+  const halo = createGlowSprite(0xffd88a, 2.1);
+  halo.position.z = -0.2;
+  group.add(halo);
+  group.userData.kind = 'cork-gold';
+  return group;
+}
+
+/** Cheese wedge for the gastronomic universe. */
+export function createCheese() {
+  const group = new THREE.Group();
+  const wedge = new THREE.Mesh(
+    cachedGeo('cheeseWedge', () => new THREE.CylinderGeometry(0.62, 0.62, 0.4, 14, 1, false, 0, Math.PI / 3.2)),
+    std('cheese', { color: PALETTE.queso, roughness: 0.55 }),
+  );
+  wedge.rotation.y = -0.5;
+  wedge.castShadow = true;
+  group.add(wedge);
+  const rind = new THREE.Mesh(
+    cachedGeo('cheeseRind', () => new THREE.CylinderGeometry(0.635, 0.635, 0.42, 14, 1, true, 0, Math.PI / 3.2)),
+    std('cheeseRind', { color: 0xd9a94e, roughness: 0.7, side: THREE.DoubleSide }),
+  );
+  rind.rotation.y = -0.5;
+  group.add(rind);
+  const hole = new THREE.Mesh(cachedGeo('cheeseHole', () => new THREE.SphereGeometry(0.07, 10, 8)), std('cheeseHole', { color: 0xd9b25a, roughness: 0.8 }));
+  hole.position.set(0.18, 0.16, 0.2);
+  group.add(hole);
+  group.userData.kind = 'queso';
+  return group;
+}
+
+/** Chocolate bar. */
+export function createChocolate() {
+  const group = new THREE.Group();
+  const mat = std('chocolate', { color: PALETTE.chocolate, roughness: 0.5, metalness: 0.05 });
+  const base = new THREE.Mesh(cachedGeo('chocoBase', () => new THREE.BoxGeometry(0.95, 0.14, 0.62)), mat);
+  base.castShadow = true;
+  group.add(base);
+  const square = cachedGeo('chocoSquare', () => new THREE.BoxGeometry(0.25, 0.08, 0.25));
+  for (let i = 0; i < 3; i++) {
+    for (let j = 0; j < 2; j++) {
+      const piece = new THREE.Mesh(square, mat);
+      piece.position.set(-0.3 + i * 0.3, 0.1, -0.15 + j * 0.3);
+      group.add(piece);
+    }
+  }
+  const foil = new THREE.Mesh(
+    cachedGeo('chocoFoil', () => new THREE.BoxGeometry(0.34, 0.17, 0.65)),
+    std('chocoFoil', { color: PALETTE.magenta, roughness: 0.4, metalness: 0.5 }),
+  );
+  foil.position.x = -0.62;
+  group.add(foil);
+  group.userData.kind = 'chocolate';
+  return group;
+}
+
+/** Cured meat slices (fiambre) fanned out. */
+export function createFiambre() {
+  const group = new THREE.Group();
+  const mat = std('fiambre', { color: PALETTE.jamon, roughness: 0.55, side: THREE.DoubleSide });
+  const sliceGeo = cachedGeo('fiambreSlice', () => new THREE.CylinderGeometry(0.42, 0.42, 0.035, 18, 1, false, 0, Math.PI * 1.55));
+  for (let i = 0; i < 3; i++) {
+    const slice = new THREE.Mesh(sliceGeo, mat);
+    slice.rotation.set(0.1 + i * 0.08, i * 0.6, 0.16);
+    slice.position.set(i * 0.08, i * 0.05, i * 0.07);
+    slice.castShadow = true;
+    group.add(slice);
+  }
+  const fat = new THREE.Mesh(sliceGeo, std('fiambreFat', { color: 0xf3d9c4, roughness: 0.6, side: THREE.DoubleSide }));
+  fat.scale.setScalar(0.82);
+  fat.rotation.set(0.12, 0.6, 0.16);
+  group.add(fat);
+  group.userData.kind = 'fiambre';
+  return group;
+}
+
+/** Wooden tasting board (tabla). */
+export function createTabla() {
+  const group = new THREE.Group();
+  const board = new THREE.Mesh(cachedGeo('tabla', () => new THREE.BoxGeometry(1.25, 0.09, 0.72)), Materials.woodLight());
+  board.castShadow = true;
+  group.add(board);
+  const handle = new THREE.Mesh(cachedGeo('tablaHandle', () => new THREE.CylinderGeometry(0.05, 0.05, 0.4, 8)), Materials.woodDark());
+  handle.rotation.z = Math.PI / 2;
+  handle.position.x = 0.8;
+  group.add(handle);
+  group.userData.kind = 'tabla';
+  return group;
+}
+
+/** Aroma: small ceramic tasting cup with golden vapour swirls. */
+export function createAroma() {
+  const group = new THREE.Group();
+  const cup = new THREE.Mesh(
+    cachedGeo('aromaCup', () => lathe([[0, 0], [0.26, 0], [0.3, 0.06], [0.42, 0.34], [0.46, 0.62], [0.4, 0.64], [0.34, 0.36], [0.22, 0.12], [0, 0.1]], 18)),
+    std('aromaCup', { color: PALETTE.crema, roughness: 0.35, metalness: 0.05 }),
+  );
+  cup.position.y = -0.32;
+  cup.castShadow = true;
+  group.add(cup);
+  const band = new THREE.Mesh(cachedGeo('aromaBand', () => new THREE.TorusGeometry(0.44, 0.035, 6, 20)), Materials.gold());
+  band.rotation.x = Math.PI / 2;
+  band.position.y = 0.06;
+  group.add(band);
+  const wisps = new THREE.Group();
+  const wispMat = std('aromaWisp', { color: 0xffe2a8, emissive: 0xd6ad62, emissiveIntensity: 0.9, transparent: true, opacity: 0.75, roughness: 0.4 });
+  for (let i = 0; i < 3; i++) {
+    const wisp = new THREE.Mesh(cachedGeo(`aromaWisp${i}`, () => {
+      const pts = [];
+      for (let k = 0; k <= 10; k++) {
+        const t = k / 10;
+        pts.push(new THREE.Vector3(Math.sin(t * 5 + i * 2) * 0.14, t * 0.7, Math.cos(t * 4 + i) * 0.08));
+      }
+      return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.028, 5, false);
+    }), wispMat);
+    wisp.position.x = (i - 1) * 0.15;
+    wisps.add(wisp);
+  }
+  wisps.position.y = 0.36;
+  wisps.name = 'wisps';
+  group.add(wisps);
+  group.userData.kind = 'aroma';
   return group;
 }
 
@@ -753,52 +895,74 @@ export function createVinePost() {
 }
 
 // Unified wine-world objects (Sommelier pairs, harvest specials, decorations).
+// 16 kinds adapted to the Vino a Rodriguez universe.
 export const WINE_OBJECT_KINDS = [
-  'bottle-red',
-  'bottle-white',
-  'glass-red',
-  'glass-white',
-  'grapes-red',
-  'grapes-white',
+  'bottle-tinto',
+  'bottle-blanco',
+  'glass-tinto',
+  'glass-blanco',
+  'grapes-tintas',
+  'grapes-malbec',
+  'grapes-blancas',
+  'grapes-torrontes',
   'barrel',
   'cork',
-  'corkscrew',
-  'leaf',
   'label',
-  'crate',
+  'aroma',
+  'queso',
+  'chocolate',
+  'fiambre',
+  'tabla',
 ];
 
 export const WINE_OBJECT_LABELS = {
-  'bottle-red': 'Vino tinto',
-  'bottle-white': 'Vino blanco',
-  'glass-red': 'Copa de tinto',
-  'glass-white': 'Copa de blanco',
-  'grapes-red': 'Racimo tinto',
-  'grapes-white': 'Racimo blanco',
-  'barrel': 'Barrica',
+  'bottle-tinto': 'Vino tinto',
+  'bottle-blanco': 'Vino blanco',
+  'glass-tinto': 'Copa de tinto',
+  'glass-blanco': 'Copa de blanco',
+  'grapes-tintas': 'Racimo tinto',
+  'grapes-malbec': 'Malbec',
+  'grapes-blancas': 'Racimo blanco',
+  'grapes-torrontes': 'Torrontés',
+  'barrel': 'Barrica de roble',
   'cork': 'Corcho',
-  'corkscrew': 'Sacacorchos',
-  'leaf': 'Hoja de parra',
   'label': 'Etiqueta',
-  'crate': 'Caja de cosecha',
+  'aroma': 'Aromas',
+  'queso': 'Queso',
+  'chocolate': 'Chocolate',
+  'fiambre': 'Fiambre',
+  'tabla': 'Tabla de picada',
 };
 
 export function createWineObject(kind) {
   switch (kind) {
     case 'bottle-red':
+    case 'bottle-tinto':
       return createBottle('red');
     case 'bottle-white':
+    case 'bottle-blanco':
       return createBottle('white');
+    case 'bottle-rose':
+    case 'bottle-rosado':
+      return createBottle('rose');
     case 'bottle-gold':
       return createBottle('gold');
     case 'glass-red':
+    case 'glass-tinto':
       return createGlass('red');
     case 'glass-white':
+    case 'glass-blanco':
       return createGlass('white');
     case 'grapes-red':
+    case 'grapes-tintas':
       return createGrapeCluster('red');
     case 'grapes-white':
+    case 'grapes-blancas':
       return createGrapeCluster('white');
+    case 'grapes-malbec':
+      return createGrapeCluster('malbec');
+    case 'grapes-torrontes':
+      return createGrapeCluster('torrontes');
     case 'grapes-gold':
       return createGrapeCluster('gold');
     case 'grapes-special':
@@ -809,6 +973,8 @@ export function createWineObject(kind) {
       return createBarrel();
     case 'cork':
       return createCork();
+    case 'cork-gold':
+      return createCorkGold();
     case 'corkscrew':
       return createCorkscrew();
     case 'leaf':
@@ -829,6 +995,16 @@ export function createWineObject(kind) {
       return createStone();
     case 'rotten':
       return createRottenFruit();
+    case 'queso':
+      return createCheese();
+    case 'chocolate':
+      return createChocolate();
+    case 'fiambre':
+      return createFiambre();
+    case 'tabla':
+      return createTabla();
+    case 'aroma':
+      return createAroma();
     case 'target':
       return createTarget('standard');
     case 'target-gold':

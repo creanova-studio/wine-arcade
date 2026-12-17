@@ -1,7 +1,7 @@
 /**
- * The five WINE ARCADE games. Each module is lazily loaded through Vite's
- * import.meta.glob so the menu stays light and Rapier/quiz data only load when
- * their game is opened.
+ * The five VINO A RODRÍGUEZ — VIVÍ LA EXPERIENCIA stations.
+ * Each module is lazily loaded through Vite's import.meta.glob so the menu
+ * stays light and Rapier / the question bank only load with their game.
  *
  * `card` names the 3D illustration used by the menu scene.
  */
@@ -9,28 +9,32 @@ export const GAMES = [
   {
     id: 'grape-ninja',
     title: 'Grape Ninja',
+    subtitle: 'Desafío de la Vendimia',
+    fullTitle: 'Grape Ninja — Desafío de la Vendimia',
     tagline: 'Cortá al vuelo',
-    description: 'Deslizá el dedo y cortá racimos, frutas y racimos dorados. Evitá los racimos podridos.',
-    accent: '#C4405A',
+    description: 'Deslizá el dedo y cortá racimos tintos y blancos, frutas y corchos dorados. Esquivá lo podrido.',
+    accent: '#C42B57',
     card: 'ninja',
     tutorial: {
-      title: 'Cortá con el dedo',
-      lines: ['Deslizá el dedo sobre las uvas y frutas para cortarlas.', 'Racimo dorado: 50 puntos. Fruta: 10. Racimo: 20.', 'No toques los racimos podridos: perdés una vida.'],
+      title: '¡A cortar la vendimia!',
+      lines: ['Deslizá el dedo sobre racimos y frutas para cortarlos.', 'Corcho dorado: 50 puntos. Racimo: 20. Fruta: 10.', 'No toques lo podrido ni las barricas: perdés una vida.'],
       demo: 'swipe',
-      accent: '#C4405A',
+      accent: '#C42B57',
     },
-    hud: { timer: 'countdown', lives: 3, combo: true, extra: null, accent: '#C4405A' },
+    hud: { timer: 'countdown', lives: 3, combo: true, extra: null, accent: '#C42B57' },
   },
   {
     id: 'grape-harvest',
     title: 'La Cosecha Perfecta',
+    subtitle: 'Vendimia Challenge',
+    fullTitle: 'La Cosecha Perfecta — Vendimia Challenge',
     tagline: 'Atrapá lo mejor',
-    description: 'Movés la canasta con el dedo y atrapás uvas y frutas. Esquivá piedras, hojas secas y frutas podridas.',
+    description: 'Movés la canasta con el dedo y atrapás uvas y frutas. Esquivá piedras, hojas secas y fruta podrida.',
     accent: '#7FA35A',
     card: 'harvest',
     tutorial: {
       title: 'Llená la canasta',
-      lines: ['Arrastrá el dedo por la pantalla para mover la canasta.', 'Uvas y frutas suman. Racimo dorado: 50 puntos.', 'Piedras, hojas secas y frutas podridas restan 15.'],
+      lines: ['Arrastrá el dedo por la pantalla para mover la canasta.', 'Uvas y frutas suman 10. Racimo especial 25, dorado 50.', 'Piedras, hojas secas y fruta podrida restan 15.'],
       demo: 'drag',
       accent: '#7FA35A',
     },
@@ -39,38 +43,44 @@ export const GAMES = [
   {
     id: 'wine-target',
     title: 'Wine Target',
+    subtitle: 'Puntería de Bodega',
+    fullTitle: 'Wine Target — Puntería de Bodega',
     tagline: 'Puntería de bodega',
-    description: 'Tocá la pantalla para apuntar y lanzar corchos contra dianas, botellas, barricas y racimos.',
-    accent: '#D6AD62',
+    description: 'Tocá la pantalla para lanzar corchos contra dianas, botellas, barricas y racimos. Precisión de bodega.',
+    accent: '#D6B77A',
     card: 'target',
     tutorial: {
       title: 'Apuntá y lanzá',
       lines: ['Tocá un objetivo de la bodega para lanzar un corcho.', 'Cada objetivo vale distinto: el dorado paga 50.', 'Los blancos se mueven: anticipá el disparo.'],
       demo: 'aim',
-      accent: '#D6AD62',
+      accent: '#D6B77A',
     },
-    hud: { timer: 'countdown', lives: 0, combo: true, extra: 'Precisión 100%', accent: '#D6AD62' },
+    hud: { timer: 'countdown', lives: 0, combo: true, extra: 'Precisión 100%', accent: '#D6B77A' },
   },
   {
     id: 'sommelier-challenge',
     title: 'Sommelier Challenge',
+    subtitle: 'Memoria del Vino',
+    fullTitle: 'Sommelier Challenge — Memoria del Vino',
     tagline: 'Memoria y elegancia',
-    description: 'Volteá las tarjetas 3D y encontrá las parejas de objetos del mundo del vino.',
-    accent: '#B07AB8',
+    description: 'Volteá las cartas 3D y encontrá las parejas: vinos, copas, racimos, aromas y picada.',
+    accent: '#B06A8E',
     card: 'memory',
     tutorial: {
       title: 'Encontrá las parejas',
-      lines: ['Tocá dos tarjetas para darlas vuelta.', 'Si son iguales quedan descubiertas y suman.', 'Menos errores y más velocidad: más puntos.'],
+      lines: ['Tocá dos cartas para darlas vuelta.', 'Si son iguales quedan descubiertas y suman.', 'Menos errores y más velocidad: más puntos.'],
       demo: 'memory',
-      accent: '#B07AB8',
+      accent: '#B06A8E',
     },
-    hud: { timer: 'countup', lives: 0, combo: false, extra: 'Parejas 0/6', accent: '#B07AB8' },
+    hud: { timer: 'countup', lives: 0, combo: false, extra: 'Elegí un nivel', accent: '#B06A8E' },
   },
   {
     id: 'wine-quiz',
     title: 'El Gran Enólogo',
+    subtitle: 'Trivia Vino a Rodríguez',
+    fullTitle: 'El Gran Enólogo — Trivia Vino a Rodríguez',
     tagline: 'Desafío de sabores',
-    description: 'Respondé preguntas del mundo del vino: variedades, regiones argentinas, crianza y maridajes.',
+    description: 'Trivia del vino: varietales, bodegas, regiones argentinas, maridajes y más. Respondé rápido y sumá racha.',
     accent: '#E0A458',
     card: 'quiz',
     tutorial: {
@@ -97,5 +107,14 @@ export async function loadGame(id) {
   if (!loader) throw new Error(`Módulo no encontrado para ${id}`);
   const mod = await loader();
   const exported = mod.default || mod;
-  return { ...meta, ...exported, id: meta.id, title: meta.title, accent: exported.accent || meta.accent, description: meta.description };
+  return {
+    ...meta,
+    ...exported,
+    id: meta.id,
+    title: meta.title,
+    subtitle: meta.subtitle,
+    fullTitle: meta.fullTitle,
+    accent: exported.accent || meta.accent,
+    description: meta.description,
+  };
 }
