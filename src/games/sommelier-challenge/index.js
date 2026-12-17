@@ -197,6 +197,32 @@ export default {
     table.receiveShadow = shadowsOn;
     scene.add(table);
 
+    // ---- Tasting-table brass inlay and dark timber edging ----------------
+    const tableDress = new THREE.Group();
+    const dressGeo = new THREE.BoxGeometry(1, 1, 1);
+    const dressWoodMat = new THREE.MeshStandardMaterial({
+      color: 0x351722,
+      roughness: 0.48,
+      metalness: 0.12,
+    });
+    const dressGoldMat = new THREE.MeshStandardMaterial({
+      color: 0xb88945,
+      emissive: 0x241407,
+      emissiveIntensity: 0.35,
+      roughness: 0.38,
+      metalness: 0.62,
+    });
+    const dressStudGeo = new THREE.SphereGeometry(0.5, 10, 8);
+    track(dressGeo, dressWoodMat, dressGoldMat, dressStudGeo);
+    const tableRails = new THREE.InstancedMesh(dressGeo, dressWoodMat, 4);
+    const tableInlays = new THREE.InstancedMesh(dressGeo, dressGoldMat, 4);
+    const tableStuds = new THREE.InstancedMesh(dressStudGeo, dressGoldMat, 4);
+    tableRails.frustumCulled = false;
+    tableInlays.frustumCulled = false;
+    tableStuds.frustumCulled = false;
+    tableDress.add(tableRails, tableInlays, tableStuds);
+    scene.add(tableDress);
+
     // ---- String lights along two sagging rows near the top --------------
     const bulbGeo = new THREE.SphereGeometry(0.075, 8, 6);
     const bulbMat = new THREE.MeshStandardMaterial({
@@ -373,6 +399,50 @@ export default {
       dustGeo.attributes.position.needsUpdate = true;
     }
 
+    function layoutTableDress() {
+      const width = table.scale.x;
+      const height = table.scale.y;
+      const rail = Math.min(0.17, width * 0.025, height * 0.025);
+      const barDepth = 0.14;
+      const goldDepth = 0.025;
+      const goldOffset = 0.075;
+      tableDress.position.set(table.position.x, table.position.y, TABLE_Z + 0.09);
+
+      const setPart = (mesh, index, x, y, w, h, depth, z = 0) => {
+        _dummy.position.set(x, y, z);
+        _dummy.rotation.set(0, 0, 0);
+        _dummy.scale.set(w, h, depth);
+        _dummy.updateMatrix();
+        mesh.setMatrixAt(index, _dummy.matrix);
+      };
+      setPart(tableRails, 0, -width / 2 + rail / 2, 0, rail, height, barDepth);
+      setPart(tableRails, 1, width / 2 - rail / 2, 0, rail, height, barDepth);
+      setPart(tableRails, 2, 0, -height / 2 + rail / 2, width, rail, barDepth);
+      setPart(tableRails, 3, 0, height / 2 - rail / 2, width, rail, barDepth);
+
+      const inlay = Math.max(0.018, rail * 0.2);
+      setPart(tableInlays, 0, -width / 2 + rail * 0.72, 0, inlay, height - rail * 2, goldDepth, goldOffset);
+      setPart(tableInlays, 1, width / 2 - rail * 0.72, 0, inlay, height - rail * 2, goldDepth, goldOffset);
+      setPart(tableInlays, 2, 0, -height / 2 + rail * 0.72, width - rail * 2, inlay, goldDepth, goldOffset);
+      setPart(tableInlays, 3, 0, height / 2 - rail * 0.72, width - rail * 2, inlay, goldDepth, goldOffset);
+
+      const studOffsetX = width / 2 - rail / 2;
+      const studOffsetY = height / 2 - rail / 2;
+      const studSize = rail * 0.55;
+      const corners = [
+        [-studOffsetX, -studOffsetY],
+        [-studOffsetX, studOffsetY],
+        [studOffsetX, -studOffsetY],
+        [studOffsetX, studOffsetY],
+      ];
+      for (let i = 0; i < corners.length; i++) {
+        setPart(tableStuds, i, corners[i][0], corners[i][1], studSize, studSize, goldDepth, goldOffset);
+      }
+      tableRails.instanceMatrix.needsUpdate = true;
+      tableInlays.instanceMatrix.needsUpdate = true;
+      tableStuds.instanceMatrix.needsUpdate = true;
+    }
+
     function applyLayout() {
       const bounds = ctx.bounds(CARD_Z);
 
@@ -384,6 +454,7 @@ export default {
 
       table.position.set(bounds.cx, bounds.cy - 0.25, TABLE_Z);
       table.scale.set(bounds.width * 0.92, bounds.height * 0.82, 1);
+      layoutTableDress();
 
       magentaLight.position.set(bounds.left + 0.5, bounds.top - 3.4, 6.5);
       goldLight.position.set(bounds.right - 0.5, bounds.bottom + 3.2, 7);
