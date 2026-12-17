@@ -228,9 +228,9 @@ export default {
 
     const horizonGlowMat = new THREE.SpriteMaterial({
       map: tex('glow'),
-      color: 0xff8050,
+      color: 0xe7b566,
       transparent: true,
-      opacity: 0.22,
+      opacity: 0.14,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       toneMapped: false,
