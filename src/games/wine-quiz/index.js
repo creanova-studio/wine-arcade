@@ -274,9 +274,9 @@ export default {
     const plinthTopGeo = own(new THREE.CylinderGeometry(1.2, 1.16, 0.08, 48));
     const plinthTopMat = own(
       new THREE.MeshStandardMaterial({
-        color: 0x241017,
-        roughness: 0.42,
-        metalness: 0.18,
+        color: 0x4a2035,
+        roughness: 0.38,
+        metalness: 0.24,
       }),
     );
     const plinthTop = new THREE.Mesh(plinthTopGeo, plinthTopMat);
@@ -289,7 +289,7 @@ export default {
       new THREE.MeshBasicMaterial({
         color: 0xe7c887,
         transparent: true,
-        opacity: 0.48,
+        opacity: 0.62,
         side: THREE.DoubleSide,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
