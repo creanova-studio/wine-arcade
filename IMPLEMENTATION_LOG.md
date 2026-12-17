@@ -50,3 +50,69 @@ _Registro cronológico de la adaptación de WINE ARCADE a Vino a Rodríguez._
 - `package.json`: `test` incluye `scripts/**/*.test.mjs` (audio) → **94/94**; scripts `validate` y `snap`.
 - Verificación visual final: menú (logo oficial legible, medallón, sello, tagline, 5 estaciones, footer), attract con velo, Grape Ninja con objetos en vuelo, La Cosecha, Wine Target, Sommelier y El Gran Enólogo (pregunta con objeto 3D + feedback), resultados y récords.
 - Documentación final: README.md, PROJECT_STATE.md, IMPLEMENTATION_LOG.md.
+
+## 2026-12-17 — Ronda feria-redesign-responsive + cierre T4 (T1–T9)
+
+### Units
+- **T1 — Turn flow + player records**: hero (logo medallion + parallax + single JUGAR) → name entry → stations list; per-turn player (`ScoreManager.setPlayer/getPlayer`), accumulated points across games, results with RÉCORD PERSONAL / PUESTO EN LA ESTACIÓN / PUNTOS ACUMULADOS (prev → total) / PUESTO ACUMULADO / TIEMPO and three actions (VOLVER A JUGAR `.results-replay`, OTRA ESTACIÓN `.results-switch`, TERMINAR `.results-end`); records modal with accumulated player ranking, per-station bests and history with names; HUD shows player. Files: `src/core/{GameManager,ScoreManager,StorageManager}.js`, `src/ui/{UIManager,playerName}.js`, `src/scenes/{MenuScene,menuLogic}.js`, `src/styles/{main,ui}.css`. Tests: `playerRecords.test.mjs` 10, `menu.test.mjs` 14/14.
+- **T2 — Global visual polish**: exposure 0.92, bloom defaults 0.3/0.45/0.9, per-game light tuning (grape-ninja, grape-harvest, sommelier, wine-quiz), vivid palette in `textures.js` (magenta #B3123F, oro #E0A93F, etc.), richer materials/geometry in `models.js`. Files: `src/core/SceneManager.js`, `src/effects/PostFX.js`, `src/objects/{textures,models}.js`, `src/games/{grape-ninja,grape-harvest,sommelier-challenge,wine-quiz}/index.js`.
+- **T3 — Wine Target clarity**: single z=0 playfield plane, grounded mounts (backplate for diana/dorado, plinth for botella/barrica/racimo), dark stage board + gold frame, receded fogged backdrop with no target silhouettes, reticle at playfield z. Files: `src/games/wine-target/{index,logic}.js`, `wine-target.test.mjs` (19 tests).
+- **T4 (turn-records) — folded into T9**: smoke/snap integration, docs and visual review for the turn flow and records (see evidence below).
+- **T5 — Game entry + smoke**: fixed "no está entrando al juego" (entrance tween moved name-entry/tutorial card so early touches hit the wrong control → opacity+scale only; idle reset could fire while naming → `_checkIdle` skips `_naming`); smoke starts games by real touch on the 3D station card and taps tutorial; CDP timeouts; `SMOKE_ONLY` filter. Files: `src/scenes/{MenuScene,menuLogic}.js`, `src/core/GameManager.js`, `scripts/{smoke,snap}.mjs`. Wine-quiz `finishRun` now shows results; the reported "finishRun no muestra resultados" issue did not reproduce in the final smoke (wine-quiz results check passed).
+- **T6 — Windows-style on-screen keyboard**: `playerName.js` QWERTY rows, digits 1–0, Ñ, accent row, Mayús one-shot + double-tap Caps Lock, wide space, borrar, limpiar, LISTO/guest actions; lowercase default; `src/styles/keyboard.css` new (`var(--u)` only); UIManager markup + aria/is-active state. 11 keyboard tests. Smoke types `A` unshifted → expects `a`, clears, double-taps shift, then `A,N,A` → `ANA`.
+- **T7 — Menu background redesign**: layered 3D night-feria panorama (sky → moon/rays/haze → far hills → lit vineyard → feria stalls/gazebo → gold arch/banner/lanterns/garlands → anchored cart/barrels/crates/lantern posts → foreground vine clusters), per-layer parallax, frustum-fitted coverage on every aspect, quality-tiered density, stations-view scrim; `menuLogic.js` rules `MENU_MAX_STATION_WIDTH=6.3`, `MENU_MAX_HERO_WIDTH=6.2`, `MENU_STATION_HERO_MAX_WIDTH=2.8`, `backdropCoverScale`; textures `menuSky/menuMoon/menuRay/menuHillsFar/menuHillsNear/menuFeria/menuBanner`; `createLantern`/`createWineCart`; menu cards 2048×427, medallion 1024²; vivid menu DOM CSS in `ui.css`. Files: `src/scenes/{MenuScene,menuLogic,menu.test.mjs}`, `src/objects/{textures,models}.js`, `src/styles/ui.css`.
+- **T8 — Responsive + 4K**: `--u = min(100vw/1080, 100dvh/1920)` (1 px at 1080×1920, 2 px at 2160×3840), 100dvh/safe-area, landscape widening caps, quiz column cap; `PerformanceManager` tiers by `maxPixels` (high 8.3 MP/DPR 3, medium 5.6/2, low 3.9/1.5, minimal 2.6/1) + `computePixelRatio`; `SceneManager` resize/DPR/ResizeObserver sync; headless report verified native 4K buffers at 2160×3840 / 3840×2160 and 1920×1080@2× → 3840×2160. Files: `index.html`, `src/styles/{main,ui}.css`, `src/core/{SceneManager,InputManager,PerformanceManager}.js`, `src/games/*/styles.js`.
+
+### T9 verification (fresh, 2026-12-17)
+- `npm test`: **125/125** pass (0 fail, ~0.9 s, 17 test files).
+- `npm run build`: **OK** — Vite 8.4.4, 57 modules, `dist/` regenerated (~1.0 s; index 849.69 kB / gzip 232.49 kB, CSS 58.10 kB, rapier 4.33 MB lazy chunk).
+- `npm run smoke`: **53/53 checks OK**, 0 internal errors, 0 page exceptions, 0 console errors (~6 min, Chrome headless 1080×1920 SwiftShader). New checks cover: hero + JUGAR, JUGAR opens keyboard, lowercase unshifted typing, táctil name = ANA, confirm → stations, player shown in list, real touch on 3D station card starts game, tutorial closes by touch, return to stations keeps same player, tapping another card starts that station, replay, results show player + accumulated total, 707 accumulated across stations, records ranking shows ANA/707, TERMINAR returns to hero and clears player.
+- Visual verdict summary: hero/stations rich night-feria panorama with readable cards and footer; Windows keyboard clear and touch-sized; 4K portrait/landscape crisp with full coverage, no side bands and cards not stretched; records/results/quiz/sommelier/grape games vivid and legible; Wine Target target grounded on a dark stage. Minor observation: the orbiting seal can overlap the final letter of the logo at some phases (`01-menu.png`, `05-stations.png`; full word visible in `99-final-menu.png`).
+- Scratch cleanup: smoke temp profile is removed in its `finally`; the only verification scratch outside the repo was `$TMPDIR/wine-smoke.log`, no files left inside the worktree.
+
+## 2026-12-17 — Round feria-redesign-responsive T10–T13 (simple keyboard, performance, single-play session, hero ranking)
+
+### S7 — performance (T11)
+- **Tier budgets** (`src/core/PerformanceManager.js`): high 8.3 MP / DPR 2 / scale 1 / shadow 1024; medium 4 MP / DPR 1.5 / scale 0.82 / shadow 768; low 2.6 MP / DPR 1 / scale 0.68 / shadow 512; minimal 1.2 MP / DPR 0.75 / scale 0.73 / shadow 256. High keeps the 8.3 MP budget and DPR 2 so native 4K (2160×3840, 3840×2160, 1920×1080@2×) renders 1:1; `artifacts/perf/performance-manager-check.json` records every tier/viewport combination.
+- **Adaptive loop** now uses wall-clock frame windows (ignores pauses >1.5 s): downgrade after 2 consecutive windows `<48 fps`, upgrade after 5 consecutive windows `>57 fps` (only after cycle >6), one tier at a time.
+- **What changed**: `SceneManager` static shadow map + resize guards + `renderer.info.autoReset=false`; `PostFX` bloom at 0.4× resolution; `MenuScene` lazy card textures, frozen static matrices and Lambert card faces; `models.js` merged geometry per material; per-tier shadow map sizes in all 5 games; CSS without `backdrop-filter`.
+- **Measured before/after** (headless Chrome SwiftShader, 1080×1920; software renderer, comparative only, not GPU FPS; `artifacts/perf/{baseline*,after-final-*}.json`):
+
+| Metric | Before | After |
+| --- | --- | --- |
+| hero fps / avg ms (q0 locked) | 2.5 / 397.61 | 2.7 / 363.90 |
+| stations fps / avg ms (q0 locked) | 1.8 / 544.43 | 2.0 / 491.75 |
+| grape-ninja fps / avg ms (q0 locked) | 3.2 / 316.66 | 3.8 / 262.82 |
+| grape-harvest fps / avg ms (q0 locked) | 4.0 / 251.84 | 4.2 / 239.40 |
+| adaptive default: grape-ninja fps / avg ms | 3.2 / 316.66 | 8.1 / 122.84 (downgraded to q3) |
+| adaptive default: grape-harvest fps / avg ms | 4.0 / 251.84 | 11.6 / 85.94 (downgraded to q3) |
+| q2 fps: hero / stations / ninja / harvest | 4.4 / 3.0 / 7.2 / 8.9 | 4.5 / 3.2 / 7.2 / 8.9 |
+| q2 draw calls: hero / stations / ninja / harvest | 216 / 287 / 87 / 68 | 149 / 205 / 60 / 41 |
+| geometries: hero / stations / ninja | 76 / 105 / 75 | 58 / 81 / 52 |
+| hero render calls / triangles (q0, real after `autoReset=false`) | 1 / 1 reported (reset hid counts) | 163 / 71,888 |
+
+- Note: q2 FPS is software-bound on SwiftShader; the structural savings show up in draw calls (−31% to −42%) and geometries; real GPU FPS must be confirmed on the totem.
+
+### S8 — simple keyboard (T10)
+- `playerName.js`: layout reduced to three letter rows (`QWERTYUIOP`, `ASDFGHJKLÑ`, `ZXCVBNM`) plus `ESPACIO · BORRAR · LIMPIAR`; actions `ENTRAR COMO INVITADO` / `LISTO` live below the grid. Letter keys emit UPPERCASE directly (`A,N,A` → `ANA`); `KEY_SHIFT`, `pressKey` and `keyLabel` removed. Hooks kept: `data-key` A–Z, Ñ, `' '`, `backspace`, `clear`, `confirm`. Max 12 chars; empty/symbol-only → `Invitado`. 8 keyboard tests (`playerName.test.mjs`).
+
+### S9 — single-play session rules and flow (T12)
+- **StorageManager**: player identity normalized case-insensitively; each player gets one stored result per station (permanent from storage); accumulated total = sum of the single per-station results; duplicate runs are history-only and neither add nor replace; `getPlayerRank`, `getPlayerLeaderboard(Infinity)` and `getFinalSummary` added; legacy records keep their best stored run and are not deleted.
+- **ScoreManager + `session.js`**: pure rules (`isStationPlayed`, `stationCardState`, `isTurnComplete`, `resultsPrimaryAction`, `nextAfterResults`, `finalLines`) with no DOM/storage imports; `canPlay`, `getPlayerProgress`, `getPlayerGameResult`, `commitRun` returning `played/total/progress/complete/rank/finalSummary`.
+- **GameManager**: `startGame` blocks a station already played by the active player (including direct API calls), rebuilds the station list and toasts `Ya jugaste <title>. Probá con otra estación.`; results handlers route `switch` → stations (same player), `final` → `.final-card`, `end` → hero (clears player); `toMenu({view:'stations'})` keeps the player, hero/attract clears it.
+- **UIManager**: results show `.results-progress` (`ESTACIONES JUGADAS x de 5`), primary `.results-switch` (`OTRA ESTACIÓN`, or `VER TOTAL FINAL` + `.results-final` at 5/5) and `.results-end` (`TERMINAR`); `.results-replay` removed. Final summary `.final-card` renders 5 `.final-row`s, player, total, rank, 7-line accessible `finalLines`, `.final-back` (`VER ESTACIONES`) and `.final-end` (`TERMINAR`). Records keep accumulated ranking as the primary block.
+- **MenuScene**: played cards show `JUGADO` badge + `TU PUNTAJE <score>` pill and dimmed face, tap blocked; footer chip shows player name, accumulated total and `x/5` progress (gold `COMPLETO` at 5/5).
+- Tests: `playerRecords.test.mjs` 19 + `session.test.mjs` 5 = 24 rules tests.
+
+### S10 — hero ranking (T12)
+- Hero view has `.menu-ranking` (title `RANKING`) containing `.hero-ranking`, built from `getPlayerLeaderboard(8)` via `rankingRows`; rows show position/name/total, empty state `.hero-ranking-empty` when no records, active player highlighted (`.is-active`), first row `.is-first`, hidden in stations view and dimmed (`.is-dim`) during attract. Scales with `--u`; verified at 1080×1920 and in 4K captures `artifacts/responsive/{3840x2160,2160x3840}-hero-ranking.jpg`.
+
+### Verification and docs (T13)
+- `npm test` → **140/140** (11 files, 0 fail, ~0.38 s): playerRecords 19, session 5, menu 18, playerName 8, wine-target 19, grape-harvest 10, grape-ninja 16, sommelier 13, wine-quiz 15, questions 13, audio 4.
+- `npm run build` → **OK**, 59 modules transformed, `✓ built in 380ms`; `dist/assets/index-BW9y4FJj.js 867.31 kB (gzip 237.87 kB)`, CSS 64.85 kB (gzip 10.68 kB), rapier lazy 4.33 MB.
+- Full `node scripts/smoke.mjs` → **81/81 checks OK**, 0 internal errors, 0 page exceptions, 0 console errors. Promoted/new required checks: `ranking del hero: panel presente y vacío al inicio`, `ranking del hero muestra a ANA con 600 tras el turno`, `ranking del hero: panel con filas ANA 600 y BETO 60 en orden`.
+- `node scripts/snap.mjs --only menu` → 8 shots OK (`menu-hero`, `attract`, `name-entry`, `name-entry-typed`, `menu-stations`, `records-empty`, `menu-stations-played`, `final-summary`), no warnings.
+- Visual review (1080×1920 snap + smoke + 4K captures): all pass; hero ranking empty and populated states, simple keyboard, stations 0/5 → 4/5 played cards → 5/5 COMPLETO, results with progress + OTRA ESTACIÓN / VER TOTAL FINAL + TERMINAR, final summary, records, all 5 games with HUD player, 4K ranking scaling with no overlap or side bands. Non-blocking observations: translucent ranking panel ghosts the 3D `LA FERIA DEL VINO` banner faintly behind rows; attract dims the ranking behind `¡TOCÁ PARA JUGAR!`.
+- **Snap sommelier script fix**: `scripts/snap.mjs` now picks `.sc-level-btn` before the scripted sommelier `finishRun` (the `.sc-layer` picker, z-index 40, otherwise covers `.modal-layer`, z-index 25) and falls back to `toMenu({view:'stations'})` for non-final stations if `.results-switch` is unreachable. Product z-indexes untouched; `menu-stations-played.png` now shows the station list with 4 played cards and the 5th vivid.
+- **Wine-target / games unchanged**: T10–T13 changed no game mechanics, rules, scoring or tests; `src/games/wine-target/**` was untouched in this round (19 tests stay green) and the other games only received presentation-level per-tier shadow map sizing. All game logic suites remain unchanged and passing.
+- Docs updated: `PROJECT_STATE.md`, `IMPLEMENTATION_LOG.md`, `README.md`, `odd/tasks/feria-redesign-responsive.md` (T10–T13 done, L4–L6).

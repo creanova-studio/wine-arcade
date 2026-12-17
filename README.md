@@ -18,13 +18,21 @@ La experiencia reúne **cinco estaciones de juego 3D** con escenarios, objetos, 
 | 4 | **Sommelier Challenge — Memoria del Vino** | Volteás cartas 3D y encontrás parejas de la cultura vitivinícola (16 piezas: vinos, copas, varietales, barrica, corcho, etiqueta, aromas, picada). 4 niveles: 6/8/10/12 parejas. | hasta completar |
 | 5 | **El Gran Enólogo — Trivia Vino a Rodríguez** | Trivia de 110 preguntas (11 categorías × 10, 3 dificultades, 42 con pieza 3D en escena). Respuesta correcta 100 + rapidez + racha. | 75 s |
 
-Al terminar cada partida se guarda el resultado y se muestra la pantalla de resultados (puntaje, récord personal, puesto en el ranking local, tiempo jugado, mensaje y botones **VOLVER A JUGAR** / **VOLVER AL MENÚ**).
+Un jugador juega cada una de las cinco estaciones una sola vez por identidad (estado permanente desde storage). Al terminar cada partida se guarda el resultado único de esa estación y se muestra la pantalla de resultados (jugador, puntaje, récord personal, puesto en la estación, puntos acumulados `previo → total`, puesto acumulado, estaciones jugadas `x de 5`, tiempo jugado y mensaje) con dos acciones: **OTRA ESTACIÓN** (o **VER TOTAL FINAL** al completar 5/5) y **TERMINAR**; no hay repetir estación. Al completar las 5 estaciones, el resumen final (`.final-card`) muestra el puntaje de cada estación, el total acumulado, el puesto en el ranking y las acciones **VER ESTACIONES** / **TERMINAR**. Corridas duplicadas de una estación ya jugada quedan solo en el historial y no suman ni reemplazan.
+
+## Flujo de juego
+
+1. **Hero**: logo oficial sobre el medallón con parallax, panel **RANKING** con los mejores 8 jugadores por total acumulado (estado vacío al inicio, fila del jugador activo resaltada y atenuado en attract) y un único botón **JUGAR** (también es la pantalla de attract a los 30 s).
+2. **Teclado simple**: al tocar JUGAR se abre un teclado táctil en pantalla (filas `QWERTYUIOP` / `ASDFGHJKLÑ` / `ZXCVBNM` + ESPACIO / BORRAR / LIMPIAR + **ENTRAR COMO INVITADO** / **LISTO**). Las letras se tipean en mayúscula directa (`A,N,A` → `ANA`); máximo 12 caracteres; vacío o símbolos = `Invitado`.
+3. **Lista de estaciones**: con el nombre confirmado se muestran las cinco estaciones en tarjetas 3D. Una estación ya jugada aparece atenuada con `JUGADO` y la pastilla `TU PUNTAJE <score>`; tocarla no inicia el juego y muestra `Ya jugaste <title>. Probá con otra estación.`. El pie muestra jugador, total acumulado y progreso `x/5` (+ `COMPLETO` en 5/5), con **RÉCORDS** y **SONIDO**.
+4. **Partida → resultados**: cada partida suma el resultado único de esa estación al usuario logueado; los resultados muestran jugador, puntaje, récord personal, puesto en la estación, acumulado (`previo → total`), puesto acumulado, estaciones jugadas `x de 5` y tiempo, con **OTRA ESTACIÓN** (vuelve a la lista con el mismo jugador; al quedar 5/5 pasa a **VER TOTAL FINAL**) y **TERMINAR** (vuelve al hero y limpia el jugador). El HUD muestra el nombre del jugador durante el juego. El resumen final (`.final-card`) lista las 5 estaciones, total, puesto y **VER ESTACIONES** / **TERMINAR**.
+5. **Récords**: panel con ranking acumulado de jugadores (puntos sumados entre estaciones), mejores por estación e historial de últimas partidas con nombre.
 
 ## Identidad de marca aplicada
 
-- **Paleta**: magenta `#90143B`, bordó `#5E0E27`, borgoña `#3A0A1A`, arena `#D6B77A`, oro `#C9A45C`, crema `#F7EFE1`, beige `#E8D9BE`, verde viñedo `#547A46`, noche `#1E0812`.
+- **Paleta**: magenta `#B3123F`, bordó `#5E0E27`, borgoña `#3A0A1A`, arena `#D6B77A`, oro `#E0A93F`, crema `#F7EFE1`, beige `#E8D9BE`, verde viñedo `#547A46`, noche `#1E0812`. Colores más vivos y detalles separados; exposición 0.92, bloom 0.3/0.45/0.9 y luces ajustadas por juego.
 - **Logotipo oficial** (PNG transparente de alta calidad en `public/assets/brand/`): lockup script "Vino A Rodríguez" extraído del póster oficial de la 6.ª edición de la feria, sello circular "La Feria de la Cultura del Vino" y monograma VR. No se inventó ningún logotipo alternativo.
-- **Pantalla de entrada**: logo oficial centrado **levitando** sobre un medallón de papel crema con aro dorado, sello de la feria orbitando, monograma VR, **parallax de 5 capas** (estrellas, viñedo con guirnaldas, mural de la feria, props y luces, primer plano), partículas doradas y las cinco estaciones como tarjetas 3D con ilustración propia.
+- **Pantalla de entrada**: logo oficial centrado sobre un medallón de papel crema con aro dorado, sello de la feria orbitando y monograma VR; fondo rediseñado como panorama 3D nocturno de feria por capas (cielo estrellado, luna, cerros, viñedo iluminado, stands, arco dorado con banner, guirnaldas, carro, barricas, cajas, faroles y racimos en primer plano) con parallax por capa, cobertura completa en cualquier aspecto y scrim en la vista de estaciones. En el hero solo hay logo + parallax + **JUGAR**; las cinco estaciones aparecen como tarjetas 3D con ilustración propia tras confirmar el nombre.
 - **Ambientación**: viñedos nocturnos con guirnaldas de luces, bodega con estanterías y barricas, stands de feria, mesa de madera, picada (queso, chocolate, fiambre, tabla), aromas, varietales Malbec y Torrontés.
 - **Etiquetas ficticias** (sin marcas comerciales reales): ENCUENTRO (tinto), LA VENDIMIA (blanco), SELLO DE LA FERIA (gran reserva), VINO AL MERCADO, VINO LA MORFI.
 - **Textos**: voseo rioplatense, cercano y divertido, con los conceptos de marca ("Sabemos de vino porque lo vivimos", "Vos sos el protagonista", "Viví la experiencia", "El vino como punto de encuentro").
@@ -51,13 +59,14 @@ npm install            # instala dependencias
 npm run dev            # desarrollo en http://localhost:5173
 npm run build          # build de producción en dist/
 npm run preview        # sirve dist/ en http://localhost:4173
-npm test               # 94 tests unitarios (node --test)
-npm run smoke          # smoke funcional en Chrome headless sobre dist/ (capturas en artifacts/smoke/)
+npm test               # 140 tests unitarios (node --test, 11 archivos)
+npm run smoke          # smoke funcional en Chrome headless sobre dist/ (81 checks; capturas en artifacts/smoke/)
+npm run snap           # capturas por estado (hero, attract, teclado, estaciones, récords, jugadas, resumen final) en artifacts/snap/
 npm run audio          # regenera los 27 WAV (determinista, ~20 s)
 npm run validate       # = node scripts/generate-audio.mjs + validaciones (ver package.json)
 ```
 
-Otros scripts: `node scripts/snap.mjs` (capturas de todas las estaciones en `artifacts/snap/`), `python scripts/build-brand-assets.py` (regenera los PNG de marca desde `odd/references/`).
+Otros scripts: `python scripts/build-brand-assets.py` (regenera los PNG de marca desde `odd/references/`).
 
 ## Ejecución en el tótem (42", 1080×1920, vertical)
 
@@ -71,10 +80,12 @@ chrome.exe --kiosk --app=http://localhost:4173/ --autoplay-policy=no-user-gestur
 ```
 
 - La app pide **pantalla completa** en el primer toque y bloquea selección de texto, arrastre de imágenes, menú contextual, zoom por pinza, gestos de navegador y scroll.
-- **1080×1920 exacto**: toda la UI escala con `--u` (= 1 px de diseño a 1080 de ancho). En horizontal/escritorio se adapta con la unidad `--u` basada en la altura.
-- Parámetros útiles de URL: `?nofullscreen=1` (no pedir pantalla completa), `?quality=0|1|2|3` (fija calidad: alta, media, baja, mínima; por defecto es adaptativa).
+- **Responsive y 4K**: `--u = min(100vw/1080, 100dvh/1920)` (1 px de diseño a 1080×1920, 2 px a 2160×3840), `100dvh` + safe-area, topes de ancho de columnas en horizontal y columna de quiz con tope. `PerformanceManager` fija tiers por `maxPixels` (high 8,3 MP / DPR 2, medium 4 MP / 1,5 / scale 0,82, low 2,6 MP / 1 / 0,68, minimal 1,2 MP / 0,75 / 0,73) y sincroniza DPR/resize con `SceneManager` y `ResizeObserver`; se verificaron buffers nativos 2160×3840, 3840×2160 y 1920×1080@2× → 3840×2160. El tier high conserva 8,3 MP y DPR 2 para 4K nativo. El panel de ranking del hero escala con `--u` y se verificó en `artifacts/responsive/{3840x2160,2160x3840}-hero-ranking.jpg`; sin bandas laterales, desbordes ni solapes con logo/JUGAR en las capturas de `artifacts/responsive/`.
+- **Teclado de nombre (controles)**: teclado táctil simple con tres filas de letras (`QWERTYUIOP`, `ASDFGHJKLÑ`, `ZXCVBNM`) y fila `ESPACIO` / `BORRAR` / `LIMPIAR`, más botones **ENTRAR COMO INVITADO** y **LISTO**. Las teclas emiten mayúsculas directas (sin Mayús/Caps ni fila de dígitos); máximo 12 caracteres; vacío o símbolos = `Invitado`; las teclas se mantienen estables desde el primer cuadro.
+- **Rendimiento (S7)**: adaptativo por reloj de pared: baja de tier tras 2 ventanas consecutivas `<48 fps` y sube tras 5 ventanas `>57 fps` (ciclo >6), un nivel por vez. Optimizaciones: shadow map estático y `info.autoReset=false` en `SceneManager`, bloom a 0,4× de resolución, texturas de tarjetas lazy y matrices congeladas con caras Lambert en el menú, geometría fusionada por material en `models.js`, sombras por tier en los 5 juegos y CSS sin `backdrop-filter`. Evidencia comparativa SwiftShader 1080×1920 en `artifacts/perf/` (no son FPS de GPU): q0 juego 3,2/4,0 → 3,8/4,2 fps; adaptativo 3,2/4,0 → 8,1/11,6 fps; q2 draw calls hero/estaciones/ninja/harvest 216/287/87/68 → 149/205/60/41.
+- **1080×1920 exacto**: toda la UI escala con `--u` y usa `100dvh`/safe-area. En horizontal/escritorio se adapta manteniendo el diseño vertical y acotando columnas. Parámetros útiles de URL: `?nofullscreen=1` (no pedir pantalla completa), `?quality=0|1|2|3` (fija calidad: alta, media, baja, mínima; por defecto es adaptativa).
 - **Modo attract**: a los 30 s sin interacción vuelve al menú y activa la secuencia de demostración (recorre las 5 estaciones con invitación "¡TOCÁ PARA JUGAR!"); un toque despierta el menú.
-- **Calidad adaptativa**: `PerformanceManager` mide los FPS reales y baja de nivel (resolución interna, bloom, sombras, partículas) si no llega a 60 FPS; vuelve a subir cuando sobra margen.
+- **Calidad adaptativa**: `PerformanceManager` mide los FPS con reloj de pared y baja de nivel (resolución interna, bloom, sombras, partículas) tras 2 ventanas `<48 fps`; vuelve a subir tras 5 ventanas `>57 fps` (ciclo >6), un nivel por vez.
 - **Recuperación**: si se pierde el contexto WebGL, se muestra un aviso y se restaura el render.
 
 ### API de automatización (para operadores y QA)
@@ -92,15 +103,18 @@ wine-arcade/
 │   └── models/ textures/ fonts/   (los recursos 3D/texturas son procedurales en runtime)
 ├── src/
 │   ├── core/         GameManager, SceneManager, InputManager, AudioManager, ScoreManager,
-│   │                 StorageManager, PerformanceManager, AssetManager, Resources, utils
+│   │                 StorageManager, PerformanceManager, AssetManager, Resources, utils,
+│   │                 session.js (nuevo; reglas puras single-play), session.test.mjs, playerRecords.test.mjs
 │   ├── objects/      textures.js (paleta, etiquetas, dorso VR, viñedo, feria), models.js (modelos PBR)
 │   ├── effects/      ParticleSystem, SliceTrail, PostFX
 │   ├── scenes/       MenuScene.js (logo levitando + parallax + medallón + estaciones + attract), menuLogic.js
 │   ├── games/        index.js (registro) + grape-ninja, grape-harvest, wine-target,
 │   │                 sommelier-challenge, wine-quiz  (cada uno con logic.js, index.js y tests)
-│   ├── ui/           UIManager.js (HUD, tutorial, countdown, resultados, récords, loading)
+│   ├── ui/           UIManager.js (HUD, tutorial, countdown, resultados, resumen final, récords, loading, teclado),
+│   │                 playerName.js (teclado simple: filas, mayúsculas directas, límite 12, comitear nombre),
+│   │                 playerName.test.mjs
 │   ├── data/         questions.json (110) + questions.test.mjs
-│   ├── styles/       main.css, ui.css (sistema visual de marca, 2.387 líneas)
+│   ├── styles/       main.css, ui.css, keyboard.css (nuevo; sistema visual de marca y teclado táctil)
 │   └── main.js
 ├── scripts/          generate-audio.mjs, audio.test.mjs, smoke.mjs, snap.mjs, build-brand-assets.py
 ├── docs/ARCHITECTURE.md
@@ -111,15 +125,20 @@ wine-arcade/
 
 ## Funcionalidades verificadas
 
-- `npm test` → **94/94**: reglas de puntuación y combos de los 5 juegos, física/reglas de La Cosecha, tiro perfecto y precisión de Wine Target, niveles y bonus de Sommelier, banco de preguntas (forma, categorías, dificultades, distribución de respuestas, visuales), reglas de la trivia, layout/parallax/attract/medallón del menú, y audio (27 WAV: estructura RIFF, duración, RMS, picos, empalme de loops, tamaño).
-- `npm run build` → build de producción en `dist/` sin errores (index 796 kB, CSS 44 kB, juegos 14–62 kB, Rapier 4,3 MB en chunk diferido).
-- `npm run smoke` → **38/38 checks** en Chrome headless a 1080×1920 sobre `dist/`: boot → menú, overlay del menú, desbloqueo de audio al primer toque, panel de récords, toggle de sonido, modo attract y wake, las 5 estaciones inician y siguen en juego sin errores internos, input sintético (swipe, arrastre, toques, selección de nivel y cartas, respuesta de trivia), pantalla de resultados, persistencia del puntaje (historial crece por partida), vuelta al menú, **VOLVER A JUGAR**, y 0 errores de consola / 0 excepciones.
-- Capturas reales del proceso en `artifacts/smoke/` y `artifacts/snap/`.
-- Verificación visual de la pantalla de entrada (logo oficial legible sobre el medallón, parallax y estaciones), tarjetas, HUD, tutoriales, resultados y récords.
+- `npm test` → **140/140** (11 archivos): reglas de puntuación y combos de los 5 juegos, física/reglas de La Cosecha (10), tiro perfecto/precisión y playfield z=0 de Wine Target (19), niveles y bonus de Sommelier (13), banco de preguntas (13), reglas de la trivia (15), reglas de sesión single-play y ranking (24 = playerRecords 19 + session 5), teclado simple (8), layout/parallax/attract/medallón/ranking del menú (18), y audio (4, 27 WAV).
+- `npm run build` → build de producción en `dist/` sin errores (59 módulos, ~0,4 s; index 867,31 kB / gzip 237,87 kB, CSS 64,85 kB, juegos 13,85–62,07 kB, Rapier 4,33 MB en chunk diferido; Vite avisa chunk >3 MB por Rapier).
+- `node scripts/smoke.mjs` → **81/81 checks** en Chrome headless a 1080×1920 sobre `dist/`: boot → hero con logo y JUGAR + ranking vacío, desbloqueo de audio, attract y wake, JUGAR abre el teclado simple, tecleo táctil `A,N,A` → `ANA`, confirmar lleva a estaciones con el jugador, récords, sonido, **las dos primeras estaciones inician tocando la tarjeta 3D real y cierran el tutorial con toque**, las 5 estaciones juegan sin errores, tocar una tarjeta jugada y llamar a la API directa quedan bloqueados, resultados con progreso `x de 5`, `OTRA ESTACIÓN` / `VER TOTAL FINAL` y `TERMINAR` (sin repetir), totales 120→240→360→480→600, resumen final con 5 filas + total + `#1 de 1` + `finalLines`, TERMINAR limpia jugador, hero con ranking `ANA 600`, reingreso de ANA a estaciones sin abrir el resumen, récords `ANA 600`, BETO termina desde resultados → hero con ranking `ANA 600 / BETO 60`, y 0 errores internos/consola/excepciones.
+- `node scripts/snap.mjs --only menu` → 8 capturas (`menu-hero`, `attract`, `name-entry`, `name-entry-typed`, `menu-stations`, `records-empty`, `menu-stations-played`, `final-summary`); el turno script de sommelier elige nivel antes de `finishRun` para que el picker no tape el modal de resultados.
+- Capturas reales en `artifacts/smoke/`, `artifacts/snap/` y `artifacts/responsive/` (incluye `3840x2160-hero-ranking.jpg` y `2160x3840-hero-ranking.jpg` con ranking de 8 filas y `?quality=0`).
+- Verificación visual: hero con ranking (vacío y poblado), logo en el medallón y JUGAR; teclado simple claro y táctil; estaciones 0/5, 4/5 con tarjetas `JUGADO` + puntaje y 5/5 `COMPLETO`; resultados con progreso y acciones; resumen final; récords; los 5 juegos con HUD del jugador; 4K con panel escalado por `--u`, sin solapes ni bandas laterales.
 
 ## Limitaciones reales
 
-- **FPS en el tótem**: el smoke corre con SwiftShader (render por software, sin GPU); confirma arranque, estados, interacción y ausencia de errores, pero no mide FPS reales. La tasa de cuadros debe confirmarse en el hardware del tótem; el sistema de calidad adaptativa ajusta resolución/bloom/sombras automáticamente.
+- **FPS en el tótem**: el smoke corre con SwiftShader (render por software, sin GPU): confirma arranque, estados, interacción y ausencia de errores, pero no mide FPS reales. Las mediciones de `artifacts/perf/` son comparativas en SwiftShader (software-bound); el smoke completo tarda varios minutos y la verificación 4K en SwiftShader es lenta (8,3 MP por render). La tasa de cuadros debe confirmarse en el hardware del tótem; el sistema de calidad adaptativa ajusta resolución/bloom/sombras automáticamente (baja tras 2 ventanas <48 fps, sube tras 5 ventanas >57 fps).
+- **4K / tiers**: el tier high conserva 8,3 MP y DPR 2 para render nativo 4K; en pantallas ultra/hi-DPI el presupuesto de píxeles limita el buffer.
+- **Single-play**: cada jugador juega cada estación una sola vez; corridas duplicadas quedan solo en el historial y no suman al total ni reemplazan el resultado único de la estación. Los récords legacy sin jugador cuentan como `Invitado` y conservan su mejor resultado.
+- **Geometría de follaje**: las hojas/racimos añadidos en `models.js` son compartidos por los juegos; suman detalle y algo de vértices/draw calls, sin cambiar la mecánica ni los tests.
+- **Entrada de nombre**: el modal queda abierto hasta que se toca una tecla o acción (el reset por inactividad no corre mientras se escribe); no se cierra solo por tiempo.
 - **Audio**: la música y los efectos se generan por síntesis propia (original) y se validan por estructura y niveles (RMS, picos, empalme); no hubo escucha crítica humana.
 - **Rapier**: su chunk pesa ~4,3 MB (WASM embebido) y se carga de forma diferida solo al abrir La Cosecha Perfecta o Wine Target; en el tótem es local, pero en una red lenta la primera apertura puede demorar ~1 s más.
 - **Monograma VR**: el avatar público de Instagram mide 150×150 px; se reescaló 4× con Lanczos y fondo transparente. El lockup principal y el sello sí provienen del póster oficial (1000×1000).
