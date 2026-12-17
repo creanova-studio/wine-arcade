@@ -228,6 +228,187 @@ function corkTexture() {
   return texFromCanvas(c, { repeat: [2, 1] });
 }
 
+function barrelTexture() {
+  const [c, ctx] = makeCanvas(256, 256);
+  const r = rng(312);
+  ctx.fillStyle = '#79502b';
+  ctx.fillRect(0, 0, 256, 256);
+  // Circumferential UVs become full-height oak staves with dark, narrow joints.
+  const staveWidth = 16;
+  for (let i = 0; i < 16; i++) {
+    const x = i * staveWidth;
+    const tone = 108 + Math.floor(r() * 30);
+    const stave = ctx.createLinearGradient(x, 0, x + staveWidth, 0);
+    stave.addColorStop(0, `rgb(${tone - 34},${tone - 56},${tone - 76})`);
+    stave.addColorStop(0.18, `rgb(${tone},${tone - 27},${tone - 48})`);
+    stave.addColorStop(0.72, `rgb(${tone - 8},${tone - 34},${tone - 54})`);
+    stave.addColorStop(1, `rgb(${tone - 40},${tone - 61},${tone - 80})`);
+    ctx.fillStyle = stave;
+    ctx.fillRect(x, 0, staveWidth, 256);
+    for (let grain = 0; grain < 9; grain++) {
+      const gx = x + 2 + r() * 12;
+      ctx.strokeStyle = r() > 0.55 ? `rgba(36,18,8,${0.08 + r() * 0.12})` : `rgba(255,211,148,${0.05 + r() * 0.1})`;
+      ctx.lineWidth = 0.5 + r() * 1.1;
+      ctx.beginPath();
+      ctx.moveTo(gx, 0);
+      ctx.bezierCurveTo(gx + (r() - 0.5) * 3, 84, gx + (r() - 0.5) * 4, 170, gx + (r() - 0.5) * 3, 256);
+      ctx.stroke();
+    }
+  }
+  // Shared dark joints meet at the texture wrap, so the stave pattern tiles cleanly.
+  for (let x = 0; x <= 256; x += staveWidth) {
+    ctx.strokeStyle = 'rgba(31,15,7,0.72)';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, 256);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(226,177,112,0.16)';
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.moveTo(x + 2, 0);
+    ctx.lineTo(x + 2, 256);
+    ctx.stroke();
+  }
+  // Subtle end-grain marks and scuffs sit between the metal hoops.
+  for (let i = 0; i < 90; i++) {
+    const x = r() * 256;
+    const y = r() * 256;
+    ctx.strokeStyle = r() > 0.5 ? 'rgba(32,16,8,0.15)' : 'rgba(255,218,156,0.1)';
+    ctx.lineWidth = 0.6 + r() * 1.2;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + (r() - 0.5) * 8, y + 3 + r() * 12);
+    ctx.stroke();
+  }
+  const shade = ctx.createLinearGradient(0, 0, 0, 256);
+  shade.addColorStop(0, 'rgba(255,220,160,0.12)');
+  shade.addColorStop(0.5, 'rgba(255,220,160,0)');
+  shade.addColorStop(1, 'rgba(22,9,3,0.22)');
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, 0, 256, 256);
+  return texFromCanvas(c);
+}
+
+function leafTexture() {
+  const [c, ctx] = makeCanvas(256, 256);
+  const base = ctx.createLinearGradient(0, 0, 256, 0);
+  base.addColorStop(0, '#dce8c3');
+  base.addColorStop(0.5, '#f3f5d9');
+  base.addColorStop(1, '#d6e3ba');
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, 256, 256);
+  // Fine midrib and branching veins are baked into the shared leaf material.
+  ctx.strokeStyle = 'rgba(88,112,49,0.46)';
+  ctx.lineWidth = 2.3;
+  ctx.beginPath();
+  ctx.moveTo(128, 250);
+  ctx.quadraticCurveTo(121, 130, 128, 6);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,248,203,0.62)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(130, 248);
+  ctx.quadraticCurveTo(125, 130, 130, 10);
+  ctx.stroke();
+  for (let i = 1; i <= 8; i++) {
+    const y = 232 - i * 25;
+    const t = y / 256;
+    const reach = 92 * Math.sin(Math.PI * t) ** 0.78;
+    for (const side of [-1, 1]) {
+      const midX = 128 + side * reach * 0.48;
+      const endX = 128 + side * reach;
+      const endY = y - 18;
+      ctx.strokeStyle = 'rgba(91,116,48,0.28)';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(128, y + 12);
+      ctx.quadraticCurveTo(midX, y + 5, endX, endY);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,246,202,0.38)';
+      ctx.lineWidth = 0.7;
+      ctx.beginPath();
+      ctx.moveTo(129, y + 12);
+      ctx.lineTo(endX, endY - 1);
+      ctx.stroke();
+    }
+  }
+  // A faint waxy sheen sits between veins instead of bleaching the leaf color.
+  const sheen = ctx.createLinearGradient(35, 40, 220, 210);
+  sheen.addColorStop(0, 'rgba(255,255,234,0.2)');
+  sheen.addColorStop(0.5, 'rgba(255,255,234,0)');
+  sheen.addColorStop(1, 'rgba(49,75,27,0.08)');
+  ctx.fillStyle = sheen;
+  ctx.fillRect(0, 0, 256, 256);
+  return texFromCanvas(c);
+}
+
+function fruitTexture() {
+  const [c, ctx] = makeCanvas(256, 256);
+  const r = rng(681);
+  const skin = ctx.createRadialGradient(82, 58, 12, 128, 128, 210);
+  skin.addColorStop(0, '#fffdf0');
+  skin.addColorStop(0.62, '#f7f0dc');
+  skin.addColorStop(1, '#e8dfc7');
+  ctx.fillStyle = skin;
+  ctx.fillRect(0, 0, 256, 256);
+  // Tiny lenticels and soft blush flecks reveal fruit skin without muddying its hue.
+  for (let i = 0; i < 620; i++) {
+    const x = r() * 256;
+    const y = r() * 256;
+    const size = 0.45 + r() * 1.6;
+    ctx.fillStyle = r() > 0.55 ? `rgba(132,87,38,${0.035 + r() * 0.075})` : `rgba(255,203,105,${0.035 + r() * 0.07})`;
+    ctx.beginPath();
+    ctx.ellipse(x, y, size * 1.4, size * 0.7, r() * Math.PI, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  for (let i = 0; i < 18; i++) {
+    const x = r() * 256;
+    const y = r() * 256;
+    ctx.strokeStyle = `rgba(173,104,48,${0.025 + r() * 0.035})`;
+    ctx.lineWidth = 0.6 + r() * 0.8;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x + 8, y + (r() - 0.5) * 8, x + 18, y + (r() - 0.5) * 10);
+    ctx.stroke();
+  }
+  return texFromCanvas(c);
+}
+
+function stoneTexture() {
+  const [c, ctx] = makeCanvas(128, 128);
+  const r = rng(813);
+  const base = ctx.createLinearGradient(0, 0, 128, 128);
+  base.addColorStop(0, '#c8c0b6');
+  base.addColorStop(0.5, '#a59d93');
+  base.addColorStop(1, '#d0c7ba');
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 90; i++) {
+    const x = r() * 128;
+    const y = r() * 128;
+    const radius = 3 + r() * 18;
+    const shade = r() > 0.5 ? 'rgba(50,45,43,0.11)' : 'rgba(250,240,220,0.18)';
+    const cloud = ctx.createRadialGradient(x, y, 0, x, y, radius);
+    cloud.addColorStop(0, shade);
+    cloud.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = cloud;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  for (let i = 0; i < 520; i++) {
+    const x = r() * 128;
+    const y = r() * 128;
+    const radius = 0.35 + r() * 1.3;
+    ctx.fillStyle = r() > 0.52 ? 'rgba(37,34,32,0.22)' : 'rgba(255,249,230,0.34)';
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  return texFromCanvas(c);
+}
+
 function labelTexture({ title, subtitle, year, accent = '#b3123f', bg = '#f4e8d2', kind = 'tinto' }) {
   const [c, ctx] = makeCanvas(256, 256);
   // Warm parchment base with a soft center glow and darker deckled edges.
@@ -257,25 +438,26 @@ function labelTexture({ title, subtitle, year, accent = '#b3123f', bg = '#f4e8d2
     ctx.fillRect(-3.4, -3.4, 6.8, 6.8);
     ctx.restore();
   }
-  // top brand script
+  // Keep the full brand name inside the bottle's front-facing UV span.
   ctx.fillStyle = '#a8133c';
   ctx.textAlign = 'center';
-  ctx.font = 'italic bold 21px Georgia, "Times New Roman", serif';
-  ctx.fillText('Vino a Rodríguez', 128, 48);
-  // seal: deep magenta medallion with gold ring and cream monogram
+  ctx.font = 'italic bold 22px Georgia, "Times New Roman", serif';
+  ctx.fillText('Vino a', 128, 36, 132);
+  ctx.fillText('Rodríguez', 128, 59, 132);
+  // Seal: deep magenta medallion with gold ring and cream monogram.
   ctx.fillStyle = '#8f1036';
   ctx.beginPath();
-  ctx.arc(128, 84, 17, 0, Math.PI * 2);
+  ctx.arc(128, 84, 12, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = '#e0a93f';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.arc(128, 84, 17, 0, Math.PI * 2);
+  ctx.arc(128, 84, 12, 0, Math.PI * 2);
   ctx.stroke();
   ctx.fillStyle = '#f7ecd6';
-  ctx.font = 'bold 16px Georgia, serif';
-  ctx.fillText('VR', 128, 90);
-  // title (wrap on two lines when long) with a soft ink shadow
+  ctx.font = 'bold 14px Georgia, serif';
+  ctx.fillText('VR', 128, 89);
+  // Title stays in the front-facing panel instead of wrapping out of view.
   ctx.fillStyle = '#2f0713';
   const words = String(title).split(' ');
   let lines = [String(title)];
@@ -283,19 +465,23 @@ function labelTexture({ title, subtitle, year, accent = '#b3123f', bg = '#f4e8d2
     const mid = Math.ceil(words.length / 2);
     lines = [words.slice(0, mid).join(' '), words.slice(mid).join(' ')];
   }
-  const size = lines.length > 1 ? 25 : 31;
+  const size = lines.length > 1 ? 24 : 26;
+  const titleY = lines.length > 1 ? 124 : 134;
   ctx.font = `bold ${size}px Georgia, "Times New Roman", serif`;
   ctx.shadowColor = 'rgba(47,7,19,0.28)';
   ctx.shadowBlur = 2.5;
   ctx.shadowOffsetY = 1.2;
-  lines.forEach((ln, i) => ctx.fillText(ln, 128, 132 + i * (size + 3)));
+  lines.forEach((ln, i) => ctx.fillText(ln, 128, titleY + i * (size + 2), 140));
   ctx.shadowColor = 'transparent';
   ctx.shadowBlur = 0;
   ctx.shadowOffsetY = 0;
-  // subtitle + year with gold divider rules
-  ctx.font = 'italic 17px Georgia, "Times New Roman", serif';
+  // Split the subtitle at its existing divider so bottle text stays legible.
+  const [detail, identity = ''] = String(subtitle).split(' · ');
+  const subtitleY = lines.length > 1 ? 176 : 174;
+  ctx.font = 'italic 13px Georgia, "Times New Roman", serif';
   ctx.fillStyle = '#5c1626';
-  ctx.fillText(subtitle, 128, 190, 220);
+  ctx.fillText(`${detail} ·`, 128, subtitleY, 136);
+  ctx.fillText(identity, 128, subtitleY + 15, 136);
   ctx.strokeStyle = 'rgba(224,169,63,0.75)';
   ctx.lineWidth = 1;
   ctx.beginPath();
@@ -304,9 +490,9 @@ function labelTexture({ title, subtitle, year, accent = '#b3123f', bg = '#f4e8d2
   ctx.moveTo(152, 202);
   ctx.lineTo(212, 202);
   ctx.stroke();
-  ctx.font = 'bold 15px Georgia, "Times New Roman", serif';
+  ctx.font = 'bold 16px Georgia, "Times New Roman", serif';
   ctx.fillStyle = accent;
-  ctx.fillText(year, 128, 218);
+  ctx.fillText(year, 128, 220, 136);
   // tiny kind glyph: grape / glass
   ctx.fillStyle = accent;
   ctx.beginPath();
@@ -379,11 +565,11 @@ function cardBackTexture() {
   ctx.stroke();
   // brand name
   ctx.fillStyle = '#f4e9d4';
-  ctx.font = 'bold 15px Georgia, "Times New Roman", serif';
-  ctx.fillText('VINO A RODRÍGUEZ', 128, 198);
+  ctx.font = 'bold 18px Georgia, "Times New Roman", serif';
+  ctx.fillText('VINO A RODRÍGUEZ', 128, 197, 214);
   ctx.fillStyle = '#e0a93f';
-  ctx.font = 'italic 12px Georgia, "Times New Roman", serif';
-  ctx.fillText('La Feria de la Cultura del Vino', 128, 216);
+  ctx.font = 'italic 14px Georgia, "Times New Roman", serif';
+  ctx.fillText('La Feria de la Cultura del Vino', 128, 219, 214);
   // soft gloss across the upper-left corner
   const gloss = ctx.createLinearGradient(0, 16, 190, 140);
   gloss.addColorStop(0, 'rgba(255,238,214,0.22)');
@@ -1828,29 +2014,41 @@ function weaveTexture() {
   const [c, ctx] = makeCanvas(128, 128);
   ctx.fillStyle = '#7d5526';
   ctx.fillRect(0, 0, 128, 128);
-  const s = 16;
-  for (let y = 0; y < 128; y += s) {
-    for (let x = 0; x < 128; x += s) {
-      const odd = ((x / s + y / s) | 0) % 2 === 0;
-      ctx.fillStyle = odd ? '#d6a25a' : '#a1712f';
-      ctx.fillRect(x + 1.5, y + 1.5, s - 3, s - 3);
-      const g = ctx.createLinearGradient(x, y, x + s, y + s);
-      g.addColorStop(0, odd ? 'rgba(255,236,186,0.42)' : 'rgba(255,226,170,0.24)');
-      g.addColorStop(0.45, 'rgba(255,230,180,0.05)');
-      g.addColorStop(1, odd ? 'rgba(42,20,6,0.42)' : 'rgba(30,14,4,0.34)');
+  const cell = 16;
+  // Crossing over-under fibers replace the old checker blocks with a finer wicker read.
+  for (let y = 0; y < 128; y += cell) {
+    for (let x = 0; x < 128; x += cell) {
+      const horizontalOver = ((x / cell + y / cell) | 0) % 2 === 0;
+      const g = ctx.createLinearGradient(x, y, x + cell, y + cell);
+      g.addColorStop(0, 'rgba(255,228,168,0.32)');
+      g.addColorStop(0.48, 'rgba(255,226,164,0.04)');
+      g.addColorStop(1, 'rgba(39,20,8,0.32)');
+      ctx.fillStyle = horizontalOver ? '#c08b48' : '#a47234';
+      ctx.fillRect(x + 1, y + 1, cell - 2, cell - 2);
       ctx.fillStyle = g;
-      ctx.fillRect(x + 1.5, y + 1.5, s - 3, s - 3);
-      // woven thread crossing the cell
-      ctx.strokeStyle = odd ? 'rgba(60,32,10,0.35)' : 'rgba(250,220,160,0.28)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      if (odd) {
-        ctx.moveTo(x + 2, y + s / 2);
-        ctx.lineTo(x + s - 2, y + s / 2);
-      } else {
-        ctx.moveTo(x + s / 2, y + 2);
-        ctx.lineTo(x + s / 2, y + s - 2);
+      ctx.fillRect(x + 1, y + 1, cell - 2, cell - 2);
+      for (let fiber = 0; fiber < 5; fiber++) {
+        const offset = 3 + fiber * 2.4;
+        ctx.strokeStyle = fiber % 2 ? 'rgba(43,23,9,0.25)' : 'rgba(255,229,170,0.2)';
+        ctx.lineWidth = 0.7;
+        ctx.beginPath();
+        if (horizontalOver) {
+          ctx.moveTo(x + 1, y + offset);
+          ctx.lineTo(x + cell - 1, y + offset);
+        } else {
+          ctx.moveTo(x + offset, y + 1);
+          ctx.lineTo(x + offset, y + cell - 1);
+        }
+        ctx.stroke();
       }
+      // A dark edge and a small lifted highlight define each bent reed.
+      ctx.strokeStyle = 'rgba(45,24,8,0.38)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x + 1.5, y + 1.5, cell - 3, cell - 3);
+      ctx.strokeStyle = 'rgba(255,236,189,0.2)';
+      ctx.beginPath();
+      ctx.moveTo(x + 2, y + 2);
+      ctx.lineTo(x + cell - 3, y + 2);
       ctx.stroke();
     }
   }
@@ -1991,6 +2189,10 @@ export const TEXTURE_DEFS = {
   wood: () => woodTexture('#7a4a22', 7, 0),
   woodLight: () => woodTexture('#a3713a', 13, 2),
   woodDark: () => woodTexture('#4d2a12', 23, 0),
+  barrel: () => barrelTexture(),
+  leaf: () => leafTexture(),
+  fruit: () => fruitTexture(),
+  stone: () => stoneTexture(),
   cork: () => corkTexture(),
   labelReserva: () => labelTexture({ title: 'ENCUENTRO', subtitle: 'Tinto · Vino a Rodríguez', year: 'RESERVA 2026', accent: '#b3123f', kind: 'tinto' }),
   labelBlanco: () => labelTexture({ title: 'LA VENDIMIA', subtitle: 'Blanco · Vino a Rodríguez', year: 'COSECHA TARDÍA', accent: '#d19a2c', kind: 'blanco' }),

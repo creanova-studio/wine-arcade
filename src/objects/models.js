@@ -113,6 +113,9 @@ export const Materials = {
   fruit: (color) =>
     phys(`fruit:${color}`, {
       color,
+      map: tex('fruit'),
+      bumpMap: tex('fruit'),
+      bumpScale: 0.008,
       roughness: 0.38,
       clearcoat: 0.5,
       clearcoatRoughness: 0.3,
@@ -129,7 +132,10 @@ export const Materials = {
       metalness: 0.05,
       clearcoat: 1,
       clearcoatRoughness: 0.03,
-      envMapIntensity: 1.7,
+      envMapIntensity: 1.85,
+      ior: 1.48,
+      specularIntensity: 1,
+      specularColor: 0xd8e7c9,
       emissive,
       emissiveIntensity: emissive ? 0.32 : 0,
     }),
@@ -142,7 +148,10 @@ export const Materials = {
       opacity: 0.3,
       clearcoat: 1,
       clearcoatRoughness: 0.02,
-      envMapIntensity: 1.9,
+      envMapIntensity: 2,
+      ior: 1.5,
+      specularIntensity: 1,
+      specularColor: 0xffffff,
       side: THREE.DoubleSide,
       depthWrite: false,
     }),
@@ -162,13 +171,14 @@ export const Materials = {
   wood: () => std('wood', { map: tex('wood'), roughness: 0.66, bumpMap: tex('wood'), bumpScale: 0.018 }),
   woodLight: () => std('woodLight', { map: tex('woodLight'), roughness: 0.62, bumpMap: tex('woodLight'), bumpScale: 0.016 }),
   woodDark: () => std('woodDark', { map: tex('woodDark'), roughness: 0.7, bumpMap: tex('woodDark'), bumpScale: 0.02 }),
-  metal: () => std('metal', { color: 0x6a6c75, metalness: 0.95, roughness: 0.28, envMapIntensity: 1.4 }),
-  iron: () => std('iron', { color: 0x30313a, metalness: 0.9, roughness: 0.44 }),
-  copper: () => std('copper', { color: 0xc47a2e, metalness: 0.92, roughness: 0.26, envMapIntensity: 1.3 }),
+  barrelWood: () => std('barrelWood', { map: tex('barrel'), roughness: 0.68, bumpMap: tex('barrel'), bumpScale: 0.018 }),
+  metal: () => std('metal', { color: 0x6a6c75, metalness: 0.95, roughness: 0.23, envMapIntensity: 1.65 }),
+  iron: () => std('iron', { color: 0x30313a, metalness: 0.9, roughness: 0.36, envMapIntensity: 1.15 }),
+  copper: () => std('copper', { color: 0xc47a2e, metalness: 0.92, roughness: 0.22, envMapIntensity: 1.5 }),
   stem: () => std('stem', { color: 0x4e3a1c, roughness: 0.78 }),
-  leaf: () => std('leaf', { color: PALETTE.hoja, roughness: 0.62, side: THREE.DoubleSide }),
-  leafDry: () => std('leafDry', { color: PALETTE.hojaSeca, roughness: 0.82, side: THREE.DoubleSide }),
-  stone: () => std('stone', { color: 0x6e6862, roughness: 0.88, flatShading: true }),
+  leaf: () => std('leaf', { color: PALETTE.hoja, map: tex('leaf'), bumpMap: tex('leaf'), bumpScale: 0.004, roughness: 0.62, side: THREE.DoubleSide }),
+  leafDry: () => std('leafDry', { color: PALETTE.hojaSeca, map: tex('leaf'), bumpMap: tex('leaf'), bumpScale: 0.004, roughness: 0.82, side: THREE.DoubleSide }),
+  stone: () => std('stone', { color: 0x6e6862, map: tex('stone'), bumpMap: tex('stone'), bumpScale: 0.016, roughness: 0.88, flatShading: true }),
   crate: () => std('crate', { map: tex('crate'), roughness: 0.72, bumpMap: tex('crate'), bumpScale: 0.016 }),
   weave: () => std('weave', { map: tex('weave'), roughness: 0.78, bumpMap: tex('weave'), bumpScale: 0.01, side: THREE.DoubleSide }),
   cream: () => std('cream', { color: PALETTE.crema, roughness: 0.5 }),
@@ -277,6 +287,15 @@ const FRUIT_PROFILES = {
 
 export const CLUSTER_BERRY_COUNT = 16;
 
+const berryColorVariants = Array.from({ length: CLUSTER_BERRY_COUNT }, (_, i) => {
+  const random = mulberry32(1171 + i);
+  return new THREE.Color().setRGB(
+    0.88 + random() * 0.2,
+    0.88 + random() * 0.2,
+    0.88 + random() * 0.2,
+  );
+});
+
 const clusterLayout = (() => {
   const r = mulberry32(4242);
   const items = [];
@@ -321,8 +340,20 @@ function leafGeometry() {
   return cachedGeo('leaf', () => {
     const shape = new THREE.Shape();
     shape.moveTo(0, 0);
-    shape.bezierCurveTo(0.36, 0.16, 0.52, 0.55, 0, 1.0);
-    shape.bezierCurveTo(-0.52, 0.55, -0.36, 0.16, 0, 0);
+    // Slightly serrated edges follow the leaf silhouette without adding meshes.
+    for (let i = 1; i <= 20; i++) {
+      const t = i / 20;
+      const edge = 0.4 * Math.pow(Math.sin(Math.PI * t), 0.82);
+      const tooth = i < 20 ? (i % 2 ? 0.024 : -0.008) * Math.sin(Math.PI * t) : 0;
+      shape.lineTo(edge + tooth, t);
+    }
+    for (let i = 19; i > 0; i--) {
+      const t = i / 20;
+      const edge = 0.4 * Math.pow(Math.sin(Math.PI * t), 0.82);
+      const tooth = i < 20 ? (i % 2 ? 0.024 : -0.008) * Math.sin(Math.PI * t) : 0;
+      shape.lineTo(-edge - tooth, t);
+    }
+    shape.lineTo(0, 0);
     const geo = new THREE.ShapeGeometry(shape, 10);
     geo.center();
     // Fold along the midrib so the leaf catches rim light as a 3D blade
@@ -393,8 +424,10 @@ export function createGrapeCluster(kind = 'red', options = {}) {
     s.set(b.s, b.s * 1.08, b.s);
     m.compose(v, q, s);
     mesh.setMatrixAt(i, m);
+    mesh.setColorAt(i, berryColorVariants[i % berryColorVariants.length]);
   }
   mesh.instanceMatrix.needsUpdate = true;
+  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   mesh.castShadow = true;
   mesh.userData.emitter = emitter;
   group.add(mesh);
@@ -439,9 +472,11 @@ function createClusterHalves(kind) {
       s.set(b.s, b.s * 1.08, b.s);
       m.compose(v, q, s);
       mesh.setMatrixAt(i, m);
+      mesh.setColorAt(i, berryColorVariants[clusterLayout.indexOf(b) % berryColorVariants.length]);
     });
     mesh.count = items.length;
     mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     g.add(mesh);
     if (side > 0) {
       const stem = new THREE.Mesh(clusterStemGeometry(), Materials.stem());
@@ -533,16 +568,17 @@ export function createBottle(kind = 'red', options = {}) {
 
   const labelName = options.label || (isGold ? 'labelGranReserva' : tone === 'white' ? 'labelBlanco' : tone === 'rose' ? 'labelMercado' : 'labelReserva');
   const band = new THREE.Mesh(
-    cachedGeo('bottleLabel', () => new THREE.CylinderGeometry(0.404, 0.404, 0.8, 26, 1, true)),
+    cachedGeo('bottleLabel', () => new THREE.CylinderGeometry(0.404, 0.404, 1.1, 26, 1, true)),
     Materials.label(labelName),
   );
   band.position.y = -0.6;
+  band.rotation.y = Math.PI;
   group.add(band);
   // Gold foils framing the label and the capsule rim, merged into one mesh.
   const goldRims = new THREE.Mesh(
     mergedGeo('bottleGoldRims', () => [
-      placed(cachedGeo('bottleLabelRim', () => new THREE.TorusGeometry(0.409, 0.011, 6, 26)), { pos: [0, -0.995, 0], rot: [Math.PI / 2, 0, 0] }),
-      placed(cachedGeo('bottleLabelRim', () => new THREE.TorusGeometry(0.409, 0.011, 6, 26)), { pos: [0, -0.205, 0], rot: [Math.PI / 2, 0, 0] }),
+      placed(cachedGeo('bottleLabelRim', () => new THREE.TorusGeometry(0.409, 0.011, 6, 26)), { pos: [0, -1.145, 0], rot: [Math.PI / 2, 0, 0] }),
+      placed(cachedGeo('bottleLabelRim', () => new THREE.TorusGeometry(0.409, 0.011, 6, 26)), { pos: [0, -0.055, 0], rot: [Math.PI / 2, 0, 0] }),
       placed(cachedGeo('bottleCapsuleRim', () => new THREE.TorusGeometry(0.178, 0.014, 6, 20)), { pos: [0, 1.405, 0], rot: [Math.PI / 2, 0, 0] }),
     ]),
     Materials.gold(),
@@ -838,7 +874,7 @@ export function createBarrel(options = {}) {
   const group = new THREE.Group();
   const body = new THREE.Mesh(
     cachedGeo('barrel', () => lathe(BARREL_PROFILE, 26)),
-    Materials.wood(),
+    Materials.barrelWood(),
   );
   body.position.y = -0.8;
   body.castShadow = true;
