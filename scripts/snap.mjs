@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
  * Visual snapshot helper: serves ./dist, opens headless Chrome via CDP and
- * captures 1080x1920 screenshots of the menu, attract mode, each game station
- * (after a few seconds of play) and the results screen into artifacts/snap/.
+ * captures 1080x1920 screenshots of the menu (hero, attract, simple keyboard
+ * name entry typed ANA, stations, records, played stations, final summary),
+ * each game station (after a few seconds of play) into artifacts/snap/.
  * Usage: node scripts/snap.mjs [--only menu,grape-ninja]
  */
 import http from 'node:http';
@@ -95,16 +96,107 @@ async function main() {
     }
     await sleep(2600);
     const want = (k) => !only || only.includes(k) || only.includes('all');
+    // Real tap at the control centre (same hooks the totem player touches).
+    const tapEl = async (selector) => {
+      const point = await cdp.eval(`(() => {
+        const node = document.querySelector(${JSON.stringify(selector)});
+        if (!node) return null;
+        const r = node.getBoundingClientRect();
+        if (r.width < 2 || r.height < 2) return null;
+        const x = Math.round(r.left + r.width / 2);
+        const y = Math.round(r.top + r.height / 2);
+        const hit = document.elementFromPoint(x, y);
+        return { x, y, ok: !!hit && (hit === node || node.contains(hit)) };
+      })()`);
+      if (!point || !point.ok) return false;
+      await cdp.click(point.x, point.y);
+      return true;
+    };
+    const waitFor = async (expression, timeoutMs = 10000) => {
+      const t0 = Date.now();
+      while (Date.now() - t0 < timeoutMs) {
+        try {
+          if (await cdp.eval(expression)) return true;
+        } catch {
+          /* between views */
+        }
+        await sleep(100);
+      }
+      return false;
+    };
     if (want('menu')) {
-      await cdp.shot('menu');
+      await cdp.shot('menu-hero');
       await cdp.click(150, 300);
       await sleep(700);
-      await cdp.shot('menu-touch');
       await cdp.eval('__WINE_ARCADE__.manager.menu.setAttract(true)');
       await sleep(1400);
       await cdp.shot('attract');
       await cdp.eval('__WINE_ARCADE__.manager.menu.setAttract(false)');
       await sleep(500);
+      // Hero JUGAR → name-entry keyboard → ANA (simple keyboard: letter keys
+      // emit uppercase directly) → LISTO → stations view
+      await tapEl('.menu-play');
+      await waitFor(`!!document.querySelector('.name-entry')`);
+      await sleep(350);
+      await cdp.shot('name-entry');
+      for (const key of ['A', 'N', 'A']) {
+        await tapEl(`.name-entry-key[data-key="${key}"]`);
+        await sleep(110);
+      }
+      await sleep(250);
+      await cdp.shot('name-entry-typed');
+      await tapEl('.name-entry-confirm');
+      await waitFor(`!!document.querySelector('.menu-layer[data-view="stations"]')`);
+      await sleep(700);
+      await cdp.shot('menu-stations');
+      await tapEl('.menu-records');
+      await waitFor(`!!document.querySelector('.records-card')`);
+      await sleep(450);
+      await cdp.shot('records-empty');
+      await tapEl('.records-close');
+      await sleep(450);
+
+      // Single-play turn (S9): four stations played → stations with played
+      // cards; fifth → final summary modal → TERMINAR clears the player (hero),
+      // so the per-game shots below start as a fresh guest identity.
+      for (let i = 0; i < GAMES.length; i++) {
+        const id = GAMES[i];
+        await cdp.eval(`__WINE_ARCADE__.startGame('${id}', { skipIntro: true })`);
+        await waitFor(`__WINE_ARCADE__.getState().state === 'playing' && __WINE_ARCADE__.getState().gameId === '${id}'`, 30000);
+        await sleep(400);
+        if (id === 'sommelier-challenge') {
+          // The sommelier level picker (.sc-layer, z-index 40) sits above the
+          // results modal (z-index 25) when finishRun is called by script, so
+          // choose a level first to close the picker through the normal flow.
+          const levelPicked = await tapEl('.sc-level-btn');
+          await sleep(450);
+          if (!levelPicked) console.log('warn: selector de nivel de sommelier no alcanzable');
+        }
+        await cdp.eval(`__WINE_ARCADE__.manager.finishRun({ score: 120 })`);
+        await waitFor(`!!document.querySelector('.results-card')`, 10000);
+        await sleep(650);
+        const switched = await tapEl('.results-actions .results-switch');
+        if (!switched) {
+          if (i < GAMES.length - 1) {
+            console.log('info: results-switch no alcanzable, volviendo a estaciones por API', id);
+            await cdp.eval(`__WINE_ARCADE__.toMenu({ view: 'stations' })`);
+          } else {
+            console.log('warn: botón de resultados no alcanzable', id);
+          }
+        }
+        if (i < GAMES.length - 1) {
+          await waitFor(`!!document.querySelector('.menu-layer[data-view="stations"]')`, 12000);
+          await sleep(800);
+          if (i === GAMES.length - 2) await cdp.shot('menu-stations-played');
+        } else {
+          await waitFor(`!!document.querySelector('.final-card')`, 10000);
+          await sleep(700);
+          await cdp.shot('final-summary');
+          await tapEl('.final-card .final-end');
+          await waitFor(`__WINE_ARCADE__.getState().state === 'menu' && __WINE_ARCADE__.getState().view === 'hero'`, 12000);
+          await sleep(800);
+        }
+      }
     }
     for (const id of GAMES) {
       if (!want(id)) continue;
