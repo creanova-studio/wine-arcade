@@ -179,7 +179,7 @@ export default {
     const backdropGeo = new THREE.PlaneGeometry(1, 1);
     const backdropMat = new THREE.MeshBasicMaterial({
       map: tex('vineyard'),
-      color: 0x8a7f86,
+      color: 0x9b8277,
       depthWrite: false,
       toneMapped: true,
     });
