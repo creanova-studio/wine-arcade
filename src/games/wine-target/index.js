@@ -64,7 +64,7 @@ const STAGE_BOARD_Z = PLAYFIELD_Z - 1.1;
 const STAGE_FRAME_Z = PLAYFIELD_Z - 1.05;
 const MOUNT_Z = PLAYFIELD_Z - 0.16;
 const SHADOW_Z = PLAYFIELD_Z - 0.24;
-const FOG_COLOR = 0x12060d;
+const FOG_COLOR = 0x1b0b10;
 const FOG_NEAR = 18.5;
 const FOG_FAR = 30.5;
 const BULB_Z = BACKDROP_Z_NEAR - 0.25;
@@ -219,10 +219,10 @@ export default {
     // -----------------------------------------------------------------------
     // Lights: warm key with one shadowed directional, magenta + gold spots
     // -----------------------------------------------------------------------
-    const hemi = new THREE.HemisphereLight(0xffd2a6, 0x1c0711, 0.42);
+    const hemi = new THREE.HemisphereLight(0xffd2a6, 0x24100f, 0.5);
     scene.add(hemi);
 
-    const keyLight = new THREE.DirectionalLight(0xffd6a0, 1.3);
+    const keyLight = new THREE.DirectionalLight(0xffd6a0, 1.45);
     keyLight.position.set(5, 10, 12);
     keyLight.target.position.set(0, -1, 0);
     const initialShadowSize = settings0.shadowSize || 1024;
@@ -245,28 +245,28 @@ export default {
 
     // Shorter spot reach: the fronts of the targets get the colour, the
     // backdrop stays dim instead of being lit like a second stage.
-    const magentaSpot = new THREE.SpotLight(0xa8325a, 70, 26, 0.62, 0.7, 1.7);
+    const magentaSpot = new THREE.SpotLight(0xa8325a, 76, 26, 0.62, 0.7, 1.7);
     magentaSpot.position.set(-5.5, 7.5, 6.5);
     magentaSpot.target.position.set(1.5, -2, 0);
     scene.add(magentaSpot);
     scene.add(magentaSpot.target);
 
-    const goldSpot = new THREE.SpotLight(0xd6ad62, 55, 24, 0.66, 0.7, 1.7);
+    const goldSpot = new THREE.SpotLight(0xd6ad62, 62, 24, 0.66, 0.7, 1.7);
     goldSpot.position.set(5.5, 8.5, 6.5);
     goldSpot.target.position.set(-1, 0.5, 0);
     scene.add(goldSpot);
     scene.add(goldSpot.target);
 
-    const warmA = new THREE.PointLight(0xffc98a, 10, 12, 2);
+    const warmA = new THREE.PointLight(0xffc98a, 11.5, 12, 2);
     warmA.position.set(-2.9, 5.4, 3.0);
-    const warmB = new THREE.PointLight(0xffc98a, 10, 12, 2);
+    const warmB = new THREE.PointLight(0xffc98a, 11.5, 12, 2);
     warmB.position.set(2.9, 5.4, 3.0);
     scene.add(warmA);
     scene.add(warmB);
 
-    // Very dim bordo wash in the backdrop band: keeps the far wall a receded
-    // silhouette rather than a competing second scene.
-    const backWash = new THREE.PointLight(0x5e0e27, 4, 14, 2);
+    // Warm low-level wash gives the receded winery architecture enough shape
+    // to read without competing with the brighter target plane.
+    const backWash = new THREE.PointLight(0x8c342b, 9, 20, 2);
     backWash.position.set(0, 1.5, BACKDROP_Z_NEAR + 0.5);
     scene.add(backWash);
 
@@ -309,10 +309,10 @@ export default {
       return obj;
     };
 
-    const backdropMat = own(new THREE.MeshStandardMaterial({ color: 0x180a12, roughness: 0.96, metalness: 0 }));
-    const backdropPanelMat = own(new THREE.MeshStandardMaterial({ color: 0x2b1119, roughness: 0.88, metalness: 0.04 }));
-    const backdropTrimMat = own(new THREE.MeshStandardMaterial({ color: 0x4a2a1a, roughness: 0.72, metalness: 0.22 }));
-    const archMat = own(new THREE.MeshStandardMaterial({ color: 0x200c15, roughness: 0.92 }));
+    const backdropMat = own(new THREE.MeshStandardMaterial({ color: 0x2a1417, roughness: 0.96, metalness: 0 }));
+    const backdropPanelMat = own(new THREE.MeshStandardMaterial({ color: 0x43221d, roughness: 0.88, metalness: 0.04 }));
+    const backdropTrimMat = own(new THREE.MeshStandardMaterial({ color: 0x704426, roughness: 0.72, metalness: 0.18 }));
+    const archMat = own(new THREE.MeshStandardMaterial({ color: 0x32171b, roughness: 0.92 }));
 
     const wall = new THREE.Mesh(own(new THREE.BoxGeometry(28, 34, 0.4)), backdropMat);
     wall.position.set(0, 0, BACKDROP_Z_FAR);
@@ -356,8 +356,8 @@ export default {
     // Warm string lights along the top, pushed back into the backdrop band
     // and dimmed so they no longer bloom over the targets.
     const BULB_COUNT = 14;
-    const bulbMat = own(new THREE.MeshBasicMaterial({ color: 0xc79552, toneMapped: true }));
-    const bulbs = new THREE.InstancedMesh(own(new THREE.SphereGeometry(0.085, 8, 6)), bulbMat, BULB_COUNT);
+    const bulbMat = own(new THREE.MeshBasicMaterial({ color: 0xffc66e, toneMapped: true }));
+    const bulbs = new THREE.InstancedMesh(own(new THREE.SphereGeometry(0.095, 8, 6)), bulbMat, BULB_COUNT);
     bulbs.frustumCulled = false;
     for (let i = 0; i < BULB_COUNT; i++) {
       const t = i / (BULB_COUNT - 1);
@@ -415,9 +415,9 @@ export default {
       own(new THREE.PlaneGeometry(1, 1)),
       own(
         new THREE.MeshBasicMaterial({
-          color: 0x1a0a12,
+          color: 0x43251c,
           transparent: true,
-          opacity: 0.72,
+          opacity: 0.82,
           depthWrite: false,
           side: THREE.DoubleSide,
         }),
@@ -427,7 +427,7 @@ export default {
     stageBoard.renderOrder = -2;
     scene.add(stageBoard);
 
-    const stageFrameMat = own(new THREE.MeshStandardMaterial({ color: 0x7a5524, roughness: 0.48, metalness: 0.5 }));
+    const stageFrameMat = own(new THREE.MeshStandardMaterial({ color: 0xa57938, roughness: 0.48, metalness: 0.38 }));
     const stageBarGeo = own(new THREE.BoxGeometry(1, 1, 1));
     stageBars = [];
     for (let i = 0; i < 4; i++) {
@@ -1235,12 +1235,12 @@ export default {
       time += step;
 
       // Ambient winery festival motion: always alive (intro, play, results).
-      magentaSpot.intensity = 68 + 8 * Math.sin(time * 0.9);
-      goldSpot.intensity = 53 + 6 * Math.sin(time * 1.1 + 1.2);
-      warmA.intensity = 10 + 2 * Math.sin(time * 2.3);
-      warmB.intensity = 10 + 2 * Math.sin(time * 2.7 + 1.5);
-      keyLight.intensity = 1.28 + 0.06 * Math.sin(time * 0.7 + 0.5);
-      backWash.intensity = 4 + 1.5 * Math.sin(time * 0.6 + 0.9);
+      magentaSpot.intensity = 74 + 8 * Math.sin(time * 0.9);
+      goldSpot.intensity = 60 + 6 * Math.sin(time * 1.1 + 1.2);
+      warmA.intensity = 11 + 1.5 * Math.sin(time * 2.3);
+      warmB.intensity = 11 + 1.5 * Math.sin(time * 2.7 + 1.5);
+      keyLight.intensity = 1.42 + 0.06 * Math.sin(time * 0.7 + 0.5);
+      backWash.intensity = 9 + 1.5 * Math.sin(time * 0.6 + 0.9);
 
       for (let i = 0; i < DUST_COUNT; i++) {
         const p = i * 3;
