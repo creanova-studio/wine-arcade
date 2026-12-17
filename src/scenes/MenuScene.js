@@ -750,6 +750,66 @@ export function createMenuScene(ctx, handlers = {}) {
   moonMesh.renderOrder = -15;
   celestialLayer.add(moonMesh);
 
+  // Soft crater relief gives the moon texture without a new texture or post pass.
+  const moonCraterSpecs = [
+    [-0.42, 0.49, 0.08],
+    [0.22, 0.56, 0.055],
+    [0.58, 0.29, 0.073],
+    [-0.71, 0.1, 0.06],
+    [-0.15, 0.16, 0.1],
+    [0.34, -0.06, 0.065],
+    [-0.43, -0.3, 0.07],
+    [0.63, -0.41, 0.052],
+    [0.02, -0.57, 0.065],
+  ];
+  const moonCraterFill = new THREE.InstancedMesh(
+    reg(new THREE.CircleGeometry(0.56, 14)),
+    reg(
+      new THREE.MeshBasicMaterial({
+        color: 0x704b36,
+        transparent: true,
+        opacity: 0.2,
+        depthWrite: false,
+        fog: false,
+        toneMapped: false,
+      }),
+    ),
+    moonCraterSpecs.length,
+  );
+  const moonCraterRims = new THREE.InstancedMesh(
+    reg(new THREE.RingGeometry(0.62, 1, 16)),
+    reg(
+      new THREE.MeshBasicMaterial({
+        color: 0xf2ce8f,
+        transparent: true,
+        opacity: 0.19,
+        depthWrite: false,
+        fog: false,
+        toneMapped: false,
+      }),
+    ),
+    moonCraterSpecs.length,
+  );
+  const craterMatrix = new THREE.Matrix4();
+  const craterPosition = new THREE.Vector3();
+  const craterQuaternion = new THREE.Quaternion();
+  const craterScale = new THREE.Vector3();
+  for (const [i, [x, y, radius]] of moonCraterSpecs.entries()) {
+    craterPosition.set(3.0 + x, 6.2 + y, -14.97);
+    craterScale.set(radius, radius, 1);
+    craterMatrix.compose(craterPosition, craterQuaternion, craterScale);
+    moonCraterFill.setMatrixAt(i, craterMatrix);
+    craterPosition.z = -14.96;
+    craterMatrix.compose(craterPosition, craterQuaternion, craterScale);
+    moonCraterRims.setMatrixAt(i, craterMatrix);
+    craterPosition.z = -14.97;
+  }
+  moonCraterFill.instanceMatrix.needsUpdate = true;
+  moonCraterRims.instanceMatrix.needsUpdate = true;
+  moonCraterFill.renderOrder = -14.8;
+  moonCraterRims.renderOrder = -14.7;
+  celestialLayer.add(moonCraterFill, moonCraterRims);
+
   const moonHalo = backdropGlow(0xffc46a, 4.0, 0.3);
   moonHalo.position.set(3.0, 6.2, -15.2);
   moonHalo.renderOrder = -16;
@@ -1034,7 +1094,29 @@ export function createMenuScene(ctx, handlers = {}) {
   }
   bulbMesh.instanceMatrix.needsUpdate = true;
   if (bulbMesh.instanceColor) bulbMesh.instanceColor.needsUpdate = true;
-  archLayer.add(bulbMesh);
+
+  const socketMat = reg(
+    new THREE.MeshStandardMaterial({
+      color: 0x795b3b,
+      metalness: 0.58,
+      roughness: 0.42,
+      emissive: 0x140b05,
+      emissiveIntensity: 0.1,
+    }),
+  );
+  const socketGeo = reg(new THREE.CylinderGeometry(0.038, 0.052, 0.055, 8));
+  const bulbSockets = new THREE.InstancedMesh(socketGeo, socketMat, bulbCount);
+  const socketMatrix = new THREE.Matrix4();
+  const socketPosition = new THREE.Vector3();
+  const socketQuaternion = new THREE.Quaternion();
+  const socketScale = new THREE.Vector3(1, 1, 1);
+  for (let i = 0; i < bulbCount; i++) {
+    socketPosition.set(bulbPositions[i * 3], bulbPositions[i * 3 + 1] + 0.075, bulbPositions[i * 3 + 2]);
+    socketMatrix.compose(socketPosition, socketQuaternion, socketScale);
+    bulbSockets.setMatrixAt(i, socketMatrix);
+  }
+  bulbSockets.instanceMatrix.needsUpdate = true;
+  archLayer.add(bulbSockets, bulbMesh);
 
   const bulbGlowGeo = reg(new THREE.BufferGeometry());
   bulbGlowGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(bulbPositions), 3));

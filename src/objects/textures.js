@@ -747,6 +747,28 @@ function menuSkyTexture() {
     ctx.fill();
     ctx.restore();
   }
+  // Broken lower cloud banks catch sunset color without flattening the saturated sky.
+  for (let i = 0; i < 24; i++) {
+    const x = W * (r() * 1.12 - 0.06);
+    const y = H * (0.43 + r() * 0.24);
+    const rx = W * (0.055 + r() * 0.13);
+    const ry = H * (0.009 + r() * 0.021);
+    const warm = r() > 0.48;
+    const tone = warm ? '255,183,116' : '120,74,148';
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate((r() - 0.5) * 0.12);
+    ctx.scale(1, ry / rx);
+    const cloud = ctx.createRadialGradient(0, 0, rx * 0.08, 0, 0, rx);
+    cloud.addColorStop(0, `rgba(${tone},${warm ? 0.12 : 0.1})`);
+    cloud.addColorStop(0.56, `rgba(${tone},${warm ? 0.055 : 0.045})`);
+    cloud.addColorStop(1, `rgba(${tone},0)`);
+    ctx.fillStyle = cloud;
+    ctx.beginPath();
+    ctx.arc(0, 0, rx, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
   // Diagonal milky-way dust band across the upper sky.
   ctx.save();
   ctx.translate(W * 0.46, H * 0.2);
@@ -909,7 +931,8 @@ function menuHillsFarTexture() {
     ctx.stroke();
     return (x) => menuRidgeY(x, W, base, amp, seed);
   };
-  // Far hazy ridge (light plum) then darker near ridge.
+  // Three receding ridge planes: violet distance, hazy plum mid-ground, then a dark near ridge.
+  drawRidge(82, 30, 4.7, '#68416d', '#43254e', '#26132f', 0.14);
   drawRidge(128, 46, 0.8, '#57225e', '#371545', '#1d0b28', 0.22);
   const nearRidge = drawRidge(224, 54, 2.6, '#331039', '#1f0a24', '#120512', 0.38);
   // Tiny warm fair lights dotted along the near ridge (distant village).
@@ -1007,8 +1030,22 @@ function menuHillsNearTexture() {
     ctx.lineWidth = Math.max(1, thick * 0.24);
     ctx.stroke();
   }
-  // Tiny posts and lantern dots threading the rows for detail.
+  // Small vine crowns break up the row bands and make the planted slope read in depth.
   const r = rng(919);
+  for (let i = 0; i < 260; i++) {
+    const x = r() * W;
+    const row = Math.floor(r() * rows);
+    const t = row / (rows - 1);
+    const y = base + 26 + Math.pow(t, 1.35) * (H - base - 60) + Math.sin((x / W) * Math.PI * 2 * 1.6 + seed + row * 0.12) * amp * (0.62 - t * 0.44) * 0.5;
+    const size = 1.2 + t * 3.2;
+    ctx.fillStyle = r() > 0.5 ? `rgba(119,190,75,${0.16 + t * 0.22})` : `rgba(26,79,39,${0.2 + t * 0.22})`;
+    ctx.beginPath();
+    ctx.ellipse(x, y, size * 1.8, size, r() * Math.PI, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = `rgba(255,210,132,${0.05 + t * 0.09})`;
+    ctx.fillRect(x - size, y - size * 0.45, size * 1.8, Math.max(0.8, size * 0.35));
+  }
+  // Tiny posts and lantern dots threading the rows for detail.
   for (let i = 0; i < 90; i++) {
     const x = r() * W;
     const row = Math.floor(r() * rows);
@@ -1053,6 +1090,25 @@ function menuFeriaTexture() {
   groundGlow.addColorStop(1, 'rgba(255,120,70,0)');
   ctx.fillStyle = groundGlow;
   ctx.fillRect(0, groundY - 26, W, 100);
+  // Low, broken brume separates the fairground from the night sky.
+  for (let i = 0; i < 18; i++) {
+    const x = r() * W;
+    const y = 228 + r() * 190;
+    const rx = 90 + r() * 230;
+    const haze = ctx.createRadialGradient(x, y, 0, x, y, rx);
+    haze.addColorStop(0, r() > 0.45 ? 'rgba(255,145,111,0.075)' : 'rgba(147,92,166,0.07)');
+    haze.addColorStop(1, 'rgba(145,76,125,0)');
+    ctx.fillStyle = haze;
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, 15 + r() * 27, (r() - 0.5) * 0.08, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const horizonHaze = ctx.createLinearGradient(0, 360, 0, groundY + 18);
+  horizonHaze.addColorStop(0, 'rgba(255,145,100,0)');
+  horizonHaze.addColorStop(0.58, 'rgba(255,146,101,0.08)');
+  horizonHaze.addColorStop(1, 'rgba(255,146,101,0)');
+  ctx.fillStyle = horizonHaze;
+  ctx.fillRect(0, 360, W, groundY - 342);
 
   const bunting = (x0, y0, x1, y1, sag, flags, colors) => {
     ctx.strokeStyle = 'rgba(20,6,16,0.9)';
@@ -1194,6 +1250,30 @@ function menuFeriaTexture() {
       ctx.lineTo(px, bottom);
       ctx.stroke();
     }
+    // Fine irregular horizontal grain catches the window and lantern light across the timber.
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x + 3, topY + 3, w - 6, bottom - topY - 6);
+    ctx.clip();
+    for (let i = 0; i < 54; i++) {
+      const gy = topY + 12 + r() * (bottom - topY - 24);
+      const gx = x + r() * w;
+      const len = 10 + r() * Math.min(92, w * 0.38);
+      ctx.strokeStyle = r() > 0.55 ? `rgba(255,190,115,${0.035 + r() * 0.07})` : `rgba(12,3,10,${0.07 + r() * 0.1})`;
+      ctx.lineWidth = 0.6 + r() * 1.2;
+      ctx.beginPath();
+      ctx.moveTo(gx, gy);
+      ctx.quadraticCurveTo(gx + len * 0.5, gy + (r() - 0.5) * 2.5, gx + len, gy + (r() - 0.5) * 2.5);
+      ctx.stroke();
+    }
+    ctx.restore();
+    const sideShade = ctx.createLinearGradient(x, 0, x + w, 0);
+    sideShade.addColorStop(0, 'rgba(8,2,8,0.3)');
+    sideShade.addColorStop(0.18, 'rgba(8,2,8,0)');
+    sideShade.addColorStop(0.82, 'rgba(8,2,8,0)');
+    sideShade.addColorStop(1, 'rgba(8,2,8,0.38)');
+    ctx.fillStyle = sideShade;
+    ctx.fillRect(x, topY, w, bottom - topY);
     ctx.strokeStyle = '#140610';
     ctx.lineWidth = 6;
     ctx.strokeRect(x, topY, w, bottom - topY);
@@ -1236,9 +1316,19 @@ function menuFeriaTexture() {
     ctx.strokeStyle = trim;
     ctx.lineWidth = 4;
     ctx.strokeRect(wx, wy, ww, wh);
-    // Counter.
+    // Counter with a low amber edge reflection and rubbed timber grain.
     ctx.fillStyle = 'rgba(40,10,22,0.94)';
     ctx.fillRect(x, bottom - 44, w, 44);
+    for (let i = 0; i < 12; i++) {
+      const gy = bottom - 38 + r() * 30;
+      const gx = x + r() * w;
+      ctx.strokeStyle = r() > 0.5 ? 'rgba(255,203,125,0.12)' : 'rgba(5,2,8,0.18)';
+      ctx.lineWidth = 0.7 + r() * 1.2;
+      ctx.beginPath();
+      ctx.moveTo(gx, gy);
+      ctx.lineTo(Math.min(x + w - 2, gx + 12 + r() * 52), gy + (r() - 0.5) * 2);
+      ctx.stroke();
+    }
     ctx.fillStyle = 'rgba(224,169,63,0.6)';
     ctx.fillRect(x, bottom - 44, w, 5);
 
@@ -1249,9 +1339,53 @@ function menuFeriaTexture() {
     const x1 = x + w + 26;
     const seg = Math.max(6, Math.round((x1 - x0) / 36));
     for (let i = 0; i < seg; i++) {
+      const stripeX = x0 + ((x1 - x0) / seg) * i;
+      const stripeW = (x1 - x0) / seg + 1;
       ctx.fillStyle = i % 2 ? awningB : awningA;
-      ctx.fillRect(x0 + ((x1 - x0) / seg) * i, aTop + 24, (x1 - x0) / seg + 1, aBottom - aTop - 24);
+      ctx.fillRect(stripeX, aTop + 24, stripeW, aBottom - aTop - 24);
+      const stripeShade = ctx.createLinearGradient(stripeX, aTop + 24, stripeX + stripeW, aTop + 24);
+      stripeShade.addColorStop(0, 'rgba(18,5,14,0.18)');
+      stripeShade.addColorStop(0.18, 'rgba(255,242,210,0.08)');
+      stripeShade.addColorStop(0.82, 'rgba(255,242,210,0.02)');
+      stripeShade.addColorStop(1, 'rgba(18,5,14,0.2)');
+      ctx.fillStyle = stripeShade;
+      ctx.fillRect(stripeX, aTop + 24, stripeW, aBottom - aTop - 24);
     }
+    // Fine crosswise weave and stitched seams give each stripe a fabric surface.
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x0, aTop + 24, x1 - x0, aBottom - aTop - 24);
+    ctx.clip();
+    for (let fy = aTop + 30; fy < aBottom; fy += 7) {
+      ctx.strokeStyle = fy % 2 ? 'rgba(255,239,210,0.09)' : 'rgba(28,6,16,0.08)';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(x0, fy);
+      ctx.lineTo(x1, fy + 2);
+      ctx.stroke();
+    }
+    for (let i = 0; i <= seg; i++) {
+      const seamX = x0 + ((x1 - x0) / seg) * i;
+      ctx.strokeStyle = 'rgba(30,6,16,0.28)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(seamX, aTop + 28);
+      ctx.lineTo(seamX, aBottom - 2);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,240,210,0.2)';
+      ctx.lineWidth = 0.7;
+      ctx.beginPath();
+      ctx.moveTo(seamX + 2, aTop + 28);
+      ctx.lineTo(seamX + 2, aBottom - 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+    const awningShade = ctx.createLinearGradient(0, aTop + 24, 0, aBottom);
+    awningShade.addColorStop(0, 'rgba(255,246,220,0.12)');
+    awningShade.addColorStop(0.45, 'rgba(255,246,220,0)');
+    awningShade.addColorStop(1, 'rgba(18,5,14,0.22)');
+    ctx.fillStyle = awningShade;
+    ctx.fillRect(x0, aTop + 24, x1 - x0, aBottom - aTop - 24);
     ctx.fillStyle = 'rgba(255,255,255,0.16)';
     ctx.fillRect(x0, aTop + 24, x1 - x0, 10);
     ctx.strokeStyle = '#140610';
@@ -1293,8 +1427,10 @@ function menuFeriaTexture() {
     ctx.font = 'bold 23px Georgia, "Times New Roman", serif';
     ctx.fillText(sign, x + w / 2, sy + 22);
 
-    // Eave light bulbs.
+    // Eave bulbs and two warm practical lamps give the stall face a local light source.
     for (let bx = x0 + 18; bx < x1 - 8; bx += 38) bulbDot(bx, aBottom + 6, 3.4);
+    bulbDot(x + 12, topY + 36, 4.2, '255,194,112');
+    bulbDot(x + w - 12, topY + 36, 4.2, '255,194,112');
   };
 
   // Central gazebo / bandstand behind the 3D arch.
