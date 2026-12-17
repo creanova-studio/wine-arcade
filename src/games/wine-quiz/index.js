@@ -129,7 +129,7 @@ export default {
     // Scene, camera, lights: warm bodega / festival backdrop
     // -----------------------------------------------------------------------
     const scene = new THREE.Scene();
-    scene.fog = new THREE.Fog(0x2a0a16, 18, 42);
+    scene.fog = new THREE.Fog(0x1c0710, 18, 42);
 
     const camera = new THREE.PerspectiveCamera(
       45,
@@ -179,13 +179,14 @@ export default {
     floor.receiveShadow = true;
     scene.add(floor);
 
-    const hemi = new THREE.HemisphereLight(0xffd9b0, 0x2a0a16, 0.85);
+    const hemi = new THREE.HemisphereLight(0xffd9b0, 0x1c0710, 0.62);
     scene.add(hemi);
 
-    const keyLight = new THREE.DirectionalLight(0xffd2a0, 1.85);
+    const keyLight = new THREE.DirectionalLight(0xffd2a0, 1.35);
     keyLight.position.set(4.5, 9, 10);
     keyLight.target.position.set(0, 1, 0);
-    keyLight.shadow.mapSize.set(1024, 1024);
+    const initialShadowSize = initialSettings.shadowSize || 1024;
+    keyLight.shadow.mapSize.set(initialShadowSize, initialShadowSize);
     keyLight.shadow.camera.left = -7;
     keyLight.shadow.camera.right = 7;
     keyLight.shadow.camera.top = 9;
@@ -198,15 +199,15 @@ export default {
     scene.add(keyLight);
     scene.add(keyLight.target);
 
-    const goldRim = new THREE.DirectionalLight(0xd6ad62, 1.05);
+    const goldRim = new THREE.DirectionalLight(0xd6ad62, 0.85);
     goldRim.position.set(-5, 5, -4);
     scene.add(goldRim);
 
-    const magentaRim = new THREE.PointLight(0x90143b, 18, 32, 2);
+    const magentaRim = new THREE.PointLight(0xb3123f, 12, 32, 2);
     magentaRim.position.set(0, -1.5, -3);
     scene.add(magentaRim);
 
-    const warmFill = new THREE.PointLight(0xffc98a, 8, 26, 2);
+    const warmFill = new THREE.PointLight(0xffc98a, 5.5, 26, 2);
     warmFill.position.set(2.8, 4.5, 3.5);
     scene.add(warmFill);
 
@@ -619,8 +620,8 @@ export default {
       scene,
       camera,
       bloom: true,
-      bloomStrength: 0.95,
-      environmentIntensity: 0.45,
+      bloomStrength: 0.74,
+      environmentIntensity: 0.4,
       update,
       onResize,
       onQuality,

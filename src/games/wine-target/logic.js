@@ -38,11 +38,12 @@ export const PLAN_MARGIN_X = 1.1;
 export const PLAN_MARGIN_TOP = 2.2;
 export const PLAN_MARGIN_BOTTOM = 4.0;
 
-// Targets live close to the aim plane (z = 0) inside the contract's z band
-// [-1.2, 0]. The ±0.75 impact window plus the 0.5 s ballistic flight only
-// lets the cork meet a target near z = 0 at the tapped height, so the spawn
-// band stays in the front slice of the allowed range.
-export const TARGET_Z_MIN = -0.35;
+// Targets live exactly on the playfield plane (z = 0), the same plane the
+// pointer aim ray and the reticle use. The ±0.75 impact window plus the 0.5 s
+// ballistic flight lets the cork meet a target at the tapped height, so the
+// whole playfield reads as one flat, physical board instead of targets
+// hovering at different depths.
+export const TARGET_Z_MIN = 0;
 export const TARGET_Z_MAX = 0;
 export const TARGET_Z_LOWER_BOUND = -1.2;
 
@@ -95,6 +96,62 @@ export const TARGETS = {
     moveSpeed: 2.6,
   },
 };
+
+// ---------------------------------------------------------------------------
+// Stage composition (visual clarity)
+// ---------------------------------------------------------------------------
+/** World plane where the aim ray, the targets and the reticle all meet. */
+export const PLAYFIELD_Z = 0;
+/** The reticle sits on the target plane so there is no depth-mismatch illusion. */
+export const RETICLE_Z = PLAYFIELD_Z;
+/** Closest depth any backdrop decor may occupy (always well behind the plane). */
+export const BACKDROP_Z_NEAR = -4.6;
+/** Farthest backdrop plane (the wall). */
+export const BACKDROP_Z_FAR = -6.4;
+
+/** Silhouette each target kind shows: every kind reads as a distinct shape. */
+export const TARGET_SHAPES = {
+  diana: 'disc',
+  botella: 'bottle',
+  barrica: 'barrel',
+  racimo: 'cluster',
+  dorado: 'disc-gold',
+};
+
+/**
+ * Backdrop decor silhouettes. The backdrop may only use these, and none of
+ * them repeats a target shape (no bottles, barrels or grape clusters behind
+ * the playfield).
+ */
+export const BACKDROP_SHAPES = ['wall', 'panel', 'arch', 'trellis', 'bulb'];
+
+/**
+ * Presentation of a target kind on the playfield: flat discs get a readable
+ * backing plate, solids stand on a plinth, and the backing / plaque / contact
+ * shadow grow with the point value so the hierarchy reads at a glance.
+ */
+export function targetMount(kind) {
+  const def = TARGETS[kind] || TARGETS.diana;
+  const flat = !TARGETS[kind] || kind === 'diana' || kind === 'dorado';
+  const valueRank = Math.max(0, Math.min(1, def.points / 50)); // 10..50 -> 0.2..1
+  return {
+    planeZ: PLAYFIELD_Z,
+    shape: TARGET_SHAPES[kind] || TARGET_SHAPES.diana,
+    backing: flat ? 'backplate' : 'plinth',
+    // World-space sizing of the mount, monotonic with the point value.
+    backingRadius: 0.62 + 0.28 * valueRank,
+    plaqueWidth: 0.9 + 0.7 * valueRank,
+    shadowRadius: 0.85 + 0.35 * valueRank,
+    gold: kind === 'dorado',
+    // The visible body stays matched to the hit radius so aiming is honest.
+    bodyScale: def.hitRadiusScale,
+  };
+}
+
+/** Depth band of the backdrop decor plus the silhouettes allowed back there. */
+export function backdropBand() {
+  return { near: BACKDROP_Z_NEAR, far: BACKDROP_Z_FAR, shapes: BACKDROP_SHAPES.slice() };
+}
 
 /** Base spawn weight per kind (golden is the rarest, ~6-10 of 100). */
 export const KIND_WEIGHTS = {

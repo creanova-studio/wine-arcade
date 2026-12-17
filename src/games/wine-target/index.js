@@ -4,16 +4,17 @@ import {
   Materials,
   createBarrel,
   createBottle,
-  createCrate,
   createGlowSprite,
   createTarget,
   createWineObject,
   tex,
 } from '../../objects/models.js';
-import { PALETTE } from '../../objects/textures.js';
 import { ParticleSystem } from '../../effects/ParticleSystem.js';
 import { ballisticVelocity, clamp, damp, mulberry32, rand } from '../../core/utils.js';
 import {
+  BACKDROP_SHAPES,
+  BACKDROP_Z_FAR,
+  BACKDROP_Z_NEAR,
   CORK_LIFE,
   CORK_RADIUS,
   FIRE_COOLDOWN,
@@ -24,6 +25,8 @@ import {
   MAX_TARGETS,
   MISS,
   PERFECT,
+  PLAYFIELD_Z,
+  RETICLE_Z,
   ROUND_SECONDS,
   TARGETS,
   accuracy,
@@ -38,6 +41,7 @@ import {
   spawnInterval,
   streakMultiplier,
   targetLifetime,
+  targetMount,
   tickRound,
 } from './logic.js';
 
@@ -52,9 +56,18 @@ const DEATH_TIME = 0.28;
 const MUZZLE_TIME = 0.16;
 const OVERLAP_DIST = 1.9;
 const DUST_COUNT = 64;
-const SHELF_Y = [-3.9, -0.7, 2.5];
-const SHELF_X = [-3.65, -1.25, 1.25, 3.65];
 const HIT_SAMPLES = 6;
+// Stage composition: every target lives on the PLAYFIELD_Z plane, a dark
+// framed board sits right behind it, and the winery backdrop recedes into fog
+// far behind both so nothing competes with the targets.
+const STAGE_BOARD_Z = PLAYFIELD_Z - 1.1;
+const STAGE_FRAME_Z = PLAYFIELD_Z - 1.05;
+const MOUNT_Z = PLAYFIELD_Z - 0.16;
+const SHADOW_Z = PLAYFIELD_Z - 0.24;
+const FOG_COLOR = 0x12060d;
+const FOG_NEAR = 18.5;
+const FOG_FAR = 30.5;
+const BULB_Z = BACKDROP_Z_NEAR - 0.25;
 // Rapier integrates with semi-implicit Euler: over the 0.5 s flight the cork
 // lands 0.5 * g * dt * T below the analytic parabola. Lift the ballistic aim
 // by that amount so a tap on a target centre lands on it.
@@ -182,8 +195,10 @@ export default {
     // Scene, camera, warm winery festival night
     // -----------------------------------------------------------------------
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(PALETTE.negro);
-    scene.fog = new THREE.Fog(0x1a0a12, 22, 46);
+    scene.background = new THREE.Color(FOG_COLOR);
+    // Fog starts just past the playfield (distance ~16.6 from the camera) so
+    // targets stay crisp while the backdrop band fades back.
+    scene.fog = new THREE.Fog(FOG_COLOR, FOG_NEAR, FOG_FAR);
 
     const camera = new THREE.PerspectiveCamera(
       45,
@@ -204,13 +219,14 @@ export default {
     // -----------------------------------------------------------------------
     // Lights: warm key with one shadowed directional, magenta + gold spots
     // -----------------------------------------------------------------------
-    const hemi = new THREE.HemisphereLight(0xffd9b0, 0x240a18, 0.85);
+    const hemi = new THREE.HemisphereLight(0xffd2a6, 0x1c0711, 0.42);
     scene.add(hemi);
 
-    const keyLight = new THREE.DirectionalLight(0xffd6a0, 1.55);
+    const keyLight = new THREE.DirectionalLight(0xffd6a0, 1.3);
     keyLight.position.set(5, 10, 12);
     keyLight.target.position.set(0, -1, 0);
-    keyLight.shadow.mapSize.set(1024, 1024);
+    const initialShadowSize = settings0.shadowSize || 1024;
+    keyLight.shadow.mapSize.set(initialShadowSize, initialShadowSize);
     keyLight.shadow.camera.left = -8;
     keyLight.shadow.camera.right = 8;
     keyLight.shadow.camera.top = 10;
@@ -223,41 +239,54 @@ export default {
     scene.add(keyLight);
     scene.add(keyLight.target);
 
-    const rimLight = new THREE.DirectionalLight(0xc9a45c, 0.85);
+    const rimLight = new THREE.DirectionalLight(0xc9a45c, 0.35);
     rimLight.position.set(-6, 6, -4);
     scene.add(rimLight);
 
-    const magentaSpot = new THREE.SpotLight(0xa8325a, 160, 42, 0.78, 0.65, 1.6);
-    magentaSpot.position.set(-5.5, 7.5, 6);
+    // Shorter spot reach: the fronts of the targets get the colour, the
+    // backdrop stays dim instead of being lit like a second stage.
+    const magentaSpot = new THREE.SpotLight(0xa8325a, 70, 26, 0.62, 0.7, 1.7);
+    magentaSpot.position.set(-5.5, 7.5, 6.5);
     magentaSpot.target.position.set(1.5, -2, 0);
     scene.add(magentaSpot);
     scene.add(magentaSpot.target);
 
-    const goldSpot = new THREE.SpotLight(0xd6ad62, 150, 42, 0.82, 0.6, 1.6);
-    goldSpot.position.set(5.5, 8.5, 6);
+    const goldSpot = new THREE.SpotLight(0xd6ad62, 55, 24, 0.66, 0.7, 1.7);
+    goldSpot.position.set(5.5, 8.5, 6.5);
     goldSpot.target.position.set(-1, 0.5, 0);
     scene.add(goldSpot);
     scene.add(goldSpot.target);
 
-    const warmA = new THREE.PointLight(0xffc98a, 24, 16, 2);
-    warmA.position.set(-2.9, 5.4, 0.5);
-    const warmB = new THREE.PointLight(0xffc98a, 24, 16, 2);
-    warmB.position.set(2.9, 5.4, 0.5);
+    const warmA = new THREE.PointLight(0xffc98a, 10, 12, 2);
+    warmA.position.set(-2.9, 5.4, 3.0);
+    const warmB = new THREE.PointLight(0xffc98a, 10, 12, 2);
+    warmB.position.set(2.9, 5.4, 3.0);
     scene.add(warmA);
     scene.add(warmB);
+
+    // Very dim bordo wash in the backdrop band: keeps the far wall a receded
+    // silhouette rather than a competing second scene.
+    const backWash = new THREE.PointLight(0x5e0e27, 4, 14, 2);
+    backWash.position.set(0, 1.5, BACKDROP_Z_NEAR + 0.5);
+    scene.add(backWash);
 
     // -----------------------------------------------------------------------
     // World registration comes first so bounds are known before layout
     // -----------------------------------------------------------------------
     let bounds = null;
     let B = null;
+    // Stage meshes are declared here so a world resize fired during
+    // `ctx.setWorld(world)` can never hit them in their temporal dead zone.
+    let stageBoard = null;
+    let stageBars = [];
 
     const world = {
       scene,
       camera,
       bloom: true,
-      bloomStrength: 1.0,
-      environmentIntensity: 0.55,
+      bloomStrength: 0.6,
+      exposure: 0.9,
+      environmentIntensity: 0.3,
       update,
       onResize,
       onQuality,
@@ -270,84 +299,80 @@ export default {
     const floorY = B.bottom - 0.5; // physics floor surface (cork bounces)
 
     // -----------------------------------------------------------------------
-    // Decor: winery back wall, marble panel, shelves with bottles, barrels,
-    // crates, hanging warm string lights and floating dust
+    // Backdrop: a dim, receded winery wall. Only the silhouettes listed in
+    // BACKDROP_SHAPES are built back here, so no bottle, barrel or grape
+    // cluster shape ever competes with the real targets on the playfield.
     // -----------------------------------------------------------------------
-    const wall = new THREE.Mesh(own(new THREE.BoxGeometry(22, 26, 0.4)), Materials.woodDark());
-    wall.position.set(0, 0, -5.7); // front face at z = -5.5
-    wall.receiveShadow = true;
-    scene.add(wall);
+    const backdropShapes = new Set(BACKDROP_SHAPES);
+    const addBackdrop = (shape, obj) => {
+      if (backdropShapes.has(shape)) scene.add(obj);
+      return obj;
+    };
 
-    const marblePanel = new THREE.Mesh(own(new THREE.BoxGeometry(13, 11, 0.18)), Materials.marble());
-    marblePanel.position.set(0, 0.5, -5.46);
-    marblePanel.receiveShadow = true;
-    scene.add(marblePanel);
+    const backdropMat = own(new THREE.MeshStandardMaterial({ color: 0x180a12, roughness: 0.96, metalness: 0 }));
+    const backdropPanelMat = own(new THREE.MeshStandardMaterial({ color: 0x2b1119, roughness: 0.88, metalness: 0.04 }));
+    const backdropTrimMat = own(new THREE.MeshStandardMaterial({ color: 0x4a2a1a, roughness: 0.72, metalness: 0.22 }));
+    const archMat = own(new THREE.MeshStandardMaterial({ color: 0x200c15, roughness: 0.92 }));
 
-    const dado = new THREE.Mesh(own(new THREE.BoxGeometry(22, 3.2, 0.22)), Materials.marble());
-    dado.position.set(0, B.bottom + 1.5, -5.44);
-    scene.add(dado);
+    const wall = new THREE.Mesh(own(new THREE.BoxGeometry(28, 34, 0.4)), backdropMat);
+    wall.position.set(0, 0, BACKDROP_Z_FAR);
+    addBackdrop('wall', wall);
 
-    const floor = new THREE.Mesh(own(new THREE.BoxGeometry(22, 0.4, 13)), Materials.wood());
+    // One dim wall panel instead of the old bright marble face.
+    const panel = new THREE.Mesh(own(new THREE.BoxGeometry(15, 13, 0.18)), backdropPanelMat);
+    panel.position.set(0, 0.4, BACKDROP_Z_FAR + 0.22);
+    addBackdrop('panel', panel);
+
+    const floor = new THREE.Mesh(own(new THREE.BoxGeometry(28, 0.4, 15)), backdropMat);
     floor.position.set(0, floorY - 0.2, -1.0); // top surface at floorY
     floor.receiveShadow = true;
     scene.add(floor);
 
-    // Dark foreground sill under the launcher where the floor ends.
-    const sill = new THREE.Mesh(own(new THREE.BoxGeometry(22, 9, 0.3)), Materials.bordo());
-    sill.position.set(0, B.bottom + 0.18 - 4.5, -0.5);
-    scene.add(sill);
-
-    // Shelves with rows of bottles (fictional Vino a Rodríguez labels).
-    const shelfBottles = [];
-    const shelfBoardGeo = own(new THREE.BoxGeometry(11.6, 0.16, 0.95));
-    for (let s = 0; s < SHELF_Y.length; s++) {
-      const board = new THREE.Mesh(shelfBoardGeo, Materials.woodLight());
-      board.position.set(0, SHELF_Y[s], -4.75);
-      board.receiveShadow = true;
-      scene.add(board);
-      for (let i = 0; i < SHELF_X.length; i++) {
-        const bottle = createBottle((i + s) % 2 === 0 ? 'tinto' : 'blanco');
-        bottle.scale.setScalar(0.5);
-        bottle.position.set(SHELF_X[i], SHELF_Y[s] + 0.83, -4.75);
-        bottle.rotation.y = -0.25 + ((i * 37 + s * 53) % 100) * 0.005;
-        scene.add(bottle);
-        shelfBottles.push(bottle);
-      }
+    // Three recessed arches: plain architectural shapes, nothing object-like.
+    const archBodyGeo = own(new THREE.PlaneGeometry(3.2, 5.8));
+    const archCrownGeo = own(new THREE.TorusGeometry(1.6, 0.11, 6, 26, Math.PI));
+    for (let i = 0; i < 3; i++) {
+      const arch = new THREE.Group();
+      const body = new THREE.Mesh(archBodyGeo, archMat);
+      body.position.y = -2.9;
+      arch.add(body);
+      const crown = new THREE.Mesh(archCrownGeo, backdropTrimMat);
+      arch.add(crown);
+      arch.position.set((i - 1) * 4.7, B.bottom + 7.4, BACKDROP_Z_NEAR - 1.5);
+      addBackdrop('arch', arch);
     }
 
-    // Barrels and crates as decor in the bottom corners.
-    const cornerDecor = [
-      { make: () => createBarrel(), scale: 0.95, x: B.left + 1.18, z: -1.55, half: 0.8 },
-      { make: () => createCrate(), scale: 0.8, x: B.left + 2.45, z: -2.55, half: 0.55 },
-      { make: () => createBarrel(), scale: 0.9, x: B.right - 1.15, z: -1.85, half: 0.8 },
-      { make: () => createCrate(), scale: 0.85, x: B.right - 2.4, z: -2.75, half: 0.55 },
-    ];
-    for (const d of cornerDecor) {
-      const g = d.make();
-      g.scale.setScalar(d.scale);
-      g.position.set(d.x, floorY + d.half * d.scale, d.z);
-      g.rotation.y = (d.x < 0 ? 1 : -1) * 0.35;
-      scene.add(g);
+    // Very dim wooden slat trellis in front of the arches.
+    const slatGeo = own(new THREE.BoxGeometry(0.16, 13, 0.1));
+    const trellis = new THREE.Group();
+    for (let i = -3; i <= 3; i++) {
+      const slat = new THREE.Mesh(slatGeo, backdropTrimMat);
+      slat.position.set(i * 1.75, 0, 0);
+      trellis.add(slat);
     }
+    trellis.position.set(0, 0, BACKDROP_Z_NEAR - 0.9);
+    addBackdrop('trellis', trellis);
 
-    // Warm string lights (guirnaldas) along the top.
+    // Warm string lights along the top, pushed back into the backdrop band
+    // and dimmed so they no longer bloom over the targets.
     const BULB_COUNT = 14;
-    const bulbMat = own(new THREE.MeshBasicMaterial({ color: 0xffe2a8, toneMapped: false }));
+    const bulbMat = own(new THREE.MeshBasicMaterial({ color: 0xc79552, toneMapped: true }));
     const bulbs = new THREE.InstancedMesh(own(new THREE.SphereGeometry(0.085, 8, 6)), bulbMat, BULB_COUNT);
     bulbs.frustumCulled = false;
     for (let i = 0; i < BULB_COUNT; i++) {
       const t = i / (BULB_COUNT - 1);
       const x = -4.7 + t * 9.4;
       const y = B.top - 0.55 - Math.sin(t * Math.PI) * 0.85;
-      _position.set(x, y, -2.4);
+      _position.set(x, y, BULB_Z);
       _scale.set(1, 1, 1);
       _matrix.compose(_position, _quat, _scale);
       bulbs.setMatrixAt(i, _matrix);
     }
     bulbs.instanceMatrix.needsUpdate = true;
-    scene.add(bulbs);
+    addBackdrop('bulb', bulbs);
 
-    // Floating dust motes.
+    // Subtle dust, confined to the backdrop band (never in front of the
+    // playfield where it would read as floating objects).
     const dustGeo = own(new THREE.BufferGeometry());
     const dustPos = new Float32Array(DUST_COUNT * 3);
     const dustBase = new Float32Array(DUST_COUNT * 3);
@@ -356,7 +381,7 @@ export default {
       const p = i * 3;
       dustBase[p] = rand(-5.2, 5.2);
       dustBase[p + 1] = rand(B.bottom + 1, B.top - 0.5);
-      dustBase[p + 2] = rand(-4.5, 1.5);
+      dustBase[p + 2] = rand(BACKDROP_Z_FAR + 0.8, PLAYFIELD_Z - 1.6);
       dustPos[p] = dustBase[p];
       dustPos[p + 1] = dustBase[p + 1];
       dustPos[p + 2] = dustBase[p + 2];
@@ -369,7 +394,7 @@ export default {
         map: tex('glow'),
         color: 0xffd9a0,
         transparent: true,
-        opacity: 0.42,
+        opacity: 0.2,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
         sizeAttenuation: true,
@@ -380,6 +405,62 @@ export default {
     dust.frustumCulled = false;
     dust.renderOrder = 5;
     scene.add(dust);
+
+    // -----------------------------------------------------------------------
+    // Playfield stage: a dark framed board right behind the target plane.
+    // Targets on z = 0 read as mounted on the plane, the board separates them
+    // from the fogged backdrop and the gold frame marks the playfield bounds.
+    // -----------------------------------------------------------------------
+    stageBoard = new THREE.Mesh(
+      own(new THREE.PlaneGeometry(1, 1)),
+      own(
+        new THREE.MeshBasicMaterial({
+          color: 0x1a0a12,
+          transparent: true,
+          opacity: 0.72,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        }),
+      ),
+    );
+    stageBoard.position.z = STAGE_BOARD_Z;
+    stageBoard.renderOrder = -2;
+    scene.add(stageBoard);
+
+    const stageFrameMat = own(new THREE.MeshStandardMaterial({ color: 0x7a5524, roughness: 0.48, metalness: 0.5 }));
+    const stageBarGeo = own(new THREE.BoxGeometry(1, 1, 1));
+    stageBars = [];
+    for (let i = 0; i < 4; i++) {
+      const bar = new THREE.Mesh(stageBarGeo, stageFrameMat);
+      bar.position.z = STAGE_FRAME_Z;
+      stageBars.push(bar);
+      scene.add(bar);
+    }
+
+    function layoutStage() {
+      if (!bounds || !stageBoard || stageBars.length < 4) return;
+      const l = bounds.left - 0.8;
+      const r = bounds.right + 0.8;
+      const t = bounds.top + 0.8;
+      const b = bounds.bottom + 0.6;
+      const w = Math.max(1, r - l);
+      const h = Math.max(1, t - b);
+      const cx = (l + r) / 2;
+      const cy = (b + t) / 2;
+      const thick = 0.16;
+      stageBoard.position.set(cx, cy, STAGE_BOARD_Z);
+      stageBoard.scale.set(w, h, 1);
+      // top, bottom, left, right frame bars
+      stageBars[0].position.set(cx, t, STAGE_FRAME_Z);
+      stageBars[0].scale.set(w + thick, thick, thick);
+      stageBars[1].position.set(cx, b, STAGE_FRAME_Z);
+      stageBars[1].scale.set(w + thick, thick, thick);
+      stageBars[2].position.set(l, cy, STAGE_FRAME_Z);
+      stageBars[2].scale.set(thick, h + thick, thick);
+      stageBars[3].position.set(r, cy, STAGE_FRAME_Z);
+      stageBars[3].scale.set(thick, h + thick, thick);
+    }
+    layoutStage();
 
     // -----------------------------------------------------------------------
     // Particle system
@@ -446,21 +527,29 @@ export default {
     muzzle.visible = false;
     tubeInner.add(muzzle);
 
-    // Fading aim reticle under the pointer target.
+    // Fading aim reticle: ring + centre dot drawn on the target plane
+    // (RETICLE_Z === PLAYFIELD_Z) with depth test off, so it never reads as a
+    // layer floating in front of or behind the targets.
     const reticleMat = own(
       new THREE.MeshBasicMaterial({
-        color: 0xf2d28e,
+        color: 0xffd88a,
         transparent: true,
         opacity: 0,
         depthWrite: false,
+        depthTest: false,
         side: THREE.DoubleSide,
         blending: THREE.AdditiveBlending,
         toneMapped: false,
       }),
     );
-    const reticle = new THREE.Mesh(own(new THREE.RingGeometry(0.34, 0.45, 28)), reticleMat);
-    reticle.position.set(0, -100, 0.4);
-    reticle.renderOrder = 6;
+    const reticle = new THREE.Group();
+    const reticleRing = new THREE.Mesh(own(new THREE.RingGeometry(0.3, 0.4, 28)), reticleMat);
+    reticleRing.renderOrder = 6;
+    reticle.add(reticleRing);
+    const reticleDot = new THREE.Mesh(own(new THREE.CircleGeometry(0.07, 16)), reticleMat);
+    reticleDot.renderOrder = 6;
+    reticle.add(reticleDot);
+    reticle.position.set(0, -100, RETICLE_Z);
     reticle.visible = false;
     scene.add(reticle);
     let reticleSeq = 0;
@@ -468,7 +557,7 @@ export default {
     function showReticle(x, y, quick) {
       reticleSeq += 1;
       const seq = reticleSeq;
-      reticle.position.set(x, y, 0.4);
+      reticle.position.set(x, y, RETICLE_Z);
       reticle.visible = true;
       gsap.killTweensOf(reticleMat);
       gsap.killTweensOf(reticle.scale);
@@ -580,6 +669,101 @@ export default {
     const targetPools = new Map();
     const targets = [];
 
+    // Soft contact shadow behind every target: separates it from the backdrop
+    // and reads as a shadow cast onto the playfield board.
+    const shadowMat = own(
+      new THREE.MeshBasicMaterial({
+        map: tex('glow'),
+        color: 0x000000,
+        transparent: true,
+        opacity: 0.62,
+        depthWrite: false,
+      }),
+    );
+    const shadowGeo = own(new THREE.PlaneGeometry(1, 1));
+
+    // Lowest point of each solid model in body space (before hitRadiusScale).
+    function bodyBottom(kind) {
+      switch (kind) {
+        case 'botella':
+          return -1.5;
+        case 'barrica':
+          return -0.82;
+        case 'racimo':
+          return -0.55;
+        default:
+          return -1;
+      }
+    }
+
+    // Mount prototypes (built once per kind, cloned per pooled rig): flat
+    // discs get a readable backing plate + plaque, solids stand on a plinth.
+    const mountProtos = new Map();
+    function buildMountProto(kind) {
+      const mount = targetMount(kind);
+      const group = new THREE.Group();
+      if (mount.backing === 'backplate') {
+        const r = mount.backingRadius;
+        const plate = new THREE.Mesh(
+          own(new THREE.CylinderGeometry(r, r, 0.1, 30)),
+          mount.gold ? Materials.gold() : Materials.woodDark(),
+        );
+        plate.rotation.x = Math.PI / 2;
+        plate.position.z = MOUNT_Z;
+        plate.receiveShadow = true;
+        group.add(plate);
+        const rim = new THREE.Mesh(
+          own(new THREE.TorusGeometry(r, 0.06, 8, 30)),
+          mount.gold ? Materials.goldGlow() : Materials.gold(),
+        );
+        rim.position.z = MOUNT_Z + 0.06;
+        group.add(rim);
+        const plaque = new THREE.Mesh(
+          own(new THREE.BoxGeometry(mount.plaqueWidth, 0.26, 0.16)),
+          mount.gold ? Materials.goldGlow() : Materials.gold(),
+        );
+        plaque.position.set(0, -(r + 0.22), MOUNT_Z + 0.02);
+        plaque.castShadow = true;
+        group.add(plaque);
+        if (mount.gold) {
+          const halo = createGlowSprite(0xffd88a, 3.8);
+          halo.position.set(0, 0, MOUNT_Z - 0.3);
+          group.add(halo);
+        }
+      } else {
+        const footY = bodyBottom(kind) * mount.bodyScale;
+        const radius = mount.plaqueWidth * 0.42;
+        const plinth = new THREE.Mesh(
+          own(new THREE.CylinderGeometry(radius * 0.86, radius, 0.26, 22)),
+          Materials.woodDark(),
+        );
+        plinth.position.set(0, footY - 0.13, 0);
+        plinth.castShadow = true;
+        plinth.receiveShadow = true;
+        group.add(plinth);
+        const lip = new THREE.Mesh(own(new THREE.TorusGeometry(radius * 0.88, 0.045, 8, 24)), Materials.gold());
+        lip.rotation.x = Math.PI / 2;
+        lip.position.set(0, footY, 0);
+        group.add(lip);
+        const plaque = new THREE.Mesh(
+          own(new THREE.BoxGeometry(mount.plaqueWidth * 0.62, 0.18, 0.07)),
+          Materials.gold(),
+        );
+        plaque.position.set(0, footY - 0.14, radius * 0.94);
+        group.add(plaque);
+      }
+      return group;
+    }
+
+    function getMountProto(kind) {
+      let proto = mountProtos.get(kind);
+      if (!proto) {
+        proto = buildMountProto(kind);
+        mountProtos.set(kind, proto);
+      }
+      return proto;
+    }
+
     function buildTargetModel(kind) {
       let model;
       let scale;
@@ -612,30 +796,61 @@ export default {
       return model;
     }
 
+    /**
+     * A pooled target rig: contact shadow + mount (backplate or plinth) +
+     * the model body. The rig sits on the playfield plane at the target
+     * centre; only the body tilts, so the mount stays grounded.
+     */
+    function buildTargetRig(kind) {
+      const rig = new THREE.Group();
+      const body = buildTargetModel(kind);
+      const mountDef = targetMount(kind);
+      const mount = getMountProto(kind).clone(true);
+      const shadow = new THREE.Mesh(shadowGeo, shadowMat);
+      shadow.position.z = SHADOW_Z;
+      shadow.scale.set(mountDef.shadowRadius * 2.3, mountDef.shadowRadius * 2.3, 1);
+      shadow.renderOrder = 1;
+      rig.add(shadow);
+      rig.add(mount);
+      rig.add(body);
+      rig.userData.body = body;
+      rig.userData.mount = mount;
+      rig.userData.shadow = shadow;
+      rig.userData.mountDef = mountDef;
+      rig.userData.baseScale = body.userData.baseScale;
+      return rig;
+    }
+
     function acquireTargetModel(kind) {
       let pool = targetPools.get(kind);
       if (!pool) {
         pool = [];
         targetPools.set(kind, pool);
       }
-      let model = pool.pop();
-      if (!model) {
-        model = buildTargetModel(kind);
-        scene.add(model);
+      let rig = pool.pop();
+      if (!rig) {
+        rig = buildTargetRig(kind);
+        scene.add(rig);
       }
-      model.visible = true;
-      return model;
+      rig.visible = true;
+      rig.userData.shadow.visible = true;
+      return rig;
     }
 
-    function releaseTargetModel(kind, model) {
-      model.visible = false;
-      model.rotation.set(0, 0, 0);
+    function releaseTargetModel(kind, rig) {
+      rig.visible = false;
+      const body = rig.userData.body;
+      body.rotation.set(0, 0, 0);
+      body.scale.setScalar(rig.userData.baseScale);
+      rig.userData.mount.scale.setScalar(1);
+      const shadowRadius = rig.userData.mountDef.shadowRadius * 2.3;
+      rig.userData.shadow.scale.set(shadowRadius, shadowRadius, 1);
       let pool = targetPools.get(kind);
       if (!pool) {
         pool = [];
         targetPools.set(kind, pool);
       }
-      pool.push(model);
+      pool.push(rig);
     }
 
     function goldAlive() {
@@ -668,21 +883,23 @@ export default {
         }
       }
       if (!plan) return false;
-      const model = acquireTargetModel(kind);
+      const rig = acquireTargetModel(kind);
       const t = {
         kind,
-        model,
+        model: rig,
         plan,
         age: 0,
         life: targetLifetime(kind, rng),
         dying: false,
         dieT: 0,
-        baseScale: model.userData.baseScale,
+        baseScale: rig.userData.baseScale,
       };
       sampleTargetPlan(plan, 0, _motion);
-      model.position.set(_motion.x, _motion.y, plan.z);
-      model.rotation.set(0, 0, 0);
-      model.scale.setScalar(0.0001);
+      rig.position.set(_motion.x, _motion.y, plan.z);
+      rig.userData.body.rotation.set(0, 0, 0);
+      rig.userData.body.scale.setScalar(0.0001);
+      rig.userData.mount.scale.setScalar(0.0001);
+      rig.userData.shadow.visible = false;
       targets.push(t);
       return true;
     }
@@ -690,17 +907,23 @@ export default {
     function updateTargets(dt, active) {
       for (let i = targets.length - 1; i >= 0; i--) {
         const t = targets[i];
-        const model = t.model;
+        const rig = t.model;
+        const body = rig.userData.body;
+        const mount = rig.userData.mount;
+        const shadow = rig.userData.shadow;
         if (t.dying) {
           t.dieT += dt;
           const k = Math.min(1, t.dieT / DEATH_TIME);
-          const s = t.baseScale * (1 - k) * (1 + 0.35 * Math.sin(k * Math.PI));
-          model.scale.setScalar(Math.max(0.0001, s));
-          model.rotation.z += dt * 9.5;
-          model.rotation.x += dt * 4.2;
-          model.position.y += dt * 1.1 * (1 - k);
+          const s = (1 - k) * (1 + 0.35 * Math.sin(k * Math.PI));
+          const sVis = Math.max(0.0001, s);
+          body.scale.setScalar(Math.max(0.0001, t.baseScale * sVis));
+          mount.scale.setScalar(sVis);
+          body.rotation.z += dt * 9.5;
+          body.rotation.x += dt * 4.2;
+          rig.position.y += dt * 1.1 * (1 - k);
+          shadow.visible = k < 0.5;
           if (k >= 1) {
-            releaseTargetModel(t.kind, model);
+            releaseTargetModel(t.kind, rig);
             targets.splice(i, 1);
           }
           continue;
@@ -708,19 +931,22 @@ export default {
         if (!active) continue;
         t.age += dt;
         if (t.age >= t.life) {
-          releaseTargetModel(t.kind, model);
+          releaseTargetModel(t.kind, rig);
           targets.splice(i, 1);
           continue;
         }
         sampleTargetPlan(t.plan, t.age, _motion);
-        model.position.set(_motion.x, _motion.y, t.plan.z);
+        rig.position.set(_motion.x, _motion.y, t.plan.z);
         let s = 1;
         if (t.age < APPEAR_TIME) s = easeOutBack(t.age / APPEAR_TIME);
         const outT = (t.life - t.age) / VANISH_TIME;
         if (outT < 1) s = Math.min(s, Math.max(0, outT));
-        model.scale.setScalar(Math.max(0.0001, t.baseScale * s));
+        const sVis = Math.max(0.0001, s);
+        body.scale.setScalar(Math.max(0.0001, t.baseScale * sVis));
+        mount.scale.setScalar(sVis);
+        shadow.visible = s > 0.25;
         const tilt = t.kind === 'dorado' || t.kind === 'diana' ? 0.22 : 0.09;
-        model.rotation.z = Math.sin(t.age * 1.2 + t.plan.phase) * tilt;
+        body.rotation.z = Math.sin(t.age * 1.2 + t.plan.phase) * tilt;
       }
     }
 
@@ -1009,11 +1235,12 @@ export default {
       time += step;
 
       // Ambient winery festival motion: always alive (intro, play, results).
-      magentaSpot.intensity = 158 + 22 * Math.sin(time * 0.9);
-      goldSpot.intensity = 146 + 18 * Math.sin(time * 1.1 + 1.2);
-      warmA.intensity = 23 + 6 * Math.sin(time * 2.3);
-      warmB.intensity = 23 + 6 * Math.sin(time * 2.7 + 1.5);
-      keyLight.intensity = 1.5 + 0.08 * Math.sin(time * 0.7 + 0.5);
+      magentaSpot.intensity = 68 + 8 * Math.sin(time * 0.9);
+      goldSpot.intensity = 53 + 6 * Math.sin(time * 1.1 + 1.2);
+      warmA.intensity = 10 + 2 * Math.sin(time * 2.3);
+      warmB.intensity = 10 + 2 * Math.sin(time * 2.7 + 1.5);
+      keyLight.intensity = 1.28 + 0.06 * Math.sin(time * 0.7 + 0.5);
+      backWash.intensity = 4 + 1.5 * Math.sin(time * 0.6 + 0.9);
 
       for (let i = 0; i < DUST_COUNT; i++) {
         const p = i * 3;
@@ -1105,6 +1332,7 @@ export default {
 
     function onResize() {
       bounds = ctx.bounds(0);
+      layoutStage();
     }
 
     function onQuality(level, settings) {
@@ -1119,9 +1347,9 @@ export default {
       }
       particles.qualityScale = settings.particles ?? 1;
       dust.visible = level < 3;
-      // Trim shelf draw calls on the lower quality tiers.
-      for (let i = 0; i < shelfBottles.length; i++) {
-        shelfBottles[i].visible = level < 2 || i % 2 === 0;
+      // Lower tiers thin out the backdrop trellis: it stays a dim wall.
+      for (let i = 0; i < trellis.children.length; i++) {
+        trellis.children[i].visible = level < 2 || i % 2 === 0;
       }
     }
 

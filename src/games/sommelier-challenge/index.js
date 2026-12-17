@@ -133,7 +133,7 @@ export default {
 
   async create(ctx) {
     const perf = ctx.perf || {};
-    const perfSettings = perf.settings || { shadows: true, particles: 1 };
+    const perfSettings = perf.settings || { shadows: true, particles: 1, shadowSize: 1024 };
 
     const aspect = ctx.sceneManager?.aspect || 9 / 16;
     const camera = new THREE.PerspectiveCamera(45, aspect, 0.1, 100);
@@ -153,18 +153,19 @@ export default {
     const resourceSink = { add: (...items) => track(...items) };
 
     // ---- Lights: warm festival booth, magenta + gold ---------------------
-    const hemi = new THREE.HemisphereLight(0xffd8b4, 0x2a0714, 0.55);
-    const ambient = new THREE.AmbientLight(0xffd0b8, 0.28);
-    const magentaLight = new THREE.PointLight(0xa8325a, 70, 30, 2);
+    const hemi = new THREE.HemisphereLight(0xffd8b4, 0x1c050e, 0.45);
+    const ambient = new THREE.AmbientLight(0xffd0b8, 0.16);
+    const magentaLight = new THREE.PointLight(0xb3123f, 52, 30, 2);
     magentaLight.position.set(-4.4, 3.6, 6.5);
-    const goldLight = new THREE.PointLight(0xffd08a, 85, 30, 2);
+    const goldLight = new THREE.PointLight(0xffc45c, 62, 30, 2);
     goldLight.position.set(4.4, -2.4, 7);
-    const keyLight = new THREE.DirectionalLight(0xfff2e0, 1.25);
+    const keyLight = new THREE.DirectionalLight(0xfff2e0, 0.98);
     keyLight.position.set(2.6, 5.8, 9);
     keyLight.target.position.set(0, 0, 0);
     const shadowsOn = !!perfSettings.shadows;
     keyLight.castShadow = shadowsOn;
-    keyLight.shadow.mapSize.set(1024, 1024);
+    const initialShadowSize = perfSettings.shadowSize || 1024;
+    keyLight.shadow.mapSize.set(initialShadowSize, initialShadowSize);
     keyLight.shadow.camera.left = -6;
     keyLight.shadow.camera.right = 6;
     keyLight.shadow.camera.top = 8;
@@ -760,6 +761,14 @@ export default {
       keyLight.castShadow = shadows;
       table.receiveShadow = shadows;
       for (const card of cards) card.box.castShadow = shadows;
+      const size = settings?.shadowSize || 512;
+      if (keyLight.shadow.mapSize.x !== size) {
+        keyLight.shadow.mapSize.set(size, size);
+        if (keyLight.shadow.map) {
+          keyLight.shadow.map.dispose?.();
+          keyLight.shadow.map = null;
+        }
+      }
       if (settings && Number.isFinite(settings.particles)) particles.qualityScale = settings.particles;
       dust.visible = (settings?.particles ?? 1) > 0.4;
     }
@@ -797,8 +806,8 @@ export default {
       scene,
       camera,
       bloom: true,
-      bloomStrength: 1,
-      environmentIntensity: 0.5,
+      bloomStrength: 0.76,
+      environmentIntensity: 0.42,
       update,
       onResize() {
         applyLayout();

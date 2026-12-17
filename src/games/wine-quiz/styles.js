@@ -8,6 +8,11 @@ export const QUIZ_CSS = `
   left: 0;
   right: 0;
   bottom: calc(56 * var(--u));
+  /* Fluid column: full width at the 1080×1920 totem (100% === 1080u), capped
+     and centred on landscape/ultrawide viewports so answers never stretch
+     edge-to-edge. Every size below is a --u multiple. */
+  width: min(100%, calc(1280 * var(--u)));
+  margin-inline: auto;
   display: flex;
   flex-direction: column;
   padding: 0 calc(44 * var(--u));

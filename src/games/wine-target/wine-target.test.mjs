@@ -8,6 +8,14 @@ import {
   HIT_RADIUS_BASE,
   HIT_Z_WINDOW,
   PERFECT_FACTOR,
+  PLAYFIELD_Z,
+  RETICLE_Z,
+  TARGET_Z_MIN,
+  TARGET_Z_MAX,
+  TARGET_SHAPES,
+  BACKDROP_SHAPES,
+  backdropBand,
+  targetMount,
   SPAWN_INTERVAL_START,
   SPAWN_INTERVAL_MIN,
   MISS,
@@ -320,6 +328,70 @@ test('hitTest uses the per-kind hit radius, the perfect core and the 0.75 z wind
 // ---------------------------------------------------------------------------
 // Smallest spawn/limits sanity
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// Stage composition (S4): one playfield plane, grounded mounts, receded backdrop
+// ---------------------------------------------------------------------------
+test('targets, aim and reticle share the z = 0 playfield plane (nothing hovers)', () => {
+  assert.equal(PLAYFIELD_Z, 0);
+  assert.equal(RETICLE_Z, PLAYFIELD_Z);
+  assert.equal(TARGET_Z_MIN, 0);
+  assert.equal(TARGET_Z_MAX, 0);
+  const rng = mulberry32(31337);
+  for (const bounds of [BOUNDS, WIDE_BOUNDS, NARROW_BOUNDS]) {
+    for (const kind of [null, ...TARGET_KINDS]) {
+      for (let i = 0; i < 40; i++) {
+        const plan = createTargetPlan(rng, bounds, kind);
+        assert.equal(plan.z, PLAYFIELD_Z, `kind=${kind} plan z must sit on the playfield plane`);
+        const point = { x: 0, y: 0 };
+        for (const age of [0, 0.7, 2.5, 5]) {
+          sampleTargetPlan(plan, age, point);
+          assert.equal(point.z ?? PLAYFIELD_Z, PLAYFIELD_Z);
+        }
+      }
+    }
+  }
+});
+
+test('every target kind has a grounded mount: backplate for flat discs, plinth for solids, value-scaled outline', () => {
+  assert.equal(TARGET_SHAPES.diana, 'disc');
+  assert.equal(TARGET_SHAPES.dorado, 'disc-gold');
+  assert.equal(new Set(Object.values(TARGET_SHAPES)).size, TARGET_KINDS.length);
+  for (const kind of TARGET_KINDS) {
+    const mount = targetMount(kind);
+    assert.equal(mount.planeZ, PLAYFIELD_Z);
+    assert.equal(mount.shape, TARGET_SHAPES[kind]);
+    assert.equal(mount.backing, kind === 'diana' || kind === 'dorado' ? 'backplate' : 'plinth');
+    assert.equal(mount.bodyScale, TARGETS[kind].hitRadiusScale);
+    assert.equal(mount.gold, kind === 'dorado');
+    assert.ok(mount.backingRadius > hitRadius(kind), `${kind} backing must read past the hit disc`);
+    assert.ok(mount.plaqueWidth > 0, `${kind} plaque width`);
+    assert.ok(mount.shadowRadius > 0, `${kind} contact shadow`);
+  }
+  // Value hierarchy: higher points read bigger (10 < 15 < 20 < 25 < 50).
+  const byValue = ['racimo', 'botella', 'diana', 'barrica', 'dorado'];
+  for (let i = 1; i < byValue.length; i++) {
+    const lo = targetMount(byValue[i - 1]);
+    const hi = targetMount(byValue[i]);
+    assert.ok(hi.backingRadius > lo.backingRadius, `${byValue[i]} backing bigger than ${byValue[i - 1]}`);
+    assert.ok(hi.plaqueWidth > lo.plaqueWidth, `${byValue[i]} plaque bigger than ${byValue[i - 1]}`);
+    assert.ok(hi.shadowRadius > lo.shadowRadius, `${byValue[i]} shadow bigger than ${byValue[i - 1]}`);
+  }
+});
+
+test('backdrop decor stays in a receded depth band and never echoes a target silhouette', () => {
+  const band = backdropBand();
+  assert.ok(band.far < band.near, 'backdrop far plane must be behind its near plane');
+  assert.ok(band.near <= PLAYFIELD_Z - 4, `backdrop near ${band.near} must sit >= 4 units behind the playfield`);
+  assert.deepEqual(band.shapes.slice().sort(), BACKDROP_SHAPES.slice().sort());
+  const targetShapes = new Set(Object.values(TARGET_SHAPES));
+  for (const shape of BACKDROP_SHAPES) {
+    assert.ok(!targetShapes.has(shape), `backdrop shape ${shape} echoes a target`);
+  }
+  for (const forbidden of ['bottle', 'barrel', 'cluster']) {
+    assert.ok(!BACKDROP_SHAPES.includes(forbidden), `backdrop must not reuse the ${forbidden} silhouette`);
+  }
+});
+
 test('golden spawn weight stays below every other kind even late in the round', () => {
   const rng = mulberry32(555);
   for (const t of [0, 15, 30, 45, 59]) {

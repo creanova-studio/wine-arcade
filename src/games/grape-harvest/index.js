@@ -109,17 +109,19 @@ export default {
     camera.position.set(0, 0, 15);
     camera.lookAt(0, 0, 0);
 
+    const initialSettings = ctx.perf?.settings || { shadows: true, particles: 1, shadowSize: 1024 };
     // ---------------------------------------------------------------------
     // Lighting: warm golden-hour key, magenta + gold rims.
     // ---------------------------------------------------------------------
-    const hemi = new THREE.HemisphereLight(0xf3d9a6, 0x2a0c1a, 0.85);
+    const hemi = new THREE.HemisphereLight(0xf3d9a6, 0x1c0812, 0.62);
     scene.add(hemi);
 
-    const keyLight = new THREE.SpotLight(0xffd2a0, 420, 60, 0.72, 0.6, 2);
+    const keyLight = new THREE.SpotLight(0xffd2a0, 330, 60, 0.72, 0.6, 2);
     keyLight.position.set(2.6, 8.5, 11);
     keyLight.target.position.set(0, -1.2, 0);
-    keyLight.castShadow = !!ctx.perf.settings.shadows;
-    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.castShadow = !!initialSettings.shadows;
+    const initialShadowSize = initialSettings.shadowSize || 1024;
+    keyLight.shadow.mapSize.set(initialShadowSize, initialShadowSize);
     keyLight.shadow.camera.near = 1;
     keyLight.shadow.camera.far = 48;
     keyLight.shadow.bias = -0.0008;
@@ -127,11 +129,11 @@ export default {
     scene.add(keyLight.target);
     register(keyLight.shadow);
 
-    const rimMagenta = new THREE.PointLight(0xd6247a, 55, 46, 2);
+    const rimMagenta = new THREE.PointLight(0xd81e6c, 42, 46, 2);
     rimMagenta.position.set(-6, 3.5, 4);
     scene.add(rimMagenta);
 
-    const rimGold = new THREE.PointLight(0xffcf7a, 45, 46, 2);
+    const rimGold = new THREE.PointLight(0xffc45c, 36, 46, 2);
     rimGold.position.set(6, 5.5, 3.5);
     scene.add(rimGold);
 
@@ -195,8 +197,8 @@ export default {
       scene,
       camera,
       bloom: true,
-      bloomStrength: 1,
-      environmentIntensity: 0.45,
+      bloomStrength: 0.76,
+      environmentIntensity: 0.4,
       update,
       onResize,
       onQuality,
@@ -303,7 +305,7 @@ export default {
       max: 360,
       size: 0.42,
       resources: ctx.resources || null,
-      qualityScale: ctx.perf.settings.particles,
+      qualityScale: initialSettings.particles ?? 1,
       texture: null,
     });
     scene.add(particles.points);
@@ -445,6 +447,14 @@ export default {
     function onQuality(level, settings) {
       if (!layoutReady) return;
       keyLight.castShadow = !!settings.shadows;
+      const size = settings?.shadowSize || 512;
+      if (keyLight.shadow.mapSize.x !== size) {
+        keyLight.shadow.mapSize.set(size, size);
+        if (keyLight.shadow.map) {
+          keyLight.shadow.map.dispose?.();
+          keyLight.shadow.map = null;
+        }
+      }
       particles.qualityScale = settings.particles;
       const n = Math.max(6, Math.round(DUST_COUNT * settings.particles));
       dust.geometry.setDrawRange(0, n);

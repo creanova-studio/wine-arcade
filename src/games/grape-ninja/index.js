@@ -81,7 +81,7 @@ export default {
     // Scene, camera, lights, warm festival-night atmosphere
     // -----------------------------------------------------------------------
     const scene = new THREE.Scene();
-    scene.fog = new THREE.Fog(0x2a0a16, 18, 42);
+    scene.fog = new THREE.Fog(0x1c0710, 18, 42);
 
     const camera = new THREE.PerspectiveCamera(
       45,
@@ -271,13 +271,14 @@ export default {
     scene.add(vignette);
 
     // Lights: warm key with soft shadow, golden rim, bordeaux fill.
-    const hemi = new THREE.HemisphereLight(0xffd9b0, 0x2a0a16, 0.9);
+    const hemi = new THREE.HemisphereLight(0xffd9b0, 0x1c0710, 0.62);
     scene.add(hemi);
 
-    const keyLight = new THREE.DirectionalLight(0xffd6a0, 1.7);
+    const keyLight = new THREE.DirectionalLight(0xffd6a0, 1.28);
     keyLight.position.set(4.5, 9, 10);
     keyLight.target.position.set(0, 0, 0);
-    keyLight.shadow.mapSize.set(1024, 1024);
+    const initialShadowSize = initialSettings.shadowSize || 1024;
+    keyLight.shadow.mapSize.set(initialShadowSize, initialShadowSize);
     keyLight.shadow.camera.left = -8;
     keyLight.shadow.camera.right = 8;
     keyLight.shadow.camera.top = 10;
@@ -290,11 +291,11 @@ export default {
     scene.add(keyLight);
     scene.add(keyLight.target);
 
-    const rimLight = new THREE.DirectionalLight(0xd6ad62, 1.0);
+    const rimLight = new THREE.DirectionalLight(0xd6ad62, 0.85);
     rimLight.position.set(-5, 5, -5);
     scene.add(rimLight);
 
-    const magentaLight = new THREE.PointLight(0x90143b, 14, 30, 2);
+    const magentaLight = new THREE.PointLight(0xb3123f, 10, 30, 2);
     magentaLight.position.set(0, -2, -4);
     scene.add(magentaLight);
 
@@ -951,8 +952,8 @@ export default {
       scene,
       camera,
       bloom: true,
-      bloomStrength: 1.05,
-      environmentIntensity: 0.5,
+      bloomStrength: 0.78,
+      environmentIntensity: 0.42,
       update,
       onResize,
       onQuality,
