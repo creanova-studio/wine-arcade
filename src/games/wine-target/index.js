@@ -415,9 +415,9 @@ export default {
       own(new THREE.PlaneGeometry(1, 1)),
       own(
         new THREE.MeshBasicMaterial({
-          color: 0x43251c,
+          color: 0x592a3b,
           transparent: true,
-          opacity: 0.82,
+          opacity: 0.9,
           depthWrite: false,
           side: THREE.DoubleSide,
         }),
@@ -427,7 +427,7 @@ export default {
     stageBoard.renderOrder = -2;
     scene.add(stageBoard);
 
-    const stageFrameMat = own(new THREE.MeshStandardMaterial({ color: 0xa57938, roughness: 0.48, metalness: 0.38 }));
+    const stageFrameMat = own(new THREE.MeshStandardMaterial({ color: 0xc79250, roughness: 0.4, metalness: 0.42 }));
     const stageBarGeo = own(new THREE.BoxGeometry(1, 1, 1));
     stageBars = [];
     for (let i = 0; i < 4; i++) {
