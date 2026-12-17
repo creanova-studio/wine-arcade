@@ -245,10 +245,49 @@ export default {
     showcaseGlow.visible = false;
     showcaseAnchor.add(showcaseGlow);
 
-    const pedestalGeo = own(new THREE.RingGeometry(0.78, 1.22, 40));
+    const plinthFootGeo = own(new THREE.CylinderGeometry(1.22, 1.28, 0.12, 48));
+    const plinthFootMat = own(
+      new THREE.MeshStandardMaterial({
+        color: 0x4a1027,
+        roughness: 0.48,
+        metalness: 0.38,
+      }),
+    );
+    const plinthFoot = new THREE.Mesh(plinthFootGeo, plinthFootMat);
+    plinthFoot.position.set(0, -1.57, 0);
+    plinthFoot.visible = false;
+    showcaseAnchor.add(plinthFoot);
+
+    const plinthBodyGeo = own(new THREE.CylinderGeometry(1.16, 1.22, 0.28, 48));
+    const plinthBodyMat = own(
+      new THREE.MeshStandardMaterial({
+        color: 0x6a2b35,
+        roughness: 0.58,
+        metalness: 0.12,
+      }),
+    );
+    const plinthBody = new THREE.Mesh(plinthBodyGeo, plinthBodyMat);
+    plinthBody.position.set(0, -1.37, 0);
+    plinthBody.visible = false;
+    showcaseAnchor.add(plinthBody);
+
+    const plinthTopGeo = own(new THREE.CylinderGeometry(1.2, 1.16, 0.08, 48));
+    const plinthTopMat = own(
+      new THREE.MeshStandardMaterial({
+        color: 0x241017,
+        roughness: 0.42,
+        metalness: 0.18,
+      }),
+    );
+    const plinthTop = new THREE.Mesh(plinthTopGeo, plinthTopMat);
+    plinthTop.position.set(0, -1.19, 0);
+    plinthTop.visible = false;
+    showcaseAnchor.add(plinthTop);
+
+    const pedestalGeo = own(new THREE.RingGeometry(0.88, 1.2, 48));
     const pedestalMat = own(
       new THREE.MeshBasicMaterial({
-        color: 0xd6b77a,
+        color: 0xe7c887,
         transparent: true,
         opacity: 0.48,
         side: THREE.DoubleSide,
@@ -259,7 +298,7 @@ export default {
     );
     const pedestal = new THREE.Mesh(pedestalGeo, pedestalMat);
     pedestal.rotation.x = -Math.PI / 2;
-    pedestal.position.set(0, -1.38, 0);
+    pedestal.position.set(0, -1.145, 0);
     pedestal.visible = false;
     showcaseAnchor.add(pedestal);
 
@@ -279,6 +318,8 @@ export default {
         const maxDim = Math.max(_size.x, _size.y, _size.z) || 1;
         const baseScale = SHOWCASE_FIT / maxDim;
         group.scale.setScalar(baseScale);
+        // Seat every pooled prop on the display surface regardless of its pivot.
+        group.position.y = -1.12 - _box.min.y * baseScale;
         group.visible = false;
         showcaseAnchor.add(group);
         entry = { group, baseScale };
@@ -288,6 +329,9 @@ export default {
       activeShowcase = entry;
       entry.group.visible = true;
       showcaseGlow.visible = true;
+      plinthFoot.visible = true;
+      plinthBody.visible = true;
+      plinthTop.visible = true;
       pedestal.visible = true;
       layer.classList.add('wq-has-visual');
     }
@@ -296,6 +340,9 @@ export default {
       if (activeShowcase) activeShowcase.group.visible = false;
       activeShowcase = null;
       showcaseGlow.visible = false;
+      plinthFoot.visible = false;
+      plinthBody.visible = false;
+      plinthTop.visible = false;
       pedestal.visible = false;
       layer.classList.remove('wq-has-visual');
     }
