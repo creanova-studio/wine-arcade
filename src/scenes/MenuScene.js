@@ -1432,12 +1432,12 @@ export function createMenuScene(ctx, handlers = {}) {
     const g2 = new THREE.Group();
     leafAt(g2, 'green', -0.1, 0.6, 0.08, 0.95, -0.5);
     leafAt(g2, 'green', -0.4, 0.18, 0.16, 0.74, 0.5, -0.3);
-    leafAt(g2, 'dry', 0.3, -0.34, 0.12, 0.64, 2.2, 0.25);
+    leafAt(g2, 'green', 0.3, -0.34, 0.12, 0.64, 2.2, 0.25);
     addFgGroup(g2, { z: 0.66, fx: 0.9, fy: 0.48, phase: 2.2 });
 
     const gl = new THREE.Group();
     leafAt(gl, 'green', 0.24, 0.32, 0.06, 0.72, 0.7);
-    leafAt(gl, 'dry', -0.2, 0.18, 0.1, 0.58, 2.0, 0.2);
+    leafAt(gl, 'green', -0.2, 0.18, 0.1, 0.58, 2.0, 0.2);
     addFgGroup(gl, { z: 0.66, fx: -0.88, fy: -0.62, phase: 3.1 });
 
     const gr = new THREE.Group();
