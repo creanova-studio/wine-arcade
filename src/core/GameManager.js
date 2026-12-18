@@ -1,4 +1,6 @@
-import { PerformanceManager } from './PerformanceManager.js';
+import { PerformanceManager, qualityTierForLevel } from './PerformanceManager.js';
+import { detailForQuality } from '../objects/modelLibrary.js';
+import { setModelDetail } from '../objects/models.js';
 import { SceneManager } from './SceneManager.js';
 import { InputManager } from './InputManager.js';
 import { AudioManager } from './AudioManager.js';
@@ -52,6 +54,11 @@ export class GameManager {
       const n = Number(forced);
       if (Number.isFinite(n)) this.perf.setLevel(n, { lock: true });
     }
+    // Apply the resolved tier's model detail before any scene or game builds
+    // geometry, and follow every later tier change (degradation or recovery).
+    this._syncModelDetail = this._syncModelDetail.bind(this);
+    this._syncModelDetail();
+    this._offQualityDetail = this.perf.onApply(this._syncModelDetail);
     this.sceneManager = new SceneManager({ canvas, perf: this.perf });
     this.audio = new AudioManager({ assets, storage });
     this.audio.init();
@@ -70,6 +77,10 @@ export class GameManager {
       if (lost) this.ui.toast('Recuperando gráficos…', 1200);
     };
     this.sceneManager.onContextLost = this._onContextLost;
+  }
+
+  _syncModelDetail() {
+    setModelDetail(detailForQuality(qualityTierForLevel(this.perf.level)));
   }
 
   _createContext() {
@@ -600,6 +611,7 @@ export class GameManager {
   }
 
   dispose() {
+    this._offQualityDetail?.();
     cancelAnimationFrame(this._raf);
     this._leaveCurrent();
     this.ui.hideAllModals();

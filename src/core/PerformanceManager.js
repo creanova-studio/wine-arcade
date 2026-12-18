@@ -76,6 +76,16 @@ export const QUALITY_LEVELS = [
   },
 ];
 
+/**
+ * Resolve the active tier name for a numeric quality level index. Mirrors
+ * `setLevel` clamping so callers can map the current tier to model detail
+ * without duplicating the tier order.
+ */
+export function qualityTierForLevel(level, levels = QUALITY_LEVELS) {
+  const index = clamp(level | 0, 0, levels.length - 1);
+  return levels[index].name;
+}
+
 export class PerformanceManager {
   constructor(options = {}) {
     this.levels = QUALITY_LEVELS;
