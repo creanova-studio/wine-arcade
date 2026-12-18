@@ -30,15 +30,31 @@ const _q = new THREE.Quaternion();
 const _e = new THREE.Euler();
 const _origin = new THREE.Vector3();
 const _hits = [];
+const _up = new THREE.Vector3(0, 1, 0);
 
 const JUICE_COLORS = {
-  'grapes-red': [0x90143b, 0x6a0f2c, 0xd6ad62],
-  'grapes-white': [0xe8cf7a, 0xf6ebd5, 0xd6ad62],
-  apple: [0xbf2a2a, 0xf1e2b8, 0x90143b],
-  pear: [0xc8c455, 0xf4ecc4, 0xe8cf7a],
-  peach: [0xe98a5f, 0xf6b27a, 0xd6ad62],
-  'cork-gold': [0xffe4a0, 0xd6ad62, 0xfff1c9],
-  danger: [0x4b3a1e, 0x8a5a2b, 0x5a1030],
+  'grapes-red': [0xd8124a, 0xff2f74, 0x8f0a32],
+  'grapes-white': [0xf2dc62, 0xfff6b0, 0xd4b23a],
+  apple: [0xf01e28, 0xff6a2e, 0xffd2a8],
+  pear: [0xd9e63a, 0xf8f59a, 0xa8bf20],
+  peach: [0xff7a36, 0xffab5e, 0xffd29c],
+  'cork-gold': [0xffe4a0, 0xfff6cf, 0xd6ad62],
+  danger: [0xffaa22, 0xff4411, 0x2a1a1a],
+};
+
+const BARREL_FUSE_TIP = { x: 0, y: 1.32, z: 0.08 };
+const FUSE_SPARK_OPTS = {
+  count: 1,
+  colors: [0xffd25a, 0xff8a1f],
+  speedMin: 0.45,
+  speedMax: 1.5,
+  lifeMin: 0.2,
+  lifeMax: 0.42,
+  gravity: -2.4,
+  drag: 1.35,
+  spread: 0.03,
+  intensity: 2.4,
+  upward: 0.85,
 };
 
 const KIND_DEFS = {
@@ -598,6 +614,97 @@ export default {
     });
     scene.add(trail.mesh);
 
+    // Vivid juice splash FX: glossy pooled droplets + expanding splatter ring.
+    const fuseEmberGeo = own(new THREE.SphereGeometry(0.09, 8, 6));
+    const fuseEmberMat = own(new THREE.MeshBasicMaterial({ color: 0xffd27a, toneMapped: false }));
+    const fuseHaloMat = own(
+      new THREE.SpriteMaterial({
+        map: tex('glow'),
+        color: 0xff7a1f,
+        transparent: true,
+        opacity: 0.82,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+    );
+
+    const juiceDropGeo = own(new THREE.SphereGeometry(0.085, 8, 6));
+    juiceDropGeo.scale(0.78, 1.42, 0.78);
+    const juiceDrops = [];
+    for (let i = 0; i < 48; i++) {
+      const dropMat = own(
+        new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          emissive: 0xffffff,
+          emissiveIntensity: 1.45,
+          roughness: 0.08,
+          metalness: 0.02,
+          transparent: true,
+          opacity: 0.96,
+          depthWrite: false,
+          toneMapped: false,
+        }),
+      );
+      const mesh = new THREE.Mesh(juiceDropGeo, dropMat);
+      mesh.visible = false;
+      mesh.renderOrder = 5;
+      scene.add(mesh);
+      juiceDrops.push({ mesh, vx: 0, vy: 0, vz: 0, age: 0, life: 0, scale: 1, active: false });
+    }
+    let juiceDropCursor = 0;
+
+    const splashCanvas = document.createElement('canvas');
+    splashCanvas.width = 128;
+    splashCanvas.height = 128;
+    const splashCtx = splashCanvas.getContext('2d');
+    if (splashCtx) {
+      const g = splashCtx.createRadialGradient(64, 64, 3, 64, 64, 54);
+      g.addColorStop(0, 'rgba(255,255,255,0.95)');
+      g.addColorStop(0.35, 'rgba(255,255,255,0.68)');
+      g.addColorStop(0.72, 'rgba(255,255,255,0.2)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      splashCtx.fillStyle = g;
+      splashCtx.beginPath();
+      splashCtx.arc(64, 64, 54, 0, Math.PI * 2);
+      splashCtx.fill();
+      splashCtx.strokeStyle = 'rgba(255,255,255,0.9)';
+      splashCtx.lineWidth = 4;
+      splashCtx.beginPath();
+      splashCtx.arc(64, 64, 40, 0, Math.PI * 2);
+      splashCtx.stroke();
+      for (let i = 0; i < 12; i++) {
+        const a = i * 2.399963 + 0.4;
+        const r = 46 + ((i * 7) % 12);
+        splashCtx.fillStyle = i % 2 ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.65)';
+        splashCtx.beginPath();
+        splashCtx.ellipse(64 + Math.cos(a) * r, 64 + Math.sin(a) * r, 5 - (i % 3), 2.6, a, 0, Math.PI * 2);
+        splashCtx.fill();
+      }
+    }
+    const splashMap = own(new THREE.CanvasTexture(splashCanvas));
+    splashMap.colorSpace = THREE.SRGBColorSpace;
+    const juiceSplats = [];
+    for (let i = 0; i < 8; i++) {
+      const splatMat = own(
+        new THREE.SpriteMaterial({
+          map: splashMap,
+          color: 0xffffff,
+          transparent: true,
+          opacity: 0,
+          depthWrite: false,
+          blending: THREE.NormalBlending,
+          toneMapped: false,
+        }),
+      );
+      const sprite = new THREE.Sprite(splatMat);
+      sprite.visible = false;
+      sprite.renderOrder = 6;
+      scene.add(sprite);
+      juiceSplats.push({ sprite, age: 0, life: 0, active: false });
+    }
+    let juiceSplatCursor = 0;
+
     // -----------------------------------------------------------------------
     // Gameplay state and pools
     // -----------------------------------------------------------------------
@@ -701,7 +808,42 @@ export default {
       }
       group.visible = false;
       scene.add(group);
-      return makeEntryFromGroup(kind, group);
+      const entry = makeEntryFromGroup(kind, group);
+      if (kind === 'barrel' || kind === 'grapes-rotten') {
+        let tip = group.userData && group.userData.fuseTipPos;
+        let halo = null;
+        let ember = null;
+        if (!tip) {
+          tip = BARREL_FUSE_TIP;
+          group.userData.fuseTipPos = tip;
+          ember = new THREE.Mesh(fuseEmberGeo, fuseEmberMat);
+          ember.position.set(tip.x, tip.y, tip.z);
+          group.add(ember);
+          halo = new THREE.Sprite(fuseHaloMat);
+          halo.position.set(tip.x, tip.y + 0.015, tip.z + 0.04);
+          halo.scale.setScalar(0.62);
+          group.add(halo);
+        } else {
+          group.traverse((child) => {
+            if (!halo && child.isSprite) halo = child;
+          });
+          if (!halo) {
+            halo = new THREE.Sprite(fuseHaloMat);
+            halo.position.set(tip.x, tip.y + 0.015, tip.z + 0.04);
+            halo.scale.setScalar(0.62);
+            group.add(halo);
+          } else {
+            own(halo.material);
+          }
+        }
+        entry.fuseTip = tip;
+        entry.fuseHalo = halo;
+        entry.fuseHaloBase = halo.scale.x;
+        entry.fuseEmber = ember;
+        entry.fuseSparkTimer = 0;
+        entry.fusePhase = kind === 'barrel' ? 1.3 : 0;
+      }
+      return entry;
     }
 
     function acquireEntry(kind) {
@@ -837,6 +979,93 @@ export default {
       }
     }
 
+    function spawnJuiceSplash(o) {
+      const colors = JUICE_COLORS[o.kind] || JUICE_COLORS['grapes-red'];
+      const count = 6 + Math.floor(rand(0, 5));
+      for (let i = 0; i < count; i++) {
+        const d = juiceDrops[juiceDropCursor];
+        juiceDropCursor = (juiceDropCursor + 1) % juiceDrops.length;
+        const color = colors[i % colors.length];
+        d.active = true;
+        d.age = 0;
+        d.life = 0.56 + rand(0, 0.14);
+        d.scale = rand(0.75, 1.35);
+        const ang = rand(0, Math.PI * 2);
+        const speed = rand(2.2, 5.2);
+        d.vx = Math.cos(ang) * speed;
+        d.vy = Math.sin(ang) * speed * 0.78 + rand(0.8, 2.9);
+        d.vz = rand(0.15, 2.4);
+        d.mesh.position.set(
+          o.x + rand(-0.16, 0.16),
+          o.y + rand(-0.16, 0.16),
+          o.z + rand(0.05, 0.22),
+        );
+        d.mesh.material.color.setHex(color);
+        d.mesh.material.emissive.setHex(color);
+        d.mesh.material.opacity = 0.96;
+        d.mesh.scale.setScalar(d.scale);
+        _v0.set(d.vx, d.vy, d.vz).normalize();
+        _q.setFromUnitVectors(_up, _v0);
+        d.mesh.quaternion.copy(_q);
+        d.mesh.visible = true;
+      }
+      const s = juiceSplats[juiceSplatCursor];
+      juiceSplatCursor = (juiceSplatCursor + 1) % juiceSplats.length;
+      s.active = true;
+      s.age = 0;
+      s.life = 0.45;
+      s.sprite.position.set(o.x, o.y, o.z + 0.16);
+      s.sprite.material.color.setHex(colors[0]);
+      s.sprite.material.rotation = rand(0, Math.PI * 2);
+      s.sprite.material.opacity = 0.86;
+      s.sprite.scale.set(0.35, 0.35, 1);
+      s.sprite.visible = true;
+    }
+
+    function updateJuiceFx(dt) {
+      for (let i = 0; i < juiceDrops.length; i++) {
+        const d = juiceDrops[i];
+        if (!d.active) continue;
+        d.age += dt;
+        if (d.age >= d.life) {
+          d.active = false;
+          d.mesh.visible = false;
+          continue;
+        }
+        d.vy -= 12.5 * dt;
+        const p = d.mesh.position;
+        p.x += d.vx * dt;
+        p.y += d.vy * dt;
+        p.z += d.vz * dt;
+        _v0.set(d.vx, d.vy, d.vz);
+        if (_v0.lengthSq() > 1e-6) {
+          _v0.normalize();
+          _q.setFromUnitVectors(_up, _v0);
+          d.mesh.quaternion.copy(_q);
+        }
+        const remain = d.life - d.age;
+        const fade = Math.min(1, remain / 0.14);
+        d.mesh.material.opacity = 0.96 * fade;
+        d.mesh.scale.setScalar(d.scale * (0.72 + 0.28 * fade));
+      }
+      for (let i = 0; i < juiceSplats.length; i++) {
+        const s = juiceSplats[i];
+        if (!s.active) continue;
+        s.age += dt;
+        if (s.age >= s.life) {
+          s.active = false;
+          s.sprite.visible = false;
+          s.sprite.material.opacity = 0;
+          continue;
+        }
+        const p = s.age / s.life;
+        const grow = 0.35 + 2.15 * (1 - (1 - p) * (1 - p));
+        s.sprite.scale.set(grow, grow, 1);
+        s.sprite.material.opacity = 0.86 * (1 - p) * (1 - p);
+        s.sprite.material.rotation += dt * 0.9;
+      }
+    }
+
     function spawnHalves(o) {
       const def = KIND_DEFS[o.kind];
       if (!def || def.model !== 'sliceable') return;
@@ -863,8 +1092,16 @@ export default {
 
       r.position.set(o.x, o.y, o.z);
       l.position.set(o.x, o.y, o.z);
-      r.rotation.set(o.rx, o.ry, o.rz);
-      l.rotation.set(o.rx, o.ry, o.rz);
+      // Turn each glossy cut face toward the camera with a slight tilt so the
+      // wet interior reads right after the cut while the halves spin away.
+      const rbx = rand(-0.22, 0.22);
+      const rby = Math.PI / 2 + rand(-0.24, 0.24);
+      const rbz = rand(-0.2, 0.2);
+      const lbx = rand(-0.22, 0.22);
+      const lby = -Math.PI / 2 + rand(-0.24, 0.24);
+      const lbz = rand(-0.2, 0.2);
+      r.rotation.set(rbx, rby, rbz);
+      l.rotation.set(lbx, lby, lbz);
       r.scale.setScalar(o.scale);
       l.scale.setScalar(o.scale);
 
@@ -873,9 +1110,12 @@ export default {
         r,
         l,
         s: o.scale,
-        bx: o.rx,
-        by: o.ry,
-        bz: o.rz,
+        bx: rbx,
+        by: rby,
+        bz: rbz,
+        lbx,
+        lby,
+        lbz,
         rpx: o.x,
         rpy: o.y,
         rpz: o.z,
@@ -918,6 +1158,27 @@ export default {
         }
         o.group.position.set(o.x, o.y, o.z);
         o.group.rotation.set(o.rx, o.ry, o.rz);
+        if (o.fuseTip) {
+          const phase = time * 18 + o.fusePhase;
+          if (o.fuseHalo) {
+            const pulse = 0.82 + 0.28 * Math.sin(phase);
+            o.fuseHalo.scale.setScalar(o.fuseHaloBase * pulse);
+          }
+          if (o.fuseEmber) {
+            o.fuseEmber.scale.setScalar(0.85 + 0.25 * Math.sin(phase + 0.8));
+          }
+          o.fuseSparkTimer -= dt;
+          if (o.fuseSparkTimer <= 0) {
+            o.fuseSparkTimer += 0.08;
+            if (o.fuseSparkTimer < -0.08) o.fuseSparkTimer = 0.08;
+            _e.set(o.rx, o.ry, o.rz, 'XYZ');
+            _v2.set(o.fuseTip.x, o.fuseTip.y, o.fuseTip.z)
+              .multiplyScalar(o.scale)
+              .applyEuler(_e);
+            _origin.set(o.x + _v2.x, o.y + _v2.y, o.z + _v2.z);
+            particles.burst(_origin, FUSE_SPARK_OPTS);
+          }
+        }
       }
     }
 
@@ -952,7 +1213,7 @@ export default {
         h.r.position.set(h.rpx, h.rpy, h.rpz);
         h.l.position.set(h.lpx, h.lpy, h.lpz);
         h.r.rotation.set(h.bx + h.rsx * h.age, h.by + h.rsy * h.age, h.bz + h.rsz * h.age);
-        h.l.rotation.set(h.bx + h.lsx * h.age, h.by + h.lsy * h.age, h.bz + h.lsz * h.age);
+        h.l.rotation.set(h.lbx + h.lsx * h.age, h.lby + h.lsy * h.age, h.lbz + h.lsz * h.age);
         h.r.scale.setScalar(sc);
         h.l.scale.setScalar(sc);
       }
@@ -966,16 +1227,16 @@ export default {
         releaseEntry(o);
         removeActive(o);
         particles.burst(_origin, {
-          count: 28,
+          count: 36,
           colors: JUICE_COLORS.danger,
-          speedMin: 2.2,
-          speedMax: 6.2,
+          speedMin: 2.4,
+          speedMax: 7.2,
           lifeMin: 0.35,
-          lifeMax: 0.8,
+          lifeMax: 0.85,
           gravity: -8,
-          drag: 1.1,
-          spread: 0.25,
-          intensity: 1.1,
+          drag: 1.05,
+          spread: 0.26,
+          intensity: 1.7,
           upward: 0.25,
         });
         ctx.ui.flash('#ff2d55', 0.32);
@@ -1031,6 +1292,7 @@ export default {
           upward: 0.3,
           swirl: 0.6,
         });
+        spawnJuiceSplash(o);
         spawnHalves(o);
         ctx.audio.sfx('slice', {
           volume: 0.9,
@@ -1188,6 +1450,7 @@ export default {
 
       trail.update(step);
       particles.update(step);
+      updateJuiceFx(step);
 
       if (!running || finished) return;
 

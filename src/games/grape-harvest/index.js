@@ -58,7 +58,23 @@ const JUICE = {
   'grapes-special': [0xb02d7a, 0xffd88a, 0x9b2d6b, 0xf6ebd5],
   'grapes-gold': [0xffd88a, 0xd6ad62, 0xfff2cc],
 };
-const BAD_JUICE = [0xff5a3a, 0x8a3a1a, 0x4b3a1e];
+const BAD_BOMB_BURST = [0xffaa22, 0xff4411, 0x2a1a1a];
+const BAD_BOMB_VISUAL_SCALE = 0.9;
+const BAD_FUSE_TIP_DEFAULT = { x: 0, y: 0.88, z: 0.06 };
+const BAD_FUSE_PHASE = { 'dry-leaf': 0.4, stone: 1.5, rotten: 2.6 };
+const FUSE_SPARK_OPTIONS = {
+  count: 1,
+  colors: [0xffd25a, 0xff8a1f],
+  speedMin: 0.35,
+  speedMax: 1.25,
+  lifeMin: 0.22,
+  lifeMax: 0.48,
+  gravity: -2.4,
+  drag: 1.25,
+  spread: 0.025,
+  intensity: 2.3,
+  upward: 0.85,
+};
 
 // Module-level scratch (never allocate inside update()).
 const _v3 = new THREE.Vector3();
@@ -345,6 +361,7 @@ export default {
     let badHaloMat = null;
     let badShadeMat = null;
     let goldHaloMat = null;
+    let badFuseGlowMat = null;
     let popPool = [];
 
     const spawnRng = mulberry32(((Math.random() * 0xffffffff) ^ 0x9e3779b9) >>> 0);
@@ -636,7 +653,16 @@ export default {
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
-    register(goodHaloMat, badHaloMat, badShadeMat, goldHaloMat);
+    badFuseGlowMat = new THREE.SpriteMaterial({
+      map: tex('glow'),
+      color: 0xff4a12,
+      transparent: true,
+      opacity: 0.88,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    register(goodHaloMat, badHaloMat, badShadeMat, goldHaloMat, badFuseGlowMat);
 
     // Floating "+10 / +25 / +50 / -15" score pops (prebuilt canvas textures).
     popPool = POP_TEXTS.map(({ text, color }) => {
@@ -819,7 +845,9 @@ export default {
 
     function createEntry(kind) {
       const cfg = KIND_CONFIG[kind];
-      const scale = kindScale(spawnRng, kind);
+      const physicsScale = kindScale(spawnRng, kind);
+      const bad = isBadKind(kind);
+      const scale = bad ? BAD_BOMB_VISUAL_SCALE : physicsScale;
       const mesh = createWineObject(kind);
       mesh.scale.setScalar(scale);
       mesh.visible = false;
@@ -827,7 +855,7 @@ export default {
 
       let haloMat = goodHaloMat;
       let haloScale = 1.9;
-      if (isBadKind(kind)) {
+      if (bad) {
         haloMat = badHaloMat;
         haloScale = 2.1;
       } else if (kind === 'grapes-gold') {
@@ -842,13 +870,24 @@ export default {
       halo.position.z = -0.14;
       halo.renderOrder = 3;
       mesh.add(halo);
-      if (isBadKind(kind)) {
+      let fuseHalo = null;
+      let fuseHaloBase = 0;
+      let fuseTip = null;
+      if (bad) {
         // Soft dark veil so wrong objects read instantly as "do not catch".
         const shade = new THREE.Sprite(badShadeMat);
         shade.scale.setScalar(1.25);
         shade.position.z = 0.06;
         shade.renderOrder = 2;
         mesh.add(shade);
+        const tip = mesh.userData?.fuseTipPos || BAD_FUSE_TIP_DEFAULT;
+        fuseTip = { x: tip.x, y: tip.y, z: tip.z };
+        fuseHalo = new THREE.Sprite(badFuseGlowMat);
+        fuseHalo.position.set(fuseTip.x, fuseTip.y, fuseTip.z + 0.03);
+        fuseHaloBase = 1.18;
+        fuseHalo.scale.setScalar(fuseHaloBase);
+        fuseHalo.renderOrder = 4;
+        mesh.add(fuseHalo);
       }
 
       const body = physics.createRigidBody(
@@ -861,10 +900,10 @@ export default {
       );
       let colliderDesc;
       if (cfg.collider === 'cuboid') {
-        const r = cfg.radius * scale;
+        const r = cfg.radius * physicsScale;
         colliderDesc = RAPIER.ColliderDesc.cuboid(r * 0.95, r * 0.8, r * 0.86);
       } else {
-        colliderDesc = RAPIER.ColliderDesc.ball(cfg.radius * scale);
+        colliderDesc = RAPIER.ColliderDesc.ball(cfg.radius * physicsScale);
       }
       colliderDesc
         .setDensity(cfg.density)
@@ -872,7 +911,20 @@ export default {
         .setFriction(0.5);
       physics.createCollider(colliderDesc, body);
 
-      return { kind, scale, mesh, halo, body, active: false, state: 'idle' };
+      return {
+        kind,
+        scale,
+        mesh,
+        halo,
+        fuseHalo,
+        fuseHaloBase,
+        fuseTip,
+        fusePhase: BAD_FUSE_PHASE[kind] || 0,
+        sparkTimer: 0,
+        body,
+        active: false,
+        state: 'idle',
+      };
     }
 
     function acquireEntry(kind) {
@@ -929,6 +981,7 @@ export default {
       entry.mesh.visible = true;
       entry.active = true;
       entry.state = 'falling';
+      if (entry.fuseTip) entry.sparkTimer = 0.02;
       active.push(entry);
     }
 
@@ -991,8 +1044,8 @@ export default {
 
       _burstOrigin.set(basketX + (t.x - basketX) * 0.35, basketY + 0.12, 0.15);
       particles.burst(_burstOrigin, {
-        count: bad ? 14 : kind === 'grapes-gold' ? 26 : 18,
-        colors: bad ? BAD_JUICE : JUICE[kind] || JUICE['grapes-red'],
+        count: bad ? 20 : kind === 'grapes-gold' ? 26 : 18,
+        colors: bad ? BAD_BOMB_BURST : JUICE[kind] || JUICE['grapes-red'],
         speedMin: 1.6,
         speedMax: 4.6,
         lifeMin: 0.28,
@@ -1000,7 +1053,7 @@ export default {
         gravity: -11,
         drag: 0.9,
         spread: 0.3,
-        intensity: 1.45,
+        intensity: bad ? 1.85 : 1.45,
         upward: 0.55,
       });
 
@@ -1207,6 +1260,22 @@ export default {
         const r = entry.body.rotation();
         entry.mesh.position.set(t.x, t.y, t.z);
         entry.mesh.quaternion.set(r.x, r.y, r.z, r.w);
+        if (entry.fuseHalo) {
+          const pulse = 0.78 + 0.32 * Math.sin(tNow * 18 + entry.fusePhase);
+          entry.fuseHalo.scale.setScalar(entry.fuseHaloBase * pulse);
+        }
+        if (entry.fuseTip) {
+          entry.sparkTimer -= step;
+          if (entry.sparkTimer <= 0) {
+            entry.sparkTimer += 0.075;
+            if (entry.sparkTimer < -0.075) entry.sparkTimer = 0.075;
+            _v3.set(entry.fuseTip.x, entry.fuseTip.y, entry.fuseTip.z)
+              .multiplyScalar(entry.scale)
+              .applyQuaternion(entry.mesh.quaternion)
+              .add(entry.mesh.position);
+            particles.burst(_v3, FUSE_SPARK_OPTIONS);
+          }
+        }
       }
 
       // Ambient life: garland flicker, drifting dust, particle fade.
