@@ -805,28 +805,31 @@ const GLASS_MENISCUS_PROFILE = [
   [0.392, 0.441],
   [0.402, 0.452],
 ];
+// Stylized oak barrel sized to read as a substantial prop next to the
+// ~3-unit bottle, ~1.1-unit crate and ~2.3-unit cart bed.
+const BARREL_HEIGHT = 2.35;
 const BARREL_PROFILE = [
   [0, 0],
-  [0.52, 0],
-  [0.64, 0.1],
-  [0.73, 0.45],
-  [0.77, 0.8],
-  [0.73, 1.15],
-  [0.64, 1.5],
-  [0.54, 1.6],
-  [0.5, 1.6],
-  [0.49, 1.54],
+  [0.73, 0],
+  [0.9, 0.15],
+  [1.02, 0.66],
+  [1.08, 1.175],
+  [1.02, 1.69],
+  [0.9, 2.2],
+  [0.75, 2.35],
+  [0.7, 2.35],
+  [0.68, 2.27],
 ];
 const BARREL_INTERIOR_PROFILE = [
-  [0, 0.06],
-  [0.44, 0.06],
-  [0.54, 0.13],
-  [0.63, 0.36],
-  [0.665, 0.72],
-  [0.665, 0.95],
-  [0.63, 1.2],
-  [0.56, 1.42],
-  [0.47, 1.55],
+  [0, 0.09],
+  [0.62, 0.09],
+  [0.76, 0.19],
+  [0.88, 0.52],
+  [0.93, 1.03],
+  [0.93, 1.37],
+  [0.88, 1.73],
+  [0.78, 2.04],
+  [0.66, 2.23],
 ];
 const CORK_PROFILE = [
   [0, -0.275],
@@ -2040,28 +2043,29 @@ export function createBarrel(options = {}) {
   const opts = options && typeof options === 'object' ? options : {};
   const { withTop = false } = opts;
   const group = new THREE.Group();
-  const chimeGeo = cachedGeo('barrelChime', () => new THREE.TorusGeometry(0.512, 0.022, 12, 48));
+  const half = BARREL_HEIGHT / 2;
+  const chimeGeo = cachedGeo('barrelChime', () => new THREE.TorusGeometry(0.72, 0.03, 12, 48));
   const body = new THREE.Mesh(
     mergedGeo('barrelBody', () => [
-      placed(cachedGeo('barrel', () => lathe(BARREL_PROFILE, 48)), { pos: [0, -0.8, 0] }),
-      placed(chimeGeo, { pos: [0, -0.79, 0], rot: [Math.PI / 2, 0, 0] }),
-      placed(chimeGeo, { pos: [0, 0.79, 0], rot: [Math.PI / 2, 0, 0] }),
+      placed(cachedGeo('barrel', () => lathe(BARREL_PROFILE, 48)), { pos: [0, -half, 0] }),
+      placed(chimeGeo, { pos: [0, -(half - 0.015), 0], rot: [Math.PI / 2, 0, 0] }),
+      placed(chimeGeo, { pos: [0, half - 0.015, 0], rot: [Math.PI / 2, 0, 0] }),
     ]),
     Materials.barrelWood(),
   );
   body.castShadow = true;
   body.receiveShadow = true;
   group.add(body);
-  const hoopGeo = (r) => cachedGeo(`hoop:${r}`, () => new THREE.TorusGeometry(r, 0.035, 10, 48));
+  const hoopGeo = (r) => cachedGeo(`hoop:${r}`, () => new THREE.TorusGeometry(r, 0.048, 10, 48));
   const hoops = [
-    [0.16, 0.665],
-    [0.5, 0.742],
-    [1.1, 0.738],
-    [1.44, 0.662],
+    [-0.92, 0.932],
+    [-0.43, 1.04],
+    [0.43, 1.035],
+    [0.92, 0.93],
   ];
   const hoopsMesh = new THREE.Mesh(
     mergedGeo('barrelHoops', () =>
-      hoops.map(([y, r]) => placed(hoopGeo(r), { pos: [0, y - 0.8, 0], rot: [Math.PI / 2, 0, 0] })),
+      hoops.map(([y, r]) => placed(hoopGeo(r), { pos: [0, y, 0], rot: [Math.PI / 2, 0, 0] })),
     ),
     Materials.iron(),
   );
@@ -2070,29 +2074,29 @@ export function createBarrel(options = {}) {
   // Copper spigot: flange, spout, tip ring and cross-key handle merged into one mesh.
   const tap = new THREE.Mesh(
     mergedGeo('barrelTapMesh', () => [
-      placed(cachedGeo('barrelTapFlange', () => new THREE.CylinderGeometry(0.072, 0.078, 0.06, 20)), {
-        pos: [0, -0.46, 0.69],
+      placed(cachedGeo('barrelTapFlange', () => new THREE.CylinderGeometry(0.1, 0.109, 0.085, 20)), {
+        pos: [0, -0.66, 0.965],
         rot: [Math.PI / 2, 0, 0],
       }),
-      placed(cachedGeo('barrelTapSpout', () => new THREE.CylinderGeometry(0.05, 0.056, 0.26, 20)), {
-        pos: [0, -0.46, 0.85],
+      placed(cachedGeo('barrelTapSpout', () => new THREE.CylinderGeometry(0.07, 0.078, 0.36, 20)), {
+        pos: [0, -0.66, 1.19],
         rot: [Math.PI / 2, 0, 0],
       }),
-      placed(cachedGeo('barrelTapTip', () => new THREE.TorusGeometry(0.052, 0.012, 8, 24)), {
-        pos: [0, -0.46, 0.98],
+      placed(cachedGeo('barrelTapTip', () => new THREE.TorusGeometry(0.073, 0.017, 8, 24)), {
+        pos: [0, -0.66, 1.372],
       }),
-      placed(cachedGeo('barrelTapStem', () => new THREE.CylinderGeometry(0.022, 0.026, 0.12, 14)), {
-        pos: [0, -0.35, 0.84],
+      placed(cachedGeo('barrelTapStem', () => new THREE.CylinderGeometry(0.031, 0.036, 0.17, 14)), {
+        pos: [0, -0.5, 1.175],
       }),
-      placed(cachedGeo('barrelTapHandle', () => new THREE.CylinderGeometry(0.02, 0.02, 0.19, 14)), {
-        pos: [0, -0.295, 0.84],
+      placed(cachedGeo('barrelTapHandle', () => new THREE.CylinderGeometry(0.028, 0.028, 0.266, 14)), {
+        pos: [0, -0.42, 1.175],
         rot: [0, 0, Math.PI / 2],
       }),
-      placed(cachedGeo('barrelTapKnob', () => new THREE.SphereGeometry(0.028, 12, 9)), {
-        pos: [-0.1, -0.295, 0.84],
+      placed(cachedGeo('barrelTapKnob', () => new THREE.SphereGeometry(0.039, 12, 9)), {
+        pos: [-0.14, -0.42, 1.175],
       }),
-      placed(cachedGeo('barrelTapKnob', () => new THREE.SphereGeometry(0.028, 12, 9)), {
-        pos: [0.1, -0.295, 0.84],
+      placed(cachedGeo('barrelTapKnob', () => new THREE.SphereGeometry(0.039, 12, 9)), {
+        pos: [0.14, -0.42, 1.175],
       }),
     ]),
     Materials.copper(),
@@ -2103,17 +2107,17 @@ export function createBarrel(options = {}) {
     // Real inset lid with chime ring, recessed groove and wooden bung.
     const lid = new THREE.Mesh(
       mergedGeo('barrelLid', () => [
-        placed(cachedGeo('barrelLidDisc', () => new THREE.CylinderGeometry(0.465, 0.465, 0.05, 48)), { pos: [0, 0.765, 0] }),
-        placed(cachedGeo('barrelLidChime', () => new THREE.TorusGeometry(0.492, 0.026, 12, 48)), {
-          pos: [0, 0.785, 0],
+        placed(cachedGeo('barrelLidDisc', () => new THREE.CylinderGeometry(0.65, 0.65, 0.07, 48)), { pos: [0, half - 0.035, 0] }),
+        placed(cachedGeo('barrelLidChime', () => new THREE.TorusGeometry(0.69, 0.034, 12, 48)), {
+          pos: [0, half - 0.015, 0],
           rot: [Math.PI / 2, 0, 0],
         }),
-        placed(cachedGeo('barrelLidInset', () => new THREE.TorusGeometry(0.36, 0.014, 8, 40)), {
-          pos: [0, 0.793, 0],
+        placed(cachedGeo('barrelLidInset', () => new THREE.TorusGeometry(0.5, 0.018, 8, 40)), {
+          pos: [0, half - 0.007, 0],
           rot: [Math.PI / 2, 0, 0],
         }),
-        placed(cachedGeo('bung', () => new THREE.CylinderGeometry(0.07, 0.082, 0.06, 18)), { pos: [0, 0.805, 0] }),
-        placed(cachedGeo('bungCap', () => new THREE.CylinderGeometry(0.06, 0.07, 0.018, 18)), { pos: [0, 0.835, 0] }),
+        placed(cachedGeo('bung', () => new THREE.CylinderGeometry(0.098, 0.115, 0.084, 18)), { pos: [0, half + 0.005, 0] }),
+        placed(cachedGeo('bungCap', () => new THREE.CylinderGeometry(0.084, 0.098, 0.025, 18)), { pos: [0, half + 0.035, 0] }),
       ]),
       Materials.woodDark(),
     );
@@ -2131,7 +2135,7 @@ export function createBarrel(options = {}) {
         ...relief('barrel', { normalScale: 0.55, aoIntensity: 0.9, bumpScale: 0.012 }),
       }),
     );
-    interior.position.y = -0.8;
+    interior.position.y = -half;
     group.add(interior);
   }
   group.userData.kind = 'barrel';
@@ -2214,14 +2218,14 @@ export function createCorkscrew(options = {}) {
       placed(
         cachedGeo('corkscrewHelix', () => {
           const pts = [];
-          const turns = 2.6;
-          const steps = 44;
+          const turns = 3.2;
+          const steps = 52;
           for (let i = 0; i <= steps; i++) {
             const t = i / steps;
             const a = t * turns * Math.PI * 2;
-            pts.push(new THREE.Vector3(Math.cos(a) * 0.12, -0.05 - t * 0.48, Math.sin(a) * 0.12));
+            pts.push(new THREE.Vector3(Math.cos(a) * 0.12, -0.05 - t * 0.65, Math.sin(a) * 0.12));
           }
-          return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, 0.028, 6, false);
+          return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 64, 0.028, 6, false);
         }),
         { pos: [0, 0.05, 0] },
       ),

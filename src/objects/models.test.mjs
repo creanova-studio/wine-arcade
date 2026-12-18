@@ -10,6 +10,7 @@ import {
   createChocolate,
   createCork,
   createCorkGold,
+  createCorkscrew,
   createFiambre,
   createGlass,
   createGrapeCluster,
@@ -398,6 +399,17 @@ test('cork is one natural cellular mesh with planar caps and cork-gold keeps its
     assert.ok(band && Math.abs(band.scale.x - 1.35) < 1e-6, 'cork-gold keeps its 1.35 band');
   }));
 
+test('corkscrew keeps its handle, collar and worm at a proportional height within three draw calls', () =>
+  withStubCanvas(() => {
+    const corkscrew = createCorkscrew();
+    assert.equal(corkscrew.userData.kind, 'corkscrew');
+    assert.ok(corkscrew.children.length <= 3, 'corkscrew stays within 3 draw calls');
+    corkscrew.updateMatrixWorld(true);
+    const size = new THREE.Box3().setFromObject(corkscrew).getSize(new THREE.Vector3());
+    assert.ok(Math.abs(size.y - 1.4) < 0.08, `corkscrew keeps about 1.4 height (${size.y.toFixed(3)})`);
+    assert.ok(size.x > 0.85 && size.x < 1.0, `corkscrew handle stays proportionate to its height (${size.x.toFixed(3)})`);
+  }));
+
 test('label keeps the vintage row clear of the wax seal and embosses the seal', () =>
   withStubCanvas(() => {
     const label = createLabel();
@@ -609,7 +621,7 @@ test('fiambre is a layered slice stack with a full rind ring and marbling within
     );
   }));
 
-test('barrel keeps dimensions, aligns relief repeat, shows an interior and a readable tap within four draw calls', () =>
+test('barrel keeps reproportioned dimensions, aligns relief repeat, shows an interior and a readable tap within four draw calls', () =>
   withStubCanvas(() => {
     const open = createBarrel();
     const closed = createBarrel({ withTop: true });
@@ -621,11 +633,11 @@ test('barrel keeps dimensions, aligns relief repeat, shows an interior and a rea
     assert.ok(body, 'barrel body uses shared barrel material');
     body.geometry.computeBoundingBox();
     const bb = body.geometry.boundingBox;
-    assert.ok(Math.abs(bb.max.y - bb.min.y - 1.6) < 0.12, 'barrel keeps about 1.6 height');
+    assert.ok(Math.abs(bb.max.y - bb.min.y - 2.35) < 0.12, 'barrel stands about 2.35 tall');
     let maxR = 0;
     const bpos = body.geometry.attributes.position;
     for (let i = 0; i < bpos.count; i++) maxR = Math.max(maxR, Math.hypot(bpos.getX(i), bpos.getZ(i)));
-    assert.ok(maxR <= 0.79 && maxR >= 0.74, `barrel keeps about 0.77 radius (${maxR.toFixed(3)})`);
+    assert.ok(maxR <= 1.11 && maxR >= 1.04, `barrel keeps about 1.08 radius (${maxR.toFixed(3)})`);
     const barrelMat = Materials.barrelWood();
     assert.ok(barrelMat.map && barrelMat.normalMap && barrelMat.aoMap);
     assert.deepEqual(
@@ -644,7 +656,7 @@ test('barrel keeps dimensions, aligns relief repeat, shows an interior and a rea
     assert.ok(interior, 'open barrel exposes a visible oak interior');
     interior.geometry.computeBoundingBox();
     const interiorMinY = interior.geometry.boundingBox.min.y + interior.position.y;
-    assert.ok(interiorMinY < -0.5, `open barrel interior reaches down to its floor (${interiorMinY.toFixed(3)})`);
+    assert.ok(interiorMinY < -0.95, `open barrel interior reaches down to its floor (${interiorMinY.toFixed(3)})`);
     const lid = closed.children.find(
       (c) =>
         c.isMesh &&
@@ -657,11 +669,11 @@ test('barrel keeps dimensions, aligns relief repeat, shows an interior and a rea
     assert.ok(tap, 'barrel has a copper tap');
     tap.geometry.computeBoundingBox();
     const tb = tap.geometry.boundingBox;
-    assert.ok(tb.max.x - tb.min.x > 0.13, `tap has a real handle width (${(tb.max.x - tb.min.x).toFixed(3)})`);
-    assert.ok(tb.max.z > 0.94, `tap spout protrudes from the staves (${tb.max.z.toFixed(3)})`);
+    assert.ok(tb.max.x - tb.min.x > 0.3, `tap has a real handle width (${(tb.max.x - tb.min.x).toFixed(3)})`);
+    assert.ok(tb.max.z > 1.34, `tap spout protrudes from the staves (${tb.max.z.toFixed(3)})`);
     const rimAngles = new Set();
     for (let i = 0; i < bpos.count; i++) {
-      if (bpos.getY(i) < 0.55) continue;
+      if (bpos.getY(i) < 0.8) continue;
       rimAngles.add(Math.round(Math.atan2(bpos.getZ(i), bpos.getX(i)) * 100));
     }
     assert.ok(rimAngles.size >= 32, `barrel rim silhouette is smooth (${rimAngles.size} angles)`);
