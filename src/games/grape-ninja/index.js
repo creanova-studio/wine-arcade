@@ -49,7 +49,10 @@ const KIND_DEFS = {
   peach: { radius: 0.64, scale: 1.0, model: 'sliceable' },
   'cork-gold': { radius: 0.42, scale: 1.15, model: 'gold' },
   'grapes-rotten': { radius: 0.58, scale: 0.95, model: 'rotten' },
-  barrel: { radius: 0.77, scale: 0.45, model: 'barrel' },
+  // Shared barrel model is 2.35 tall with a 1.08 max radius. Scale 0.4 keeps a
+  // ~0.94-tall danger barrel proportional to the fruit, and radius*scale keeps
+  // the original 0.3465 hit circle (0.4465 after the 0.1 cut pad).
+  barrel: { radius: 0.87, scale: 0.4, model: 'barrel' },
 };
 
 const MAX_ACTIVE = 26;
@@ -98,11 +101,30 @@ export default {
       return res;
     };
 
-    // Stylised vineyard mural backdrop (shared procedural texture).
+    // -----------------------------------------------------------------------
+    // Layered vineyard backdrop: shared mural plus a procedural dusk grade,
+    // afterglow haze and two receding ridge silhouettes so the environment
+    // reads with depth beyond one plane. Every canvas is deterministic (no
+    // Math.random) and owned for disposal.
+    // -----------------------------------------------------------------------
+    function layerTexture(w, h, draw) {
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const c2d = canvas.getContext('2d');
+      if (c2d) draw(c2d, w, h);
+      const map = own(new THREE.CanvasTexture(canvas));
+      map.colorSpace = THREE.SRGBColorSpace;
+      return map;
+    }
+
+    // Stylised vineyard mural (shared procedural texture), warm-graded to sit in
+    // the dusk palette instead of competing with the playable fruit.
     const bgGeo = own(new THREE.PlaneGeometry(20, 36));
     const bgMat = own(
       new THREE.MeshBasicMaterial({
         map: tex('vineyard'),
+        color: 0xe6ccc2,
         depthWrite: false,
         fog: false,
       }),
@@ -112,14 +134,191 @@ export default {
     backdrop.renderOrder = -10;
     scene.add(backdrop);
 
+    // Dusk grade: bordeaux veil over the top and bottom (calms the playfield and
+    // keeps the HUD legible), a dusty plum veil through the mid-field so the
+    // sky settles into a calm vineyard dusk instead of a flat red wall, and a
+    // warm set-sun afterglow band pooling just above the ridge line.
+    const hazeMap = layerTexture(256, 512, (c2d, w, h) => {
+      const g = c2d.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, 'rgba(10,3,10,0.9)');
+      g.addColorStop(0.17, 'rgba(24,6,18,0.52)');
+      g.addColorStop(0.27, 'rgba(36,13,28,0.34)');
+      g.addColorStop(0.36, 'rgba(50,20,36,0.34)');
+      g.addColorStop(0.46, 'rgba(66,32,46,0.4)');
+      g.addColorStop(0.56, 'rgba(78,42,54,0.36)');
+      g.addColorStop(0.6, 'rgba(150,92,78,0.14)');
+      g.addColorStop(0.64, 'rgba(255,182,116,0.24)');
+      g.addColorStop(0.68, 'rgba(255,198,132,0.32)');
+      g.addColorStop(0.75, 'rgba(228,136,90,0.26)');
+      g.addColorStop(0.84, 'rgba(58,20,30,0.5)');
+      g.addColorStop(0.9, 'rgba(18,6,14,0.82)');
+      g.addColorStop(1, 'rgba(8,3,10,0.9)');
+      c2d.fillStyle = g;
+      c2d.fillRect(0, 0, w, h);
+      // Set-sun afterglow pooling behind the ridges.
+      const sun = c2d.createRadialGradient(w * 0.5, h * 0.7, 6, w * 0.5, h * 0.7, w * 0.62);
+      sun.addColorStop(0, 'rgba(255,204,142,0.26)');
+      sun.addColorStop(0.45, 'rgba(255,162,100,0.12)');
+      sun.addColorStop(1, 'rgba(255,140,80,0)');
+      c2d.fillStyle = sun;
+      c2d.fillRect(0, 0, w, h);
+      // Soft brand-magenta sky wash overhead.
+      const sky = c2d.createRadialGradient(w * 0.5, h * 0.05, 8, w * 0.5, h * 0.05, w * 0.95);
+      sky.addColorStop(0, 'rgba(150,26,70,0.12)');
+      sky.addColorStop(1, 'rgba(60,10,40,0)');
+      c2d.fillStyle = sky;
+      c2d.fillRect(0, 0, w, h);
+    });
+    const hazeGeo = own(new THREE.PlaneGeometry(22, 30));
+    const hazeMat = own(
+      new THREE.MeshBasicMaterial({
+        map: hazeMap,
+        transparent: true,
+        depthWrite: false,
+        fog: false,
+      }),
+    );
+    const duskHaze = new THREE.Mesh(hazeGeo, hazeMat);
+    duskHaze.position.set(0, 0, -8.8);
+    duskHaze.renderOrder = -9;
+    scene.add(duskHaze);
+
+    // Far ridge line: smooth rolling vineyard hills (low-frequency rounded
+    // crests, no peaks) in soft dusky plum with a warm rim light and faint
+    // vine-row bands. The crest rides above the mural's horizon band so the
+    // skyline reads as one calm planted ridge line with real depth behind the
+    // trellis; the fill is opaque so nothing jagged shows through.
+    const FAR_RIDGE_TOP = -2.4;
+    const FAR_RIDGE_SPAN = 12;
+    const farRidgeMap = layerTexture(512, 256, (c2d, w, h) => {
+      const crestY = (t) =>
+        -5.05 +
+        0.3 * Math.sin(t * Math.PI * 2 * 1.35 + 0.7) +
+        0.12 * Math.sin(t * Math.PI * 2 * 2.75 + 2.2) +
+        0.05 * Math.sin(t * Math.PI * 2 * 4.1 + 4);
+      const crest = (x) => ((FAR_RIDGE_TOP - crestY(x / w)) / FAR_RIDGE_SPAN) * h;
+      c2d.clearRect(0, 0, w, h);
+      c2d.beginPath();
+      c2d.moveTo(0, h);
+      for (let x = 0; x <= w; x += 4) c2d.lineTo(x, crest(x));
+      c2d.lineTo(w, h);
+      c2d.closePath();
+      const fill = c2d.createLinearGradient(0, h * 0.16, 0, h);
+      fill.addColorStop(0, 'rgba(112,62,78,1)');
+      fill.addColorStop(0.34, 'rgba(84,44,62,1)');
+      fill.addColorStop(0.72, 'rgba(58,30,46,1)');
+      fill.addColorStop(1, 'rgba(40,20,34,1)');
+      c2d.fillStyle = fill;
+      c2d.fill();
+      c2d.save();
+      c2d.clip();
+      c2d.strokeStyle = 'rgba(150,192,124,0.1)';
+      c2d.lineWidth = 1.4;
+      for (let i = 0; i < 4; i++) {
+        const y = h * (0.56 + i * 0.11);
+        c2d.beginPath();
+        for (let x = 0; x <= w; x += 6) {
+          const yy = y + Math.sin((x / w) * Math.PI * 3 + i * 1.7) * h * 0.016;
+          if (x === 0) c2d.moveTo(x, yy);
+          else c2d.lineTo(x, yy);
+        }
+        c2d.stroke();
+      }
+      c2d.restore();
+      c2d.strokeStyle = 'rgba(255,184,122,0.4)';
+      c2d.lineWidth = 2.2;
+      c2d.beginPath();
+      for (let x = 0; x <= w; x += 4) {
+        const y = crest(x) + 1.6;
+        if (x === 0) c2d.moveTo(x, y);
+        else c2d.lineTo(x, y);
+      }
+      c2d.stroke();
+    });
+    const farRidgeGeo = own(new THREE.PlaneGeometry(26, FAR_RIDGE_SPAN));
+    const farRidgeMat = own(
+      new THREE.MeshBasicMaterial({ map: farRidgeMap, transparent: true, depthWrite: false }),
+    );
+    const farRidge = new THREE.Mesh(farRidgeGeo, farRidgeMat);
+    farRidge.position.set(0, -8.4, -8.1);
+    farRidge.renderOrder = -8;
+    scene.add(farRidge);
+
+    // Near ridge and vineyard floor band: smooth rolling foreground hills that
+    // ground the trellis posts and close the frame with warm reflected dusk
+    // light sheening the soil.
+    const NEAR_RIDGE_TOP = -4.84;
+    const NEAR_RIDGE_SPAN = 11;
+    const nearRidgeMap = layerTexture(512, 256, (c2d, w, h) => {
+      const crestY = (t) =>
+        -7.55 +
+        0.42 * Math.sin(t * Math.PI * 2 * 1.15 + 1.1) +
+        0.18 * Math.sin(t * Math.PI * 2 * 2.4 + 3) +
+        0.07 * Math.sin(t * Math.PI * 2 * 3.6 + 5.2);
+      const crest = (x) => ((NEAR_RIDGE_TOP - crestY(x / w)) / NEAR_RIDGE_SPAN) * h;
+      c2d.clearRect(0, 0, w, h);
+      c2d.beginPath();
+      c2d.moveTo(0, h);
+      for (let x = 0; x <= w; x += 4) c2d.lineTo(x, crest(x));
+      c2d.lineTo(w, h);
+      c2d.closePath();
+      const soil = c2d.createLinearGradient(0, h * 0.2, 0, h);
+      soil.addColorStop(0, 'rgba(70,38,52,1)');
+      soil.addColorStop(0.3, 'rgba(46,24,34,1)');
+      soil.addColorStop(1, 'rgba(24,13,24,1)');
+      c2d.fillStyle = soil;
+      c2d.fill();
+      c2d.save();
+      c2d.clip();
+      const sheen = c2d.createLinearGradient(0, h * 0.24, 0, h * 0.52);
+      sheen.addColorStop(0, 'rgba(255,176,108,0.2)');
+      sheen.addColorStop(1, 'rgba(255,150,90,0)');
+      c2d.fillStyle = sheen;
+      c2d.fillRect(0, h * 0.2, w, h * 0.4);
+      for (let i = 0; i < 5; i++) {
+        const base = h * (0.44 + i * 0.12);
+        c2d.strokeStyle = i % 2 ? 'rgba(8,3,7,0.5)' : 'rgba(120,168,84,0.1)';
+        c2d.lineWidth = 1.6 + i * 0.5;
+        c2d.beginPath();
+        for (let x = 0; x <= w; x += 6) {
+          const yy =
+            base +
+            Math.sin((x / w) * Math.PI * 2.2 + i * 2.4) * h * 0.022 +
+            Math.cos(x * 0.05 + i) * 1.5;
+          if (x === 0) c2d.moveTo(x, yy);
+          else c2d.lineTo(x, yy);
+        }
+        c2d.stroke();
+      }
+      c2d.restore();
+      c2d.strokeStyle = 'rgba(255,184,118,0.4)';
+      c2d.lineWidth = 2;
+      c2d.beginPath();
+      for (let x = 0; x <= w; x += 4) {
+        const y = crest(x) + 1.4;
+        if (x === 0) c2d.moveTo(x, y);
+        else c2d.lineTo(x, y);
+      }
+      c2d.stroke();
+    });
+    const nearRidgeGeo = own(new THREE.PlaneGeometry(26, NEAR_RIDGE_SPAN));
+    const nearRidgeMat = own(
+      new THREE.MeshBasicMaterial({ map: nearRidgeMap, transparent: true, depthWrite: false }),
+    );
+    const nearRidge = new THREE.Mesh(nearRidgeGeo, nearRidgeMat);
+    nearRidge.position.set(0, -10.34, -7.2);
+    nearRidge.renderOrder = -7;
+    scene.add(nearRidge);
+
     // Warm string lights (guirnaldas) across the top of the playfield.
     const bulbGeo = own(new THREE.SphereGeometry(0.075, 12, 8));
-    const bulbMat = own(new THREE.MeshBasicMaterial({ color: 0xffe2a8, toneMapped: false }));
-    const bulbTints = [0xffffff, 0xf0bd69, 0xfff0d7].map((color) => new THREE.Color(color));
-    const garlandSprites = [];
+    const bulbMat = own(new THREE.MeshBasicMaterial({ color: 0xffd89a, toneMapped: false }));
+    const bulbTints = [0xffecc9, 0xf0bd69, 0xffdda6].map((color) => new THREE.Color(color));
+    // Every pulsing environmental glow (garland, trellis lantern) shares one list.
+    const glowSprites = [];
     const garlands = [
-      { xa: -5.8, xb: 5.8, y: 5.35, sag: 1.05, z: -1.9, count: 15 },
-      { xa: -6.4, xb: 6.4, y: 4.25, sag: 0.9, z: -3.3, count: 13 },
+      { xa: -5.8, xb: 5.8, y: 5.35, sag: 1.05, z: -1.9, count: 17, glow: 0.58, tint: 0xffd88a },
+      { xa: -6.4, xb: 6.4, y: 4.25, sag: 0.9, z: -3.3, count: 15, glow: 0.46, tint: 0xf6b96a },
     ];
     for (const g of garlands) {
       const N = 24;
@@ -141,7 +340,7 @@ export default {
       const m = new THREE.Matrix4();
       for (let i = 0; i < g.count; i++) {
         const t = (i + 0.5) / g.count;
-        const bulbScale = 0.88 + (i % 3) * 0.08;
+        const bulbScale = 0.95 + (i % 3) * 0.09;
         m.makeScale(bulbScale, bulbScale, bulbScale);
         m.setPosition(
           g.xa + (g.xb - g.xa) * t,
@@ -156,34 +355,73 @@ export default {
       if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
       scene.add(inst);
 
-      const glowBase = g.z > -2.5 ? 0.95 : 0.72;
       for (let i = 0; i < 3; i++) {
         const t = (i + 0.5) / 3;
-        const sprite = createGlowSprite(0xffd88a, glowBase);
+        const sprite = createGlowSprite(g.tint, g.glow);
+        own(sprite.material);
         sprite.position.set(
           g.xa + (g.xb - g.xa) * t,
           g.y - Math.sin(Math.PI * t) * g.sag,
           g.z + 0.08,
         );
         scene.add(sprite);
-        garlandSprites.push({ sprite, phase: i * 2.1 + g.z, base: glowBase });
+        glowSprites.push({ sprite, phase: i * 2.1 + g.z, base: g.glow });
       }
     }
 
-    // Keep background fruit attached to the vine posts, outside the target playfield.
+    // Background fruit stays attached to the vine posts (no detached floating
+    // decor), outside the target playfield; each post hangs one small warm
+    // lantern from the inner end of its crossbar, clear of the leaf canopy and
+    // the hanging cluster so it never reads as a bright disc on the foliage.
     const posts = [
-      [-3.55, -7.5, -2.0, 2.3, 0.35],
-      [3.55, -7.5, -2.0, 2.3, -0.35],
-      [-4.15, -8.4, -4.2, 2.2, 0.6],
-      [4.15, -8.4, -4.2, 2.2, -0.6],
+      // x, y, z, scale, ry, lantern local x, lantern local y
+      [-3.55, -7.5, -2.0, 2.3, 0.35, 0.78, 0.88],
+      [3.55, -7.5, -2.0, 2.3, -0.35, -0.78, 0.88],
+      [-4.15, -8.4, -4.2, 2.2, 0.6, 0.78, 0.9],
+      [4.15, -8.4, -4.2, 2.2, -0.6, -0.78, 0.9],
     ];
-    for (const [x, y, z, s, ry] of posts) {
+    const lanterns = [];
+    const lanternMat = own(new THREE.MeshBasicMaterial({ color: 0xffc266, toneMapped: false }));
+    const lanternBulbs = new THREE.InstancedMesh(bulbGeo, lanternMat, posts.length);
+    const lanternHaloMat = own(
+      new THREE.SpriteMaterial({
+        map: tex('glow'),
+        color: 0xffa955,
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        opacity: 0.5,
+        toneMapped: false,
+      }),
+    );
+    const lanternM = new THREE.Matrix4();
+    for (let i = 0; i < posts.length; i++) {
+      const [x, y, z, s, ry, llx, lly] = posts[i];
       const post = createVinePost();
       post.position.set(x, y, z);
       post.scale.setScalar(s);
       post.rotation.y = ry;
       scene.add(post);
+
+      // Lantern hangs below the crossbar at its inboard end, just in front of
+      // the trellis, with a compact amber halo.
+      const lx = x + llx * Math.cos(ry) * s;
+      const ly = y + lly * s;
+      const lz = z - llx * Math.sin(ry) * s + 0.24;
+      lanternM.makeScale(1.25, 1.25, 1.25);
+      lanternM.setPosition(lx, ly, lz);
+      lanternBulbs.setMatrixAt(i, lanternM);
+
+      const halo = new THREE.Sprite(lanternHaloMat);
+      const base = i < 2 ? 0.46 : 0.38;
+      halo.scale.set(base, base, 1);
+      halo.position.set(lx, ly, lz + 0.04);
+      scene.add(halo);
+      lanterns.push({ sprite: halo });
+      glowSprites.push({ sprite: halo, phase: 1.3 + i * 1.9, base });
     }
+    lanternBulbs.instanceMatrix.needsUpdate = true;
+    scene.add(lanternBulbs);
 
     // Floating golden dust (one Points draw call, gentle upward drift).
     const dustArr = new Float32Array(DUST_COUNT * 3);
@@ -205,7 +443,7 @@ export default {
         color: 0xffd88a,
         size: 0.14,
         transparent: true,
-        opacity: 0.55,
+        opacity: 0.6,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
         sizeAttenuation: true,
@@ -216,21 +454,60 @@ export default {
     dust.frustumCulled = false;
     scene.add(dust);
 
-    // Firefly-like warm bulbs hovering in the vineyard.
+    // Soft warm bokeh layer (one Points draw call) drifting behind the playfield
+    // for atmospheric depth between the trellis and the ridges.
+    const BOKEH_COUNT = 26;
+    const bokehArr = new Float32Array(BOKEH_COUNT * 3);
+    const bokehMeta = new Float32Array(BOKEH_COUNT * 2);
+    const bokehRng = mulberry32(0x51a7c3);
+    for (let i = 0; i < BOKEH_COUNT; i++) {
+      bokehArr[i * 3] = (bokehRng() - 0.5) * 11;
+      bokehArr[i * 3 + 1] = -6.5 + bokehRng() * 11.5;
+      bokehArr[i * 3 + 2] = -6.6 + bokehRng() * 2.6;
+      bokehMeta[i * 2] = 0.05 + bokehRng() * 0.1;
+      bokehMeta[i * 2 + 1] = bokehRng() * Math.PI * 2;
+    }
+    const bokehGeo = own(new THREE.BufferGeometry());
+    const bokehAttr = new THREE.BufferAttribute(bokehArr, 3);
+    bokehAttr.setUsage(THREE.DynamicDrawUsage);
+    bokehGeo.setAttribute('position', bokehAttr);
+    const bokehMat = own(
+      new THREE.PointsMaterial({
+        map: tex('glow'),
+        color: 0xffbf7a,
+        size: 0.52,
+        transparent: true,
+        opacity: 0.2,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        sizeAttenuation: true,
+        toneMapped: false,
+      }),
+    );
+    const bokeh = new THREE.Points(bokehGeo, bokehMat);
+    bokeh.frustumCulled = false;
+    scene.add(bokeh);
+
+    // Firefly-like warm bulbs hovering in the vineyard and around the trellis.
     const fireflies = [];
     const fireflyDefs = [
-      [-3.0, 5.0, -2.2, 0.4],
-      [3.1, 4.5, -2.4, 1.8],
-      [-2.7, 1.1, -3.0, 2.9],
-      [2.8, -1.6, -2.8, 4.1],
-      [0.4, 5.5, -3.2, 5.3],
-      [-3.3, -3.1, -2.5, 0.9],
+      [-3.0, 5.0, -2.2, 0.4, 0.42],
+      [3.1, 4.5, -2.4, 1.8, 0.38],
+      [-2.7, 1.1, -3.0, 2.9, 0.34],
+      [2.8, -1.6, -2.8, 4.1, 0.4],
+      [0.4, 5.5, -3.2, 5.3, 0.36],
+      [-3.3, -3.1, -2.5, 0.9, 0.44],
+      [3.4, -3.4, -2.6, 2.3, 0.42],
+      [-4.4, 2.2, -4.4, 3.6, 0.5],
+      [4.5, 1.4, -4.6, 5.9, 0.46],
+      [-1.4, -4.6, -3.8, 1.2, 0.36],
     ];
-    for (const [x, y, z, phase] of fireflyDefs) {
-      const sprite = createGlowSprite(0xffd88a, 0.42);
+    for (const [x, y, z, phase, base] of fireflyDefs) {
+      const sprite = createGlowSprite(0xffd88a, base);
+      own(sprite.material);
       sprite.position.set(x, y, z);
       scene.add(sprite);
-      fireflies.push({ sprite, bx: x, by: y, phase });
+      fireflies.push({ sprite, bx: x, by: y, phase, base });
     }
 
     // Soft vignette overlay so the playfield stays the focus.
@@ -263,8 +540,8 @@ export default {
     vignette.renderOrder = 20;
     scene.add(vignette);
 
-    // Lights: warm key with soft shadow, golden rim, bordeaux fill.
-    const hemi = new THREE.HemisphereLight(0xffd9b0, 0x1c0710, 0.62);
+    // Lights: warm key with soft shadow, amber rim, dusk bounce and lantern spill.
+    const hemi = new THREE.HemisphereLight(0xffd9b0, 0x1c0710, 0.66);
     scene.add(hemi);
 
     const keyLight = new THREE.DirectionalLight(0xffd6a0, 1.28);
@@ -284,13 +561,20 @@ export default {
     scene.add(keyLight);
     scene.add(keyLight.target);
 
-    const rimLight = new THREE.DirectionalLight(0xd6ad62, 0.85);
+    const rimLight = new THREE.DirectionalLight(0xf0b571, 0.95);
     rimLight.position.set(-5, 5, -5);
     scene.add(rimLight);
 
-    const magentaLight = new THREE.PointLight(0xb3123f, 10, 30, 2);
-    magentaLight.position.set(0, -2, -4);
+    // Warm dusk bounce off the vine floor, tucked behind the playfield.
+    const magentaLight = new THREE.PointLight(0xc2354f, 12, 30, 2);
+    magentaLight.position.set(0, -3.2, -4.4);
     scene.add(magentaLight);
+
+    // Lantern spill from the trellis so the posts and attached clusters catch
+    // warm light instead of reading as flat silhouettes.
+    const trellisLight = new THREE.PointLight(0xffb066, 12, 26, 2);
+    trellisLight.position.set(0, 4.4, -1.2);
+    scene.add(trellisLight);
 
     // -----------------------------------------------------------------------
     // Effects
@@ -868,8 +1152,8 @@ export default {
       time += step;
 
       // Ambient light motion runs during intro, play and results; props remain grounded.
-      for (let i = 0; i < garlandSprites.length; i++) {
-        const s = garlandSprites[i];
+      for (let i = 0; i < glowSprites.length; i++) {
+        const s = glowSprites[i];
         const pulse = 0.82 + 0.18 * Math.sin(time * 1.7 + s.phase);
         s.sprite.scale.setScalar(s.base * pulse);
       }
@@ -878,8 +1162,18 @@ export default {
         f.sprite.position.x = f.bx + Math.sin(time * 0.5 + f.phase) * 0.55;
         f.sprite.position.y = f.by + Math.cos(time * 0.4 + f.phase * 1.3) * 0.45;
         const pulse = 0.8 + 0.25 * Math.sin(time * 2.2 + f.phase);
-        f.sprite.scale.setScalar(0.42 * pulse);
+        f.sprite.scale.setScalar(f.base * pulse);
       }
+      for (let i = 0; i < BOKEH_COUNT; i++) {
+        const p = i * 3;
+        bokehArr[p + 1] += bokehMeta[i * 2] * step;
+        bokehArr[p] += Math.sin(time * 0.24 + bokehMeta[i * 2 + 1]) * 0.05 * step;
+        if (bokehArr[p + 1] > 5.4) {
+          bokehArr[p + 1] = -6.6;
+          bokehArr[p] = ((i * 2.399963) % 11) - 5.5;
+        }
+      }
+      bokehAttr.needsUpdate = true;
       for (let i = 0; i < DUST_COUNT; i++) {
         const p = i * 3;
         dustArr[p + 1] += dustMeta[i * 2] * step;
@@ -930,8 +1224,13 @@ export default {
       }
       particles.qualityScale = settings.particles ?? 1;
       dust.visible = level < 3;
+      bokeh.visible = level < 2;
       for (let i = 0; i < fireflies.length; i++) {
         fireflies[i].sprite.visible = level < 3 || i < 2;
+      }
+      // Trellis lantern halos survive every tier; the far pair drops on minimal.
+      for (let i = 0; i < lanterns.length; i++) {
+        lanterns[i].sprite.visible = level < 3 || i < 2;
       }
     }
 
@@ -939,7 +1238,7 @@ export default {
       scene,
       camera,
       bloom: true,
-      bloomStrength: 0.78,
+      bloomStrength: 0.84,
       environmentIntensity: 0.42,
       update,
       onResize,
