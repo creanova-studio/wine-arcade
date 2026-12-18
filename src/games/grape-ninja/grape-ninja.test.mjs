@@ -32,8 +32,7 @@ test('base points per kind (grapes 20, fruit 10, cork-gold 50, danger 0)', () =>
   assert.equal(BASE_POINTS.pear, 10);
   assert.equal(BASE_POINTS.peach, 10);
   assert.equal(BASE_POINTS[GOLD_KIND], 50);
-  assert.equal(BASE_POINTS['grapes-rotten'], 0);
-  assert.equal(BASE_POINTS.barrel, 0);
+  assert.equal(BASE_POINTS.bomb, 0);
 
   for (const kind of SLICEABLE_KINDS) {
     const state = createRound();
@@ -58,7 +57,7 @@ test('danger kinds pay 0 and are classified correctly', () => {
   assert.equal(GRAVITY, -11.5);
   assert.equal(LIVES, 3);
   assert.equal(ROUND_DURATION, 60);
-  assert.equal(ALL_KINDS.length, 8);
+  assert.equal(ALL_KINDS.length, 7);
   for (const kind of DANGER_KINDS) {
     assert.equal(isDangerous(kind), true);
     assert.equal(BASE_POINTS[kind], 0);
@@ -98,7 +97,7 @@ test('both dangerous kinds lose one life and reset the chain', () => {
 test('danger through registerSlice also loses a life and resets chain', () => {
   const state = createRound();
   registerSlice(state, 'grapes-red');
-  const res = registerSlice(state, 'barrel');
+  const res = registerSlice(state, 'bomb');
   assert.equal(res.points, 0);
   assert.equal(res.event, 'danger');
   assert.equal(state.lives, 2);
@@ -221,10 +220,10 @@ test('chain expires after a gap greater than 0.55 s', () => {
 
 test('spawn table ramps monotonically from 0 to 60 seconds', () => {
   const samples = [0, 10, 20, 30, 40, 50, 60].map((t) => spawnTable(t));
-  assert.ok(Math.abs(samples[0].interval - 0.95) < 1e-6);
-  assert.ok(Math.abs(samples[6].interval - 0.5) < 1e-6);
-  assert.ok(Math.abs(samples[0].danger - 0.08) < 1e-6);
-  assert.ok(Math.abs(samples[6].danger - 0.18) < 1e-6);
+  assert.ok(Math.abs(samples[0].interval - 0.78) < 1e-6);
+  assert.ok(Math.abs(samples[6].interval - 0.42) < 1e-6);
+  assert.ok(Math.abs(samples[0].danger - 0.2) < 1e-6);
+  assert.ok(Math.abs(samples[6].danger - 0.34) < 1e-6);
   for (let i = 1; i < samples.length; i++) {
     assert.ok(samples[i].interval < samples[i - 1].interval, 'interval strictly decreases');
     assert.ok(samples[i].danger > samples[i - 1].danger, 'danger strictly increases');

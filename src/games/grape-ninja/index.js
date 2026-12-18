@@ -64,17 +64,14 @@ const KIND_DEFS = {
   pear: { radius: 0.55, scale: 1.0, model: 'sliceable' },
   peach: { radius: 0.64, scale: 1.0, model: 'sliceable' },
   'cork-gold': { radius: 0.42, scale: 1.15, model: 'gold' },
-  'grapes-rotten': { radius: 0.58, scale: 0.95, model: 'rotten' },
-  // Shared barrel model is 2.35 tall with a 1.08 max radius. Scale 0.4 keeps a
-  // ~0.94-tall danger barrel proportional to the fruit, and radius*scale keeps
-  // the original 0.3465 hit circle (0.4465 after the 0.1 cut pad).
-  barrel: { radius: 0.87, scale: 0.4, model: 'barrel' },
+  // Lit-fuse iron bomb is the single danger kind; the hit radius covers its body.
+  bomb: { radius: 0.62, scale: 0.98, model: 'bomb' },
 };
 
 const MAX_ACTIVE = 26;
 const POOL_CAP = 10;
 const HALVES_CAP = 8;
-const DUST_COUNT = 80;
+const DUST_COUNT = 48;
 
 const HUD_SPEC = { timer: 'countdown', lives: 3, combo: true, extra: null, accent: '#C42B57' };
 
@@ -472,7 +469,7 @@ export default {
 
     // Soft warm bokeh layer (one Points draw call) drifting behind the playfield
     // for atmospheric depth between the trellis and the ridges.
-    const BOKEH_COUNT = 26;
+    const BOKEH_COUNT = 16;
     const bokehArr = new Float32Array(BOKEH_COUNT * 3);
     const bokehMeta = new Float32Array(BOKEH_COUNT * 2);
     const bokehRng = mulberry32(0x51a7c3);
@@ -629,29 +626,37 @@ export default {
       }),
     );
 
+    const JUICE_DROP_CAP = 40;
     const juiceDropGeo = own(new THREE.SphereGeometry(0.085, 8, 6));
     juiceDropGeo.scale(0.78, 1.42, 0.78);
+    const juiceDropMat = own(
+      new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.95,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+    );
+    const juiceDropMesh = new THREE.InstancedMesh(juiceDropGeo, juiceDropMat, JUICE_DROP_CAP);
+    juiceDropMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    juiceDropMesh.frustumCulled = false;
+    juiceDropMesh.renderOrder = 5;
+    scene.add(juiceDropMesh);
+    const _dropColor = new THREE.Color();
+    const _dm = new THREE.Matrix4();
+    const _dmPos = new THREE.Vector3();
+    const _dmQuat = new THREE.Quaternion();
+    const _dmScale = new THREE.Vector3();
+    const _dmZero = new THREE.Matrix4().makeScale(0, 0, 0);
     const juiceDrops = [];
-    for (let i = 0; i < 48; i++) {
-      const dropMat = own(
-        new THREE.MeshStandardMaterial({
-          color: 0xffffff,
-          emissive: 0xffffff,
-          emissiveIntensity: 1.45,
-          roughness: 0.08,
-          metalness: 0.02,
-          transparent: true,
-          opacity: 0.96,
-          depthWrite: false,
-          toneMapped: false,
-        }),
-      );
-      const mesh = new THREE.Mesh(juiceDropGeo, dropMat);
-      mesh.visible = false;
-      mesh.renderOrder = 5;
-      scene.add(mesh);
-      juiceDrops.push({ mesh, vx: 0, vy: 0, vz: 0, age: 0, life: 0, scale: 1, active: false });
+    for (let i = 0; i < JUICE_DROP_CAP; i++) {
+      juiceDropMesh.setColorAt(i, _dropColor.setHex(0xffffff));
+      juiceDropMesh.setMatrixAt(i, _dmZero);
+      juiceDrops.push({ idx: i, px: 0, py: 0, pz: 0, vx: 0, vy: 0, vz: 0, age: 0, life: 0, scale: 1, active: false, wasActive: false });
     }
+    if (juiceDropMesh.instanceColor) juiceDropMesh.instanceColor.needsUpdate = true;
+    juiceDropMesh.instanceMatrix.needsUpdate = true;
     let juiceDropCursor = 0;
 
     const splashCanvas = document.createElement('canvas');
@@ -799,17 +804,15 @@ export default {
         stashHalves(kind, built.halves);
       } else if (def.model === 'gold') {
         group = makeGoldCork();
-      } else if (def.model === 'barrel') {
-        group = createWineObject('barrel');
-      } else if (def.model === 'rotten') {
-        group = createWineObject('grapes-rotten');
+      } else if (def.model === 'bomb') {
+        group = createWineObject('bomb');
       } else {
         group = createWineObject(kind);
       }
       group.visible = false;
       scene.add(group);
       const entry = makeEntryFromGroup(kind, group);
-      if (kind === 'barrel' || kind === 'grapes-rotten') {
+      if (kind === 'bomb') {
         let tip = group.userData && group.userData.fuseTipPos;
         let halo = null;
         let ember = null;
@@ -841,7 +844,7 @@ export default {
         entry.fuseHaloBase = halo.scale.x;
         entry.fuseEmber = ember;
         entry.fuseSparkTimer = 0;
-        entry.fusePhase = kind === 'barrel' ? 1.3 : 0;
+        entry.fusePhase = 0.6;
       }
       return entry;
     }
@@ -920,13 +923,24 @@ export default {
       spawnTimer = 0;
     }
 
+    let hudScore = null;
+    let hudTime = null;
+    let hudLives = null;
+    let hudCombo = null;
     function syncHud() {
+      const timeQ = Math.round(round.remaining * 20) / 20;
+      const combo = round.chain >= 2 ? round.chain : 0;
+      if (round.score === hudScore && timeQ === hudTime && round.lives === hudLives && combo === hudCombo) return;
+      hudScore = round.score;
+      hudTime = timeQ;
+      hudLives = round.lives;
+      hudCombo = combo;
       ctx.ui.setHud({
         score: round.score,
-        time: round.remaining,
+        time: timeQ,
         timeMax: ROUND_DURATION,
         lives: round.lives,
-        combo: round.chain >= 2 ? round.chain : 0,
+        combo,
       });
     }
 
@@ -944,7 +958,7 @@ export default {
       const y = bBottom - 1.4;
       const targetX = clamp(x + rand(-1.7, 1.7), bLeft + 0.7, bRight - 0.7);
       const targetY = rand(bTop * 0.18, bTop * 0.88) - slot * 0.35;
-      const flight = rand(1.28, 1.72);
+      const flight = rand(1.06, 1.44);
       const vy = (targetY - y) / flight - 0.5 * GRAVITY * flight;
       const vx = (targetX - x) / flight;
 
@@ -995,19 +1009,11 @@ export default {
         d.vx = Math.cos(ang) * speed;
         d.vy = Math.sin(ang) * speed * 0.78 + rand(0.8, 2.9);
         d.vz = rand(0.15, 2.4);
-        d.mesh.position.set(
-          o.x + rand(-0.16, 0.16),
-          o.y + rand(-0.16, 0.16),
-          o.z + rand(0.05, 0.22),
-        );
-        d.mesh.material.color.setHex(color);
-        d.mesh.material.emissive.setHex(color);
-        d.mesh.material.opacity = 0.96;
-        d.mesh.scale.setScalar(d.scale);
-        _v0.set(d.vx, d.vy, d.vz).normalize();
-        _q.setFromUnitVectors(_up, _v0);
-        d.mesh.quaternion.copy(_q);
-        d.mesh.visible = true;
+        d.px = o.x + rand(-0.16, 0.16);
+        d.py = o.y + rand(-0.16, 0.16);
+        d.pz = o.z + rand(0.05, 0.22);
+        juiceDropMesh.setColorAt(d.idx, _dropColor.setHex(color));
+        if (juiceDropMesh.instanceColor) juiceDropMesh.instanceColor.needsUpdate = true;
       }
       const s = juiceSplats[juiceSplatCursor];
       juiceSplatCursor = (juiceSplatCursor + 1) % juiceSplats.length;
@@ -1023,31 +1029,43 @@ export default {
     }
 
     function updateJuiceFx(dt) {
+      let dropsDirty = false;
       for (let i = 0; i < juiceDrops.length; i++) {
         const d = juiceDrops[i];
-        if (!d.active) continue;
+        if (!d.active) {
+          if (d.wasActive) {
+            d.wasActive = false;
+            juiceDropMesh.setMatrixAt(d.idx, _dmZero);
+            dropsDirty = true;
+          }
+          continue;
+        }
+        d.wasActive = true;
+        dropsDirty = true;
         d.age += dt;
         if (d.age >= d.life) {
           d.active = false;
-          d.mesh.visible = false;
+          d.wasActive = false;
+          juiceDropMesh.setMatrixAt(d.idx, _dmZero);
           continue;
         }
         d.vy -= 12.5 * dt;
-        const p = d.mesh.position;
-        p.x += d.vx * dt;
-        p.y += d.vy * dt;
-        p.z += d.vz * dt;
+        d.px += d.vx * dt;
+        d.py += d.vy * dt;
+        d.pz += d.vz * dt;
         _v0.set(d.vx, d.vy, d.vz);
         if (_v0.lengthSq() > 1e-6) {
           _v0.normalize();
-          _q.setFromUnitVectors(_up, _v0);
-          d.mesh.quaternion.copy(_q);
+          _dmQuat.setFromUnitVectors(_up, _v0);
         }
         const remain = d.life - d.age;
         const fade = Math.min(1, remain / 0.14);
-        d.mesh.material.opacity = 0.96 * fade;
-        d.mesh.scale.setScalar(d.scale * (0.72 + 0.28 * fade));
+        _dmPos.set(d.px, d.py, d.pz);
+        _dmScale.setScalar(d.scale * (0.72 + 0.28 * fade) * Math.max(fade, 0.05));
+        _dm.compose(_dmPos, _dmQuat, _dmScale);
+        juiceDropMesh.setMatrixAt(d.idx, _dm);
       }
+      if (dropsDirty) juiceDropMesh.instanceMatrix.needsUpdate = true;
       for (let i = 0; i < juiceSplats.length; i++) {
         const s = juiceSplats[i];
         if (!s.active) continue;
@@ -1169,8 +1187,8 @@ export default {
           }
           o.fuseSparkTimer -= dt;
           if (o.fuseSparkTimer <= 0) {
-            o.fuseSparkTimer += 0.08;
-            if (o.fuseSparkTimer < -0.08) o.fuseSparkTimer = 0.08;
+            o.fuseSparkTimer += 0.15;
+            if (o.fuseSparkTimer < -0.15) o.fuseSparkTimer = 0.15;
             _e.set(o.rx, o.ry, o.rz, 'XYZ');
             _v2.set(o.fuseTip.x, o.fuseTip.y, o.fuseTip.z)
               .multiplyScalar(o.scale)
@@ -1227,7 +1245,7 @@ export default {
         releaseEntry(o);
         removeActive(o);
         particles.burst(_origin, {
-          count: 36,
+          count: 24,
           colors: JUICE_COLORS.danger,
           speedMin: 2.4,
           speedMax: 7.2,
@@ -1264,7 +1282,7 @@ export default {
           swirl: 1.2,
         });
         particles.burst(_origin, {
-          count: 16,
+          count: 12,
           colors: [0xfff1c9, 0xffd88a],
           speedMin: 4.5,
           speedMax: 9.5,
@@ -1279,7 +1297,7 @@ export default {
         ctx.audio.sfx('gold', { volume: 0.95 });
       } else {
         particles.burst(_origin, {
-          count: 24,
+          count: 16,
           colors: JUICE_COLORS[o.kind] || JUICE_COLORS['grapes-red'],
           speedMin: 2.2,
           speedMax: 6.5,

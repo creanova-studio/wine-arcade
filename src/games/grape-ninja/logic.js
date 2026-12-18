@@ -3,7 +3,7 @@
  * No Three.js or DOM imports so it can be unit-tested in Node.
  *
  * Round: 60 s, 3 lives, chain window 0.55 s.
- * Base points: grapes 20, fruits 10, golden cork 50, danger 0.
+ * Base points: grapes 20, fruits 10, golden cork 50, danger (lit bomb) 0.
  * Chain multiplier: chain >= 2 ? min(5, 1 + (chain - 1) * 0.5) : 1.
  * Milestone bonuses: chain 3 +30, chain 5 +60, chain 8 +120.
  */
@@ -17,7 +17,7 @@ export const MAX_MULTIPLIER = 5;
 export const GOLD_KIND = 'cork-gold';
 export const CLUSTER_KINDS = Object.freeze(['grapes-red', 'grapes-white']);
 export const FRUIT_KINDS = Object.freeze(['apple', 'pear', 'peach']);
-export const DANGER_KINDS = Object.freeze(['grapes-rotten', 'barrel']);
+export const DANGER_KINDS = Object.freeze(['bomb']);
 export const SAFE_KINDS = Object.freeze([...CLUSTER_KINDS, ...FRUIT_KINDS]);
 export const SLICEABLE_KINDS = Object.freeze([...CLUSTER_KINDS, ...FRUIT_KINDS]);
 export const ALL_KINDS = Object.freeze([...SLICEABLE_KINDS, GOLD_KIND, ...DANGER_KINDS]);
@@ -29,8 +29,7 @@ export const BASE_POINTS = Object.freeze({
   pear: 10,
   peach: 10,
   'cork-gold': 50,
-  'grapes-rotten': 0,
-  barrel: 0,
+  bomb: 0,
 });
 
 export const MILESTONES = Object.freeze({ 3: 30, 5: 60, 8: 120 });
@@ -48,7 +47,7 @@ const SAFE_WEIGHTS = Object.freeze([
 ]);
 
 export function isDangerous(kind) {
-  return kind === 'grapes-rotten' || kind === 'barrel';
+  return kind === 'bomb';
 }
 
 export function basePoints(kind) {
@@ -75,7 +74,7 @@ function lerp(a, b, t) {
 
 /**
  * Difficulty curve for the current elapsed round time.
- * interval 0.95 s -> 0.5 s, danger 0.08 -> 0.18, gold 0.05 -> 0.07,
+ * interval 0.78 s -> 0.42 s, danger (lit bomb) 0.20 -> 0.34, gold 0.05 -> 0.07,
  * simultaneous waves 1 -> 3. All fields are monotonic in elapsed time.
  */
 export function spawnTable(elapsed = 0) {
@@ -83,10 +82,10 @@ export function spawnTable(elapsed = 0) {
   const p = clamp01(t / ROUND_DURATION);
   return {
     p,
-    interval: lerp(0.95, 0.5, p),
-    danger: lerp(0.08, 0.18, p),
+    interval: lerp(0.78, 0.42, p),
+    danger: lerp(0.2, 0.34, p),
     gold: lerp(0.05, 0.07, p),
-    waves: p < 1 / 3 ? 1 : p < 2 / 3 ? 2 : 3,
+    waves: p < 0.28 ? 1 : p < 0.58 ? 2 : 3,
   };
 }
 
@@ -106,7 +105,7 @@ export function pickKind(rng, table = spawnTable(0)) {
   const danger = table?.danger || 0;
   const gold = table?.gold || 0;
   const r = rng();
-  if (r < danger) return rng() < 0.55 ? 'grapes-rotten' : 'barrel';
+  if (r < danger) return 'bomb';
   if (r < danger + gold) return GOLD_KIND;
   const safeSpan = Math.max(1e-6, 1 - danger - gold);
   const t = clamp01((r - danger - gold) / safeSpan);
