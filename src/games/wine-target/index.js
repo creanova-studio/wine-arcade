@@ -82,6 +82,8 @@ const _matrix = new THREE.Matrix4();
 const _position = new THREE.Vector3();
 const _quat = new THREE.Quaternion();
 const _scale = new THREE.Vector3(1, 1, 1);
+const _rot = new THREE.Quaternion();
+const _zAxis = new THREE.Vector3(0, 0, 1);
 
 /** Impact particles and sound flavour per target kind. */
 const HIT_FX = {
@@ -167,6 +169,50 @@ function easeOutBack(t) {
   const c3 = c1 + 1;
   const u = t - 1;
   return 1 + c3 * u * u * u + c1 * u * u;
+}
+
+// Cabernet stage board: layered gradients plus deterministic fine grain so the
+// panel behind the playfield reads as warm lacquered cloth instead of flat paint.
+function makeStageBoardTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const g = canvas.getContext('2d');
+  if (g) {
+    const base = g.createLinearGradient(0, 0, 0, 512);
+    base.addColorStop(0, '#3b1724');
+    base.addColorStop(0.5, '#5b283d');
+    base.addColorStop(1, '#2a0d18');
+    g.fillStyle = base;
+    g.fillRect(0, 0, 512, 512);
+
+    const glow = g.createRadialGradient(256, 236, 26, 256, 256, 340);
+    glow.addColorStop(0, 'rgba(150,68,90,0.55)');
+    glow.addColorStop(0.55, 'rgba(98,40,60,0.24)');
+    glow.addColorStop(1, 'rgba(20,7,14,0)');
+    g.fillStyle = glow;
+    g.fillRect(0, 0, 512, 512);
+
+    for (let i = 0; i < 96; i++) {
+      const y = (i * 71) % 512;
+      g.fillStyle = i % 2 === 0 ? 'rgba(255,214,190,0.028)' : 'rgba(10,3,7,0.045)';
+      g.fillRect(0, y, 512, 1);
+      if (i % 7 === 0) {
+        g.fillStyle = 'rgba(255,226,196,0.02)';
+        g.fillRect((i * 137) % 512, 0, 1, 512);
+      }
+    }
+
+    const vignette = g.createRadialGradient(256, 256, 150, 256, 256, 372);
+    vignette.addColorStop(0, 'rgba(12,4,9,0)');
+    vignette.addColorStop(0.7, 'rgba(12,4,9,0.16)');
+    vignette.addColorStop(1, 'rgba(12,4,9,0.62)');
+    g.fillStyle = vignette;
+    g.fillRect(0, 0, 512, 512);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
 }
 
 // Rapier (≈2 MB) is imported lazily and initialized once per page load.
@@ -266,9 +312,18 @@ export default {
 
     // Warm low-level wash gives the receded winery architecture enough shape
     // to read without competing with the brighter target plane.
-    const backWash = new THREE.PointLight(0x8c342b, 9, 20, 2);
-    backWash.position.set(0, 1.5, BACKDROP_Z_NEAR + 0.5);
+    const backWash = new THREE.PointLight(0xc25a3a, 11, 18, 2);
+    backWash.position.set(0, 1.6, BACKDROP_Z_NEAR + 0.4);
     scene.add(backWash);
+
+    // Warm wall washers just in front of the side arches so the hall picks up
+    // amber bounce without washing the target plane forward.
+    const archWashA = new THREE.PointLight(0xffa45c, 7.2, 8.5, 2);
+    archWashA.position.set(-4.1, 1.9, BACKDROP_Z_NEAR - 1.05);
+    const archWashB = new THREE.PointLight(0xffa45c, 7.2, 8.5, 2);
+    archWashB.position.set(4.1, 1.9, BACKDROP_Z_NEAR - 1.05);
+    scene.add(archWashA);
+    scene.add(archWashB);
 
     // -----------------------------------------------------------------------
     // World registration comes first so bounds are known before layout
@@ -299,77 +354,292 @@ export default {
     const floorY = B.bottom - 0.5; // physics floor surface (cork bounces)
 
     // -----------------------------------------------------------------------
-    // Backdrop: a dim, receded winery wall. Only the silhouettes listed in
-    // BACKDROP_SHAPES are built back here, so no bottle, barrel or grape
-    // cluster shape ever competes with the real targets on the playfield.
+    // Backdrop: a warm winery hall built only from the silhouettes listed in
+    // BACKDROP_SHAPES (wall, panel, arch, trellis, bulb), so no bottle, barrel
+    // or grape cluster shape ever competes with the targets on the playfield.
     // -----------------------------------------------------------------------
     const backdropShapes = new Set(BACKDROP_SHAPES);
     const addBackdrop = (shape, obj) => {
       if (backdropShapes.has(shape)) scene.add(obj);
       return obj;
     };
+    const setInstance = (mesh, index, x, y, z, sx, sy, sz, rz = 0) => {
+      _position.set(x, y, z);
+      _scale.set(sx, sy, sz);
+      if (rz) _rot.setFromAxisAngle(_zAxis, rz);
+      else _rot.identity();
+      _matrix.compose(_position, _rot, _scale);
+      mesh.setMatrixAt(index, _matrix);
+    };
 
-    const backdropMat = own(new THREE.MeshStandardMaterial({ color: 0x2a1417, roughness: 0.96, metalness: 0 }));
-    const backdropPanelMat = own(new THREE.MeshStandardMaterial({ color: 0x43221d, roughness: 0.88, metalness: 0.04 }));
-    const backdropTrimMat = own(new THREE.MeshStandardMaterial({ color: 0x704426, roughness: 0.72, metalness: 0.18 }));
-    const archMat = own(new THREE.MeshStandardMaterial({ color: 0x32171b, roughness: 0.92 }));
+    // Warm winery hall palette: oxblood plaster, toasted oak, antique gold.
+    const backdropMat = own(
+      new THREE.MeshStandardMaterial({
+        color: 0x6d3b35,
+        map: tex('stone'),
+        roughness: 0.95,
+        metalness: 0,
+      }),
+    );
+    const backdropPanelMat = own(
+      new THREE.MeshStandardMaterial({
+        color: 0x7a3c34,
+        map: tex('stone'),
+        roughness: 0.86,
+        metalness: 0.04,
+        emissive: 0x1c0808,
+        emissiveIntensity: 0.22,
+      }),
+    );
+    const backdropWoodMat = own(
+      new THREE.MeshStandardMaterial({
+        color: 0x8a5732,
+        map: tex('woodDark'),
+        roughness: 0.76,
+        metalness: 0.06,
+      }),
+    );
+    const backdropTrimMat = own(
+      new THREE.MeshStandardMaterial({
+        color: 0x9c6c3a,
+        roughness: 0.58,
+        metalness: 0.28,
+        emissive: 0x2a180a,
+        emissiveIntensity: 0.24,
+      }),
+    );
+    const archMat = own(
+      new THREE.MeshStandardMaterial({
+        color: 0x3b1a1d,
+        roughness: 0.9,
+        metalness: 0.02,
+        emissive: 0x261009,
+        emissiveIntensity: 0.26,
+      }),
+    );
+    const unitBoxGeo = own(new THREE.BoxGeometry(1, 1, 1));
 
+    // Far hall wall: textured warm plaster with a raised central panel field.
     const wall = new THREE.Mesh(own(new THREE.BoxGeometry(28, 34, 0.4)), backdropMat);
     wall.position.set(0, 0, BACKDROP_Z_FAR);
     addBackdrop('wall', wall);
 
-    // One dim wall panel instead of the old bright marble face.
-    const panel = new THREE.Mesh(own(new THREE.BoxGeometry(15, 13, 0.18)), backdropPanelMat);
-    panel.position.set(0, 0.4, BACKDROP_Z_FAR + 0.22);
+    const panel = new THREE.Mesh(own(new THREE.BoxGeometry(17.5, 16.5, 0.16)), backdropPanelMat);
+    panel.position.set(0, 0.6, BACKDROP_Z_FAR + 0.2);
     addBackdrop('panel', panel);
 
-    const floor = new THREE.Mesh(own(new THREE.BoxGeometry(28, 0.4, 15)), backdropMat);
+    const panelTrim = new THREE.InstancedMesh(unitBoxGeo, backdropTrimMat, 5);
+    panelTrim.frustumCulled = false;
+    setInstance(panelTrim, 0, -8.75, 0.6, BACKDROP_Z_FAR + 0.28, 0.16, 16.5, 0.18);
+    setInstance(panelTrim, 1, 8.75, 0.6, BACKDROP_Z_FAR + 0.28, 0.16, 16.5, 0.18);
+    setInstance(panelTrim, 2, 0, 8.85, BACKDROP_Z_FAR + 0.28, 17.5, 0.16, 0.18);
+    // Brass borders on the floor runner.
+    setInstance(panelTrim, 3, -2.24, floorY + 0.02, -0.9, 0.1, 0.024, 12);
+    setInstance(panelTrim, 4, 2.24, floorY + 0.02, -0.9, 0.1, 0.024, 12);
+    panelTrim.instanceMatrix.needsUpdate = true;
+    addBackdrop('panel', panelTrim);
+
+    // Warm oak floor with a cabernet runner.
+    const floorTex = own(tex('woodDark').clone());
+    floorTex.needsUpdate = true;
+    floorTex.repeat.set(7, 4);
+    const floorMat = own(
+      new THREE.MeshStandardMaterial({
+        color: 0x936040,
+        map: floorTex,
+        roughness: 0.62,
+        metalness: 0.08,
+      }),
+    );
+    const floor = new THREE.Mesh(own(new THREE.BoxGeometry(28, 0.4, 15)), floorMat);
     floor.position.set(0, floorY - 0.2, -1.0); // top surface at floorY
     floor.receiveShadow = true;
     scene.add(floor);
 
-    // Three recessed arches: plain architectural shapes, nothing object-like.
-    const archBodyGeo = own(new THREE.PlaneGeometry(3.2, 5.8));
-    const archCrownGeo = own(new THREE.TorusGeometry(1.6, 0.11, 6, 26, Math.PI));
-    for (let i = 0; i < 3; i++) {
-      const arch = new THREE.Group();
-      const body = new THREE.Mesh(archBodyGeo, archMat);
-      body.position.y = -2.9;
-      arch.add(body);
-      const crown = new THREE.Mesh(archCrownGeo, backdropTrimMat);
-      arch.add(crown);
-      arch.position.set((i - 1) * 4.7, B.bottom + 7.4, BACKDROP_Z_NEAR - 1.5);
-      addBackdrop('arch', arch);
-    }
+    const runnerMat = own(
+      new THREE.MeshStandardMaterial({
+        color: 0x5c2032,
+        map: tex('weave'),
+        roughness: 0.94,
+        metalness: 0.02,
+      }),
+    );
+    const runner = new THREE.Mesh(own(new THREE.PlaneGeometry(4.4, 12)), runnerMat);
+    runner.rotation.x = -Math.PI / 2;
+    runner.position.set(0, floorY + 0.012, -0.9);
+    addBackdrop('panel', runner);
 
-    // Very dim wooden slat trellis in front of the arches.
-    const slatGeo = own(new THREE.BoxGeometry(0.16, 13, 0.1));
-    const trellis = new THREE.Group();
-    for (let i = -3; i <= 3; i++) {
-      const slat = new THREE.Mesh(slatGeo, backdropTrimMat);
-      slat.position.set(i * 1.75, 0, 0);
-      trellis.add(slat);
+    // Layered atmospheric haze inside the backdrop depth band.
+    const hazeMat = own(
+      new THREE.MeshBasicMaterial({
+        map: tex('glow'),
+        color: 0xc25436,
+        transparent: true,
+        opacity: 0.15,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        toneMapped: false,
+      }),
+    );
+    const haze = new THREE.Mesh(own(new THREE.PlaneGeometry(19, 15)), hazeMat);
+    haze.position.set(0, 1.6, BACKDROP_Z_NEAR - 0.55);
+    haze.renderOrder = -8;
+    addBackdrop('wall', haze);
+
+    const floorHazeMat = own(
+      new THREE.MeshBasicMaterial({
+        map: tex('glow'),
+        color: 0xff9b56,
+        transparent: true,
+        opacity: 0.12,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        toneMapped: false,
+      }),
+    );
+    const floorHaze = new THREE.Mesh(own(new THREE.PlaneGeometry(18, 7.5)), floorHazeMat);
+    floorHaze.position.set(0, floorY + 1.25, BACKDROP_Z_NEAR - 0.35);
+    floorHaze.renderOrder = -7;
+    addBackdrop('wall', floorHaze);
+
+    // Three tall recessed arches with oak piers, antique-gold crowns and a
+    // warm alcove glow, all instanced so the richer hall stays layer-cheap.
+    const archGroup = new THREE.Group();
+    const archR = 1.5;
+    const archH = 9.5;
+    const archZ = BACKDROP_Z_NEAR - 1.35;
+    const archShape = new THREE.Shape();
+    archShape.moveTo(-archR, -archH);
+    archShape.lineTo(archR, -archH);
+    archShape.lineTo(archR, 0);
+    archShape.absarc(0, 0, archR, 0, Math.PI, false);
+    archShape.lineTo(-archR, -archH);
+    const archFaceGeo = own(new THREE.ShapeGeometry(archShape, 22));
+    const archFaces = new THREE.InstancedMesh(archFaceGeo, archMat, 3);
+    archFaces.frustumCulled = false;
+    const archCrownGeo = own(new THREE.TorusGeometry(archR + 0.12, 0.13, 8, 34, Math.PI));
+    const archCrowns = new THREE.InstancedMesh(archCrownGeo, backdropTrimMat, 3);
+    archCrowns.frustumCulled = false;
+    const archInnerCrownGeo = own(new THREE.TorusGeometry(archR - 0.18, 0.045, 8, 26, Math.PI));
+    const archInnerCrowns = new THREE.InstancedMesh(archInnerCrownGeo, backdropTrimMat, 3);
+    archInnerCrowns.frustumCulled = false;
+    const archBlocks = new THREE.InstancedMesh(unitBoxGeo, backdropTrimMat, 12);
+    archBlocks.frustumCulled = false;
+    const archPiers = new THREE.InstancedMesh(unitBoxGeo, backdropWoodMat, 6);
+    archPiers.frustumCulled = false;
+    const archGlowMat = own(
+      new THREE.MeshBasicMaterial({
+        map: tex('glow'),
+        color: 0xffa05a,
+        transparent: true,
+        opacity: 0.24,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        toneMapped: false,
+      }),
+    );
+    const archGlows = new THREE.InstancedMesh(own(new THREE.PlaneGeometry(1, 1)), archGlowMat, 3);
+    archGlows.frustumCulled = false;
+    archGlows.renderOrder = -5;
+    for (let i = 0; i < 3; i++) {
+      const x = (i - 1) * 4.4;
+      const y = floorY + archH;
+      setInstance(archFaces, i, x, y, archZ, 1, 1, 1);
+      setInstance(archCrowns, i, x, y, archZ + 0.03, 1, 1, 1);
+      setInstance(archInnerCrowns, i, x, y, archZ + 0.08, 1, 1, 1);
+      setInstance(archGlows, i, x, y - archH / 2 + 1.2, archZ + 0.16, 3.6, 7.6, 1);
+      const blockBase = i * 4;
+      for (let side = 0; side < 2; side++) {
+        const sx = x + (side === 0 ? -1 : 1) * (archR + 0.12);
+        const pi = i * 2 + side;
+        setInstance(archPiers, pi, sx, y - archH / 2, archZ + 0.04, 0.26, archH, 0.24);
+        setInstance(archBlocks, blockBase + side * 2, sx, y - archH + 0.13, archZ + 0.08, 0.48, 0.26, 0.34);
+        setInstance(archBlocks, blockBase + side * 2 + 1, sx, y + 0.02, archZ + 0.08, 0.46, 0.22, 0.34);
+      }
     }
-    trellis.position.set(0, 0, BACKDROP_Z_NEAR - 0.9);
+    archFaces.instanceMatrix.needsUpdate = true;
+    archCrowns.instanceMatrix.needsUpdate = true;
+    archInnerCrowns.instanceMatrix.needsUpdate = true;
+    archBlocks.instanceMatrix.needsUpdate = true;
+    archPiers.instanceMatrix.needsUpdate = true;
+    archGlows.instanceMatrix.needsUpdate = true;
+    archGroup.add(archFaces, archCrowns, archInnerCrowns, archBlocks, archPiers, archGlows);
+    addBackdrop('arch', archGroup);
+
+    // Oak trellis lattice in front of the arches: two instanced meshes so the
+    // quality tiers still thin its detail by hiding the diagonal braces.
+    const trellis = new THREE.Group();
+    const trellisMain = new THREE.InstancedMesh(unitBoxGeo, backdropWoodMat, 11);
+    trellisMain.frustumCulled = false;
+    for (let i = 0; i < 7; i++) {
+      const x = (i - 3) * 1.75;
+      setInstance(trellisMain, i, x, 0.2, 0, 0.16, 14.2, 0.11);
+    }
+    const rails = [-5.1, -1.7, 1.7, 5.1];
+    for (let i = 0; i < rails.length; i++) {
+      setInstance(trellisMain, 7 + i, 0, rails[i], 0.02, 12.6, 0.13, 0.11);
+    }
+    trellisMain.instanceMatrix.needsUpdate = true;
+    const trellisDetail = new THREE.InstancedMesh(unitBoxGeo, backdropWoodMat, 4);
+    trellisDetail.frustumCulled = false;
+    const braces = [
+      [-3.4, 0.4, 0.62],
+      [3.4, 0.4, -0.62],
+      [-1.7, 0.4, -0.62],
+      [1.7, 0.4, 0.62],
+    ];
+    for (let i = 0; i < braces.length; i++) {
+      const [x, y, rz] = braces[i];
+      setInstance(trellisDetail, i, x, y, -0.01, 0.1, 6.4, 0.1, rz);
+    }
+    trellisDetail.instanceMatrix.needsUpdate = true;
+    trellis.add(trellisMain, trellisDetail);
+    trellis.position.set(0, 0, BACKDROP_Z_NEAR - 0.85);
     addBackdrop('trellis', trellis);
 
-    // Warm string lights along the top, pushed back into the backdrop band
-    // and dimmed so they no longer bloom over the targets.
-    const BULB_COUNT = 14;
+    // Two sagging festoon strands of warm bulbs with additive halos, pushed
+    // back into the backdrop band so they frame the hall without blooming
+    // over the targets.
+    const BULB_COUNT = 26;
+    const bulbGeo = own(new THREE.SphereGeometry(0.095, 8, 6));
     const bulbMat = own(new THREE.MeshBasicMaterial({ color: 0xffc66e, toneMapped: true }));
-    const bulbs = new THREE.InstancedMesh(own(new THREE.SphereGeometry(0.095, 8, 6)), bulbMat, BULB_COUNT);
+    const bulbs = new THREE.InstancedMesh(bulbGeo, bulbMat, BULB_COUNT);
     bulbs.frustumCulled = false;
-    for (let i = 0; i < BULB_COUNT; i++) {
-      const t = i / (BULB_COUNT - 1);
-      const x = -4.7 + t * 9.4;
-      const y = B.top - 0.55 - Math.sin(t * Math.PI) * 0.85;
-      _position.set(x, y, BULB_Z);
-      _scale.set(1, 1, 1);
-      _matrix.compose(_position, _quat, _scale);
-      bulbs.setMatrixAt(i, _matrix);
+    const bulbGlowMat = own(
+      new THREE.MeshBasicMaterial({
+        map: tex('glow'),
+        color: 0xffb45c,
+        transparent: true,
+        opacity: 0.32,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        toneMapped: false,
+      }),
+    );
+    const bulbGlows = new THREE.InstancedMesh(own(new THREE.PlaneGeometry(1, 1)), bulbGlowMat, BULB_COUNT);
+    bulbGlows.frustumCulled = false;
+    bulbGlows.renderOrder = -3;
+    const strands = [
+      { xa: -5.6, xb: 5.6, y: B.top - 0.35, sag: 1.05, z: BULB_Z, count: 15 },
+      { xa: -4.8, xb: 4.8, y: B.top - 2.15, sag: 0.8, z: BULB_Z + 0.12, count: 11 },
+    ];
+    let bulbIndex = 0;
+    for (const strand of strands) {
+      for (let i = 0; i < strand.count; i++) {
+        const t = strand.count > 1 ? i / (strand.count - 1) : 0;
+        const x = strand.xa + (strand.xb - strand.xa) * t;
+        const y = strand.y - Math.sin(t * Math.PI) * strand.sag;
+        setInstance(bulbs, bulbIndex, x, y, strand.z, 1, 1, 1);
+        setInstance(bulbGlows, bulbIndex, x, y, strand.z + 0.03, 0.95, 0.95, 1);
+        bulbIndex += 1;
+      }
     }
     bulbs.instanceMatrix.needsUpdate = true;
+    bulbGlows.instanceMatrix.needsUpdate = true;
     addBackdrop('bulb', bulbs);
+    addBackdrop('bulb', bulbGlows);
 
     // Subtle dust, confined to the backdrop band (never in front of the
     // playfield where it would read as floating objects).
@@ -415,9 +685,9 @@ export default {
       own(new THREE.PlaneGeometry(1, 1)),
       own(
         new THREE.MeshBasicMaterial({
-          color: 0x592a3b,
+          map: own(makeStageBoardTexture()),
           transparent: true,
-          opacity: 0.9,
+          opacity: 0.78,
           depthWrite: false,
           side: THREE.DoubleSide,
         }),
@@ -427,7 +697,15 @@ export default {
     stageBoard.renderOrder = -2;
     scene.add(stageBoard);
 
-    const stageFrameMat = own(new THREE.MeshStandardMaterial({ color: 0xc79250, roughness: 0.4, metalness: 0.42 }));
+    const stageFrameMat = own(
+      new THREE.MeshStandardMaterial({
+        color: 0xc79250,
+        roughness: 0.4,
+        metalness: 0.42,
+        emissive: 0x2a1808,
+        emissiveIntensity: 0.25,
+      }),
+    );
     const stageBarGeo = own(new THREE.BoxGeometry(1, 1, 1));
     stageBars = [];
     for (let i = 0; i < 4; i++) {
@@ -688,7 +966,9 @@ export default {
         case 'botella':
           return -1.5;
         case 'barrica':
-          return -0.82;
+          // Shared barrel model is 2.35 tall and centred on origin, so its
+          // base sits half a height below the target centre before scaling.
+          return -1.175;
         case 'racimo':
           return -0.55;
         default:
@@ -1240,7 +1520,11 @@ export default {
       warmA.intensity = 11 + 1.5 * Math.sin(time * 2.3);
       warmB.intensity = 11 + 1.5 * Math.sin(time * 2.7 + 1.5);
       keyLight.intensity = 1.42 + 0.06 * Math.sin(time * 0.7 + 0.5);
-      backWash.intensity = 9 + 1.5 * Math.sin(time * 0.6 + 0.9);
+      backWash.intensity = 11 + 1.6 * Math.sin(time * 0.6 + 0.9);
+      archWashA.intensity = 7.2 + 0.8 * Math.sin(time * 1.05 + 0.4);
+      archWashB.intensity = 7.2 + 0.8 * Math.sin(time * 1.15 + 2.1);
+      bulbGlowMat.opacity = 0.3 + 0.05 * Math.sin(time * 1.35);
+      hazeMat.opacity = 0.15 + 0.022 * Math.sin(time * 0.45 + 0.3);
 
       for (let i = 0; i < DUST_COUNT; i++) {
         const p = i * 3;
