@@ -4,7 +4,6 @@ import bank from '../../data/questions.json';
 import {
   tex,
   createWineObject,
-  createBottle,
   createGlowSprite,
   createLantern,
 } from '../../objects/models.js';
@@ -43,12 +42,12 @@ const KEY_MAP = Object.freeze({
 });
 
 const ANSWER_LETTERS = ['A', 'B', 'C', 'D'];
-const EMBLEM_Y = 4.35;
-const SHOWCASE_Y = 3.0;
-const SHOWCASE_FIT = 2.4;
-const SHOWCASE_RADIUS_FIT = 1.26;
+const SHOWCASE_Y = 3.68;
+const SHOWCASE_FIT = 1.64;
+const SHOWCASE_RADIUS_FIT = 0.92;
 const SHOWCASE_SURFACE_Y = -1.15;
 const SHOWCASE_SEAT_Y = SHOWCASE_SURFACE_Y + 0.012;
+const DEFAULT_SHOWCASE_KIND = 'bottle-tinto';
 
 const HUD_SPEC = { timer: 'countdown', lives: 0, combo: true, extra: 'Racha 0', accent: '#E0A458' };
 
@@ -385,52 +384,28 @@ export default {
     scene.add(showcaseKey);
 
     // -----------------------------------------------------------------------
-    // Hero emblem behind the panel: golden bottle + corkscrew + glow sprites
-    // -----------------------------------------------------------------------
-    const emblem = new THREE.Group();
-    const emblemBottle = createBottle('gold');
-    emblemBottle.scale.setScalar(1.0);
-    emblemBottle.rotation.z = -0.16;
-    emblem.add(emblemBottle);
-    const emblemCorkscrew = createWineObject('corkscrew');
-    emblemCorkscrew.scale.setScalar(0.85);
-    emblemCorkscrew.position.set(1.3, -0.55, 0.25);
-    emblemCorkscrew.rotation.z = -0.38;
-    emblem.add(emblemCorkscrew);
-    const emblemGlow = createGlowSprite(0xffd88a, 4.4);
-    emblemGlow.position.set(0, -0.1, -0.6);
-    own(emblemGlow.material);
-    emblem.add(emblemGlow);
-    const emblemGlowWarm = createGlowSprite(0xffb46a, 2.4);
-    emblemGlowWarm.position.set(0.2, -0.4, -0.4);
-    own(emblemGlowWarm.material);
-    emblem.add(emblemGlowWarm);
-    emblem.position.set(-2.35, EMBLEM_Y, -3.1);
-    scene.add(emblem);
-
-    // -----------------------------------------------------------------------
     // Showcase anchor for visual questions (pooled per model kind)
     // -----------------------------------------------------------------------
     const showcaseAnchor = new THREE.Group();
     showcaseAnchor.position.set(0, SHOWCASE_Y, -0.9);
     scene.add(showcaseAnchor);
 
-    const showcaseGlow = createGlowSprite(0xffd88a, 3.6);
+    const showcaseGlow = createGlowSprite(0xffd88a, 3.0);
     showcaseGlow.position.set(0, 0.05, -0.5);
     showcaseGlow.material.opacity = 0.62;
     own(showcaseGlow.material);
     showcaseGlow.visible = false;
     showcaseAnchor.add(showcaseGlow);
 
-    const plinthPoolGlow = createGlowSprite(0xffb45e, 3.0);
-    plinthPoolGlow.position.set(0, -1.1, -0.28);
+    const plinthPoolGlow = createGlowSprite(0xffb45e, 2.5);
+    plinthPoolGlow.position.set(0, -1.05, -0.28);
     plinthPoolGlow.material.opacity = 0.32;
     own(plinthPoolGlow.material);
     plinthPoolGlow.visible = false;
     showcaseAnchor.add(plinthPoolGlow);
 
-    const PLINTH_R = 1.34;
-    const plinthFootGeo = own(new THREE.CylinderGeometry(1.36, 1.42, 0.12, 56));
+    const PLINTH_R = 1.02;
+    const plinthFootGeo = own(new THREE.CylinderGeometry(1.04, 1.1, 0.11, 56));
     const plinthFootMat = own(
       new THREE.MeshStandardMaterial({
         color: 0x3a0b1c,
@@ -440,11 +415,11 @@ export default {
       }),
     );
     const plinthFoot = new THREE.Mesh(plinthFootGeo, plinthFootMat);
-    plinthFoot.position.set(0, -1.57, 0);
+    plinthFoot.position.set(0, -1.515, 0);
     plinthFoot.visible = false;
     showcaseAnchor.add(plinthFoot);
 
-    const plinthBodyGeo = own(new THREE.CylinderGeometry(1.3, 1.36, 0.28, 56));
+    const plinthBodyGeo = own(new THREE.CylinderGeometry(0.98, 1.04, 0.25, 56));
     const plinthBodyMat = own(
       new THREE.MeshStandardMaterial({
         color: 0x4a1027,
@@ -454,11 +429,11 @@ export default {
       }),
     );
     const plinthBody = new THREE.Mesh(plinthBodyGeo, plinthBodyMat);
-    plinthBody.position.set(0, -1.37, 0);
+    plinthBody.position.set(0, -1.335, 0);
     plinthBody.visible = false;
     showcaseAnchor.add(plinthBody);
 
-    const plinthTopGeo = own(new THREE.CylinderGeometry(PLINTH_R, 1.3, 0.08, 56));
+    const plinthTopGeo = own(new THREE.CylinderGeometry(PLINTH_R, 0.98, 0.07, 56));
     const plinthTopMat = own(
       new THREE.MeshStandardMaterial({
         color: 0x3d0918,
@@ -468,12 +443,12 @@ export default {
       }),
     );
     const plinthTop = new THREE.Mesh(plinthTopGeo, plinthTopMat);
-    plinthTop.position.set(0, -1.19, 0);
+    plinthTop.position.set(0, -1.185, 0);
     plinthTop.visible = false;
     showcaseAnchor.add(plinthTop);
 
     const plinthGoldTop = new THREE.Mesh(
-      own(new THREE.RingGeometry(1.11, PLINTH_R - 0.01, 64)),
+      own(new THREE.RingGeometry(0.86, PLINTH_R - 0.01, 64)),
       goldMat,
     );
     plinthGoldTop.rotation.x = -Math.PI / 2;
@@ -482,7 +457,7 @@ export default {
     showcaseAnchor.add(plinthGoldTop);
 
     const plinthGoldBand = new THREE.Mesh(
-      own(new THREE.TorusGeometry(PLINTH_R - 0.02, 0.032, 12, 64)),
+      own(new THREE.TorusGeometry(PLINTH_R - 0.02, 0.028, 12, 64)),
       goldMat,
     );
     plinthGoldBand.rotation.x = Math.PI / 2;
@@ -490,13 +465,13 @@ export default {
     plinthGoldBand.visible = false;
     showcaseAnchor.add(plinthGoldBand);
 
-    const plinthGoldBase = new THREE.Mesh(own(new THREE.TorusGeometry(1.4, 0.03, 10, 64)), goldMat);
+    const plinthGoldBase = new THREE.Mesh(own(new THREE.TorusGeometry(1.08, 0.026, 10, 64)), goldMat);
     plinthGoldBase.rotation.x = Math.PI / 2;
     plinthGoldBase.position.set(0, -1.55, 0);
     plinthGoldBase.visible = false;
     showcaseAnchor.add(plinthGoldBase);
 
-    const pedestalGeo = own(new THREE.RingGeometry(1.16, 1.54, 64));
+    const pedestalGeo = own(new THREE.RingGeometry(0.84, 1.17, 64));
     const pedestalMat = own(
       new THREE.MeshBasicMaterial({
         color: 0xf6d27c,
@@ -628,7 +603,7 @@ export default {
       if (activeShowcase && activeShowcase.group.visible) {
         _origin.set(showcaseAnchor.position.x, showcaseAnchor.position.y, showcaseAnchor.position.z + 0.4);
       } else {
-        _origin.set(emblem.position.x + 1.6, emblem.position.y, emblem.position.z + 1);
+        _origin.set(0, SHOWCASE_Y, -0.5);
       }
       return _origin;
     }
@@ -712,8 +687,7 @@ export default {
       explanationEl.textContent = '';
       cardEl.classList.remove('wq-shake');
       inputLocked = false;
-      if (q.visual) showVisual(q.visual);
-      else hideVisual();
+      showVisual(q.visual || DEFAULT_SHOWCASE_KIND);
       updateBar(true);
     }
 
@@ -760,10 +734,10 @@ export default {
           upward: 0.45,
           swirl: 0.8,
         });
-        gsap.killTweensOf(emblem.scale);
+        gsap.killTweensOf(showcaseAnchor.scale);
         gsap.fromTo(
-          emblem.scale,
-          { x: 1.2, y: 1.2, z: 1.2 },
+          showcaseAnchor.scale,
+          { x: 1.04, y: 1.04, z: 1.04 },
           { x: 1, y: 1, z: 1, duration: 0.45, ease: 'back.out(2.2)' },
         );
         ctx.ui.banner(`¡CORRECTO! +${res.points}`, { kind: 'gold' });
@@ -853,15 +827,13 @@ export default {
       time += step;
 
       // Ambient motion runs during intro, play and results.
-      emblem.rotation.y += step * 0.45;
-      emblem.position.y = EMBLEM_Y + Math.sin(time * 0.7) * 0.12;
       if (activeShowcase) {
         activeShowcase.group.rotation.y += step * 0.6;
       }
       if (showcaseGlow.visible) {
         const pulse = 0.9 + 0.1 * Math.sin(time * 2.4);
-        showcaseGlow.scale.setScalar(3.6 * pulse);
-        plinthPoolGlow.scale.setScalar(3.0 * (0.94 + 0.06 * Math.sin(time * 1.8)));
+        showcaseGlow.scale.setScalar(3.0 * pulse);
+        plinthPoolGlow.scale.setScalar(2.5 * (0.94 + 0.06 * Math.sin(time * 1.8)));
         pedestalMat.opacity = 0.5 + 0.14 * Math.sin(time * 2.0);
       }
       canopyGlow.material.opacity = 0.15 + 0.025 * Math.sin(time * 1.1);
@@ -966,7 +938,7 @@ export default {
       running = false;
       finished = true;
       if (typeof window !== 'undefined') window.removeEventListener('keydown', onKey);
-      gsap.killTweensOf(emblem.scale);
+      gsap.killTweensOf(showcaseAnchor.scale);
       gsap.killTweensOf(cardEl);
       layer.remove();
       if (styleEl.parentNode) styleEl.remove();
