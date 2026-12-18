@@ -14,7 +14,6 @@ import {
   Materials,
   createBasket,
   createWineObject,
-  createGlowSprite,
   createVinePost,
 } from '../../objects/models.js';
 import { textTexture } from '../../objects/textures.js';
@@ -67,6 +66,154 @@ const _q = new THREE.Quaternion();
 const _e = new THREE.Euler();
 const _burstOrigin = new THREE.Vector3();
 const _rapBasket = { x: 0, y: 0, z: 0 };
+const _layoutPos = new THREE.Vector3();
+const _layoutScale = new THREE.Vector3();
+const _layoutQ = new THREE.Quaternion();
+const _layoutMatrix = new THREE.Matrix4();
+
+const BARREL_L_SCALE = 0.54;
+const BARREL_R_SCALE = 0.5;
+
+// Layered harvest-vineyard ridges in front of the painted mural. Profiles are
+// deterministic functions of x (low-frequency sums of sines with analytically
+// bounded amplitude, so crests stay smooth and rounded with no sharp peaks) and
+// layout is stable across sessions. The first layer is a distant haze hill
+// whose crest rides just above the mural's painted horizon so the skyline is
+// one calm rolling line; the nearer layers step forward with muted plum/bordo
+// tones and a warm rim on their crests.
+const RIDGE_LAYERS = [
+  {
+    z: -5.92,
+    heightFactor: 0.5,
+    top: 0x8a4150,
+    bottom: 0x5c2632,
+    profile: (t) =>
+      0.76 +
+      0.028 * Math.sin(t * Math.PI * 2 * 1.35 + 0.5) +
+      0.012 * Math.sin(t * Math.PI * 2 * 2.7 + 2),
+  },
+  {
+    z: -5.82,
+    heightFactor: 0.52,
+    top: 0x632a37,
+    bottom: 0x33111d,
+    profile: (t) =>
+      0.52 +
+      0.07 * Math.sin(t * Math.PI * 2 * 1.25 + 0.4) +
+      0.03 * Math.sin(t * Math.PI * 2 * 2.6 + 1.6) +
+      0.015 * Math.cos(t * Math.PI * 2 * 3.9 + 2.3),
+  },
+  {
+    z: -5.42,
+    heightFactor: 0.5,
+    top: 0x47222f,
+    bottom: 0x240d18,
+    profile: (t) =>
+      0.4 +
+      0.06 * Math.sin(t * Math.PI * 2 * 1.5 + 2.2) +
+      0.03 * Math.sin(t * Math.PI * 2 * 2.9 + 0.7) +
+      0.015 * Math.cos(t * Math.PI * 2 * 4.6 + 3.4),
+  },
+  {
+    z: -5.05,
+    heightFactor: 0.44,
+    top: 0x3c2a22,
+    bottom: 0x1d0f14,
+    profile: (t) =>
+      0.36 +
+      0.05 * Math.sin(t * Math.PI * 2 * 1.7 + 4.1) +
+      0.025 * Math.sin(t * Math.PI * 2 * 3.3 + 2.3),
+    rows: 5,
+  },
+];
+
+const GARLAND_DEFS = [
+  { drop: 0.98, sag: 0.72, z: -2.05, span: 1.04, count: 11 },
+  { drop: 1.92, sag: 0.58, z: -2.85, span: 1.1, count: 9 },
+];
+const GARLAND_HALOS = [
+  { g: 0, t: 0.16, base: 0.22 },
+  { g: 0, t: 0.5, base: 0.25 },
+  { g: 0, t: 0.84, base: 0.22 },
+  { g: 1, t: 0.2, base: 0.2 },
+  { g: 1, t: 0.5, base: 0.22 },
+  { g: 1, t: 0.8, base: 0.2 },
+];
+const GARLAND_BULB_COUNT = GARLAND_DEFS.reduce((sum, def) => sum + def.count, 0);
+
+/** Build a normalized rolling-ridge silhouette (x -0.5..0.5, y 0..profile). */
+function buildRidgeGeometry(profile, topColor, bottomColor, segments = 48) {
+  const count = segments + 1;
+  const positions = new Float32Array(count * 2 * 3);
+  const colors = new Float32Array(count * 2 * 3);
+  const indices = [];
+  const cTop = new THREE.Color(topColor);
+  const cBot = new THREE.Color(bottomColor);
+  // Warm rim light on the crest: the top edge carries a soft amber lift so
+  // every hill layer reads as back-lit dusk rather than a flat cut-out.
+  cTop.lerp(new THREE.Color(0xffb478), 0.36);
+  for (let i = 0; i < count; i += 1) {
+    const t = i / segments;
+    const x = t - 0.5;
+    const h = profile(t);
+    const at = i * 6;
+    positions[at] = x;
+    positions[at + 1] = 0;
+    positions[at + 2] = 0;
+    positions[at + 3] = x;
+    positions[at + 4] = h;
+    positions[at + 5] = 0;
+    colors[at] = cBot.r;
+    colors[at + 1] = cBot.g;
+    colors[at + 2] = cBot.b;
+    colors[at + 3] = cTop.r;
+    colors[at + 4] = cTop.g;
+    colors[at + 5] = cTop.b;
+    if (i < segments) {
+      const a = i * 2;
+      const b = a + 1;
+      const c = a + 2;
+      const d = a + 3;
+      indices.push(a, c, b, b, c, d);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geo.setIndex(indices);
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+/** Contour-following vineyard row strokes in the near ridge's local space. */
+function buildRidgeRowsGeometry(profile, rows, segments = 34) {
+  const positions = [];
+  const colors = [];
+  const cVine = new THREE.Color(0x86a34e);
+  const cGold = new THREE.Color(0xd6a45a);
+  for (let r = 0; r < rows; r += 1) {
+    const depth = 0.95 - r * (0.66 / Math.max(1, rows - 1));
+    for (let i = 0; i < segments; i += 1) {
+      for (const tt of [i / segments, (i + 1) / segments]) {
+        const x = tt - 0.5;
+        const crest = profile(tt);
+        const y = Math.max(
+          0.02,
+          crest * depth - 0.012 * Math.sin(tt * Math.PI * 3 + r * 0.9),
+        );
+        positions.push(x, y, 0.002);
+        const base = r % 2 === 0 ? cVine : cGold;
+        const shade = 0.42 + 0.22 * Math.sin(tt * Math.PI);
+        colors.push(base.r * shade, base.g * shade, base.b * shade);
+      }
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.computeBoundingSphere();
+  return geo;
+}
 
 /** Lazily import Rapier and memoize its WASM init across sessions. */
 let rapierPromise = null;
@@ -105,18 +252,19 @@ export default {
     };
 
     const scene = new THREE.Scene();
+    scene.fog = new THREE.Fog(0x5c2220, 17.2, 34);
     const camera = new THREE.PerspectiveCamera(45, 9 / 16, 0.1, 100);
     camera.position.set(0, 0, 15);
     camera.lookAt(0, 0, 0);
 
     const initialSettings = ctx.perf?.settings || { shadows: true, particles: 1, shadowSize: 1024 };
     // ---------------------------------------------------------------------
-    // Lighting: warm golden-hour key, magenta + gold rims.
+    // Lighting: warm golden-hour key, softened magenta rim + amber horizon fill.
     // ---------------------------------------------------------------------
-    const hemi = new THREE.HemisphereLight(0xf3d9a6, 0x1c0812, 0.62);
+    const hemi = new THREE.HemisphereLight(0xf3d9a6, 0x1c0812, 0.68);
     scene.add(hemi);
 
-    const keyLight = new THREE.SpotLight(0xffd2a0, 330, 60, 0.72, 0.6, 2);
+    const keyLight = new THREE.SpotLight(0xffd4a6, 352, 60, 0.72, 0.6, 2);
     keyLight.position.set(2.6, 8.5, 11);
     keyLight.target.position.set(0, -1.2, 0);
     keyLight.castShadow = !!initialSettings.shadows;
@@ -129,13 +277,17 @@ export default {
     scene.add(keyLight.target);
     register(keyLight.shadow);
 
-    const rimMagenta = new THREE.PointLight(0xd81e6c, 42, 46, 2);
+    const rimMagenta = new THREE.PointLight(0xc23a60, 24, 46, 2);
     rimMagenta.position.set(-6, 3.5, 4);
     scene.add(rimMagenta);
 
-    const rimGold = new THREE.PointLight(0xffc45c, 36, 46, 2);
+    const rimGold = new THREE.PointLight(0xffc866, 42, 46, 2);
     rimGold.position.set(6, 5.5, 3.5);
     scene.add(rimGold);
+
+    const horizonLamp = new THREE.PointLight(0xffb066, 18, 26, 2);
+    horizonLamp.position.set(0, -1.6, -3.2);
+    scene.add(horizonLamp);
 
     // ---------------------------------------------------------------------
     // World state
@@ -167,12 +319,19 @@ export default {
 
     let backdrop = null;
     let horizonGlow = null;
+    let sunGlow = null;
+    let ridgeLayers = [];
     let table = null;
+    let tableTrim = null;
+    let tableApron = null;
     let barrelL = null;
     let barrelR = null;
+    let barrelHalfHeight = 1.175;
     let postL = null;
     let postR = null;
     let garlandLights = [];
+    let garlandBulbs = null;
+    let garlandWires = [];
     let dust = null;
     let basket = null;
     let ring = null;
@@ -218,8 +377,9 @@ export default {
     const backdropGeo = new THREE.PlaneGeometry(1, 1);
     const backdropMat = new THREE.MeshBasicMaterial({
       map: tex('vineyard'),
-      color: 0xa79892,
+      color: 0xb09a8d,
       depthWrite: false,
+      fog: false,
     });
     backdrop = new THREE.Mesh(backdropGeo, backdropMat);
     backdrop.renderOrder = -10;
@@ -230,9 +390,10 @@ export default {
       map: tex('glow'),
       color: 0xe7b566,
       transparent: true,
-      opacity: 0.14,
+      opacity: 0.16,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
+      fog: false,
       toneMapped: false,
     });
     horizonGlow = new THREE.Sprite(horizonGlowMat);
@@ -240,18 +401,73 @@ export default {
     scene.add(horizonGlow);
     register(horizonGlowMat);
 
+    const sunGlowMat = new THREE.SpriteMaterial({
+      map: tex('glow'),
+      color: 0xffb266,
+      transparent: true,
+      opacity: 0.1,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+      toneMapped: false,
+    });
+    sunGlow = new THREE.Sprite(sunGlowMat);
+    sunGlow.renderOrder = -9;
+    scene.add(sunGlow);
+    register(sunGlowMat);
+
+    // Layered hills with fog haze soften the mural's horizon and add depth.
+    const ridgeMat = new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      fog: true,
+    });
+    const ridgeRowMat = new THREE.LineBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.5,
+      depthWrite: false,
+      fog: true,
+    });
+    register(ridgeMat, ridgeRowMat);
+    for (let i = 0; i < RIDGE_LAYERS.length; i += 1) {
+      const cfg = RIDGE_LAYERS[i];
+      const geo = buildRidgeGeometry(cfg.profile, cfg.top, cfg.bottom);
+      register(geo);
+      const ridge = new THREE.Mesh(geo, ridgeMat);
+      ridge.renderOrder = -8 + i;
+      if (cfg.rows) {
+        const rowGeo = buildRidgeRowsGeometry(cfg.profile, cfg.rows);
+        register(rowGeo);
+        const rows = new THREE.LineSegments(rowGeo, ridgeRowMat);
+        ridge.add(rows);
+      }
+      scene.add(ridge);
+      ridgeLayers.push(ridge);
+    }
+
     const tableGeo = new THREE.BoxGeometry(1, 1, 0.5);
     table = new THREE.Mesh(tableGeo, Materials.woodDark());
+    table.receiveShadow = true;
     scene.add(table);
     register(tableGeo);
 
+    const tableDetailGeo = new THREE.BoxGeometry(1, 1, 1);
+    tableTrim = new THREE.Mesh(tableDetailGeo, Materials.copper());
+    tableTrim.receiveShadow = true;
+    tableApron = new THREE.Mesh(tableDetailGeo, Materials.woodLight());
+    tableApron.receiveShadow = true;
+    scene.add(tableTrim, tableApron);
+    register(tableDetailGeo);
+
     barrelL = createWineObject('barrel');
-    barrelL.scale.setScalar(0.7);
+    const barrelBox = new THREE.Box3().setFromObject(barrelL);
+    barrelHalfHeight = Math.max(-barrelBox.min.y, barrelBox.max.y);
+    barrelL.scale.setScalar(BARREL_L_SCALE);
     barrelL.rotation.y = 0.35;
     scene.add(barrelL);
 
     barrelR = createWineObject('barrel');
-    barrelR.scale.setScalar(0.62);
+    barrelR.scale.setScalar(BARREL_R_SCALE);
     barrelR.rotation.y = -0.4;
     scene.add(barrelR);
 
@@ -264,12 +480,57 @@ export default {
     postR.rotation.y = 0.15;
     scene.add(postR);
 
-    for (let i = 0; i < 9; i += 1) {
-      const sprite = createGlowSprite(0xffe2a8, 0.6);
-      sprite.userData.base = 0.56 + (i % 3) * 0.12;
+    const garlandGlowMat = new THREE.SpriteMaterial({
+      map: tex('glow'),
+      color: 0xffc27c,
+      transparent: true,
+      opacity: 0.26,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+      toneMapped: true,
+    });
+    register(garlandGlowMat);
+    for (const halo of GARLAND_HALOS) {
+      const sprite = new THREE.Sprite(garlandGlowMat);
+      sprite.userData = { base: halo.base, defIndex: halo.g, t: halo.t };
       scene.add(sprite);
       garlandLights.push(sprite);
     }
+
+    const garlandWireMat = new THREE.LineBasicMaterial({
+      color: 0x3f1c22,
+      transparent: true,
+      opacity: 0.75,
+      fog: false,
+    });
+    register(garlandWireMat);
+    for (const def of GARLAND_DEFS) {
+      const wireGeo = new THREE.BufferGeometry();
+      wireGeo.setAttribute(
+        'position',
+        new THREE.BufferAttribute(new Float32Array((def.count + 1) * 3), 3),
+      );
+      register(wireGeo);
+      const wire = new THREE.Line(wireGeo, garlandWireMat);
+      wire.frustumCulled = false;
+      scene.add(wire);
+      garlandWires.push(wire);
+    }
+
+    const bulbGeo = new THREE.SphereGeometry(0.055, 10, 8);
+    const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false });
+    garlandBulbs = new THREE.InstancedMesh(bulbGeo, bulbMat, GARLAND_BULB_COUNT);
+    garlandBulbs.frustumCulled = false;
+    const bulbTints = [0xffe4b0, 0xffcf86, 0xfff2d2, 0xffd79a].map(
+      (hex) => new THREE.Color(hex),
+    );
+    for (let i = 0; i < GARLAND_BULB_COUNT; i += 1) {
+      garlandBulbs.setColorAt(i, bulbTints[i % bulbTints.length]);
+    }
+    if (garlandBulbs.instanceColor) garlandBulbs.instanceColor.needsUpdate = true;
+    scene.add(garlandBulbs);
+    register(bulbGeo, bulbMat);
 
     const dustRng = mulberry32(1337);
     const dustPositions = new Float32Array(DUST_COUNT * 3);
@@ -445,25 +706,84 @@ export default {
       backdrop.scale.set(bBack.width * 1.06, bBack.height * 1.06, 1);
       backdrop.position.set(bBack.cx, bBack.cy, -6);
 
-      horizonGlow.scale.set(bounds.width * 1.35, bounds.height * 0.34, 1);
-      horizonGlow.position.set(bounds.cx, bounds.bottom + bounds.height * 0.31, -5.7);
+      horizonGlow.scale.set(bounds.width * 1.45, bounds.height * 0.3, 1);
+      horizonGlow.position.set(bounds.cx, bounds.bottom + bounds.height * 0.31, -5.88);
+      sunGlow.scale.set(bounds.width * 0.9, bounds.height * 0.2, 1);
+      sunGlow.position.set(bounds.cx, bounds.bottom + bounds.height * 0.32, -5.89);
 
+      for (let i = 0; i < ridgeLayers.length; i += 1) {
+        const cfg = RIDGE_LAYERS[i];
+        const b = ctx.bounds(cfg.z);
+        const ridge = ridgeLayers[i];
+        ridge.scale.set(b.width * 1.08, b.height * cfg.heightFactor, 1);
+        ridge.position.set(b.cx, b.bottom, cfg.z);
+      }
+
+      const tableTopY = bounds.bottom + 0.42 + 0.375;
       table.position.set(bounds.cx, bounds.bottom + 0.42, -1.4);
       table.scale.set(bounds.width * 1.35, 0.75, 1);
+      tableTrim.position.set(bounds.cx, tableTopY - 0.035, -1.105);
+      tableTrim.scale.set(bounds.width * 1.365, 0.045, 0.09);
+      tableApron.position.set(bounds.cx, tableTopY - 0.165, -1.12);
+      tableApron.scale.set(bounds.width * 1.34, 0.16, 0.07);
 
-      barrelL.position.set(bounds.left + 0.72, bounds.bottom + 0.9, -2.3);
-      barrelR.position.set(bounds.right - 0.72, bounds.bottom + 0.82, -2.5);
+      const barrelBaseY = (z) => {
+        const b = ctx.bounds(z);
+        return b.bottom + b.height * 0.085;
+      };
+      barrelL.position.set(
+        bounds.left + 0.72,
+        barrelBaseY(-2.3) + barrelHalfHeight * BARREL_L_SCALE,
+        -2.3,
+      );
+      barrelR.position.set(
+        bounds.right - 0.72,
+        barrelBaseY(-2.5) + barrelHalfHeight * BARREL_R_SCALE,
+        -2.5,
+      );
       postL.position.set(bounds.left + 0.45, bounds.bottom + 0.35, -4.2);
       postR.position.set(bounds.right - 0.45, bounds.bottom + 0.35, -4.4);
+      horizonLamp.position.set(bounds.cx, bounds.bottom + bounds.height * 0.34, -3.2);
+
+      for (let gi = 0; gi < GARLAND_DEFS.length; gi += 1) {
+        const def = GARLAND_DEFS[gi];
+        const wire = garlandWires[gi];
+        const attr = wire.geometry.attributes.position;
+        for (let i = 0; i <= def.count; i += 1) {
+          const t = i / def.count;
+          const x = bounds.cx + (t - 0.5) * bounds.width * def.span;
+          const y = bounds.top - def.drop - Math.sin(Math.PI * t) * def.sag;
+          attr.setXYZ(i, x, y, def.z);
+        }
+        attr.needsUpdate = true;
+      }
+
+      let bulbIndex = 0;
+      for (let gi = 0; gi < GARLAND_DEFS.length; gi += 1) {
+        const def = GARLAND_DEFS[gi];
+        for (let i = 0; i < def.count; i += 1) {
+          const t = (i + 0.5) / def.count;
+          const x = bounds.cx + (t - 0.5) * bounds.width * def.span;
+          const y = bounds.top - def.drop - Math.sin(Math.PI * t) * def.sag - 0.055;
+          const s = 0.85 + 0.3 * (((i * 5 + gi * 3) % 7) / 6);
+          _layoutPos.set(x, y, def.z);
+          _layoutScale.set(s, s, s);
+          _layoutMatrix.compose(_layoutPos, _layoutQ, _layoutScale);
+          garlandBulbs.setMatrixAt(bulbIndex, _layoutMatrix);
+          bulbIndex += 1;
+        }
+      }
+      garlandBulbs.instanceMatrix.needsUpdate = true;
 
       for (let i = 0; i < garlandLights.length; i += 1) {
-        const t = i / Math.max(1, garlandLights.length - 1);
-        const sag = Math.sin(Math.PI * t) * 1.05;
-        garlandLights[i].position.set(
-          bounds.cx + (t - 0.5) * bounds.width * 1.02,
-          bounds.top - 0.72 - sag,
-          -2.2,
-        );
+        const sprite = garlandLights[i];
+        const def = GARLAND_DEFS[sprite.userData.defIndex];
+        const t = sprite.userData.t;
+        const x = bounds.cx + (t - 0.5) * bounds.width * def.span;
+        const y = bounds.top - def.drop - Math.sin(Math.PI * t) * def.sag;
+        sprite.position.set(x, y, def.z + 0.04);
+        const base = sprite.userData.base || 0.3;
+        sprite.scale.set(base, base, 1);
       }
 
       dust.scale.set(bounds.width * 0.62, bounds.height * 0.58, 3.2);
@@ -892,8 +1212,8 @@ export default {
       // Ambient life: garland flicker, drifting dust, particle fade.
       for (let i = 0; i < garlandLights.length; i += 1) {
         const sprite = garlandLights[i];
-        const base = sprite.userData.base || 0.6;
-        const flicker = 0.85 + 0.15 * Math.sin(tNow * (1.1 + i * 0.23) + i * 1.7);
+        const base = sprite.userData.base || 0.3;
+        const flicker = 0.9 + 0.1 * Math.sin(tNow * (1.1 + i * 0.23) + i * 1.7);
         sprite.scale.set(base * flicker, base * flicker, 1);
       }
       dust.rotation.z += step * 0.012;
