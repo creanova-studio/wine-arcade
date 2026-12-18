@@ -5,6 +5,7 @@ import {
   Materials,
   createAroma,
   createBarrel,
+  createBomb,
   createBottle,
   createCheese,
   createChocolate,
@@ -15,12 +16,16 @@ import {
   createGlass,
   createGrapeCluster,
   createLabel,
+  createLeaf,
+  createSliceable,
   createTabla,
+  createWineObject,
   createWineObjectLOD,
   getModelDetail,
   setModelDetail,
   tex,
 } from './models.js';
+import { TEXTURE_DEFS, buildTexture } from './textures.js';
 
 // Minimal canvas stub so procedural texture builders and DOM-guarded helpers
 // can run inside Node without a browser. Pixel data stays neutral grey.
@@ -288,7 +293,8 @@ test('glass liquid fits the bowl with a brighter raised meniscus and smooth rim'
 test('grape leaves are rounded, cupped and veined inside the 4 draw-call budget', () =>
   withStubCanvas(() => {
     const leafTexture = tex('leaf');
-    for (const kind of ['red', 'white', 'malbec', 'torrontes', 'gold', 'special', 'rotten']) {
+    // Rotten clusters are lit-fuse bombs now (see the bomb contract tests below).
+    for (const kind of ['red', 'white', 'malbec', 'torrontes', 'gold', 'special']) {
       const cluster = createGrapeCluster(kind);
       assert.equal(cluster.userData.kind, `grapes-${kind}`);
       assert.ok(cluster.children.length <= 4, `${kind} cluster respects the 4 draw-call budget`);
@@ -743,4 +749,124 @@ test('tabla has a real handle slot, lengthwise handle grain and a smooth bright 
       for (let i = 0; i < rp.count; i++) if (rp.getX(i) > 1.0) ringVerts++;
     }
     assert.ok(ringVerts > 250, `handle end ring is smoothly tessellated (${ringVerts} vertices)`);
+  }));
+
+test('texture registry keeps its legacy names, its error string and 512px fruit/flesh maps', () => {
+  const legacy = [
+    'wood', 'woodLight', 'woodDark', 'barrel', 'leaf', 'fruit', 'stone', 'cork',
+    'labelReserva', 'labelBlanco', 'labelGranReserva', 'labelMercado', 'labelMorfi',
+    'cardBack', 'cardFace', 'vineyard', 'feria', 'menuSky', 'menuMoon', 'menuRay',
+    'menuHillsFar', 'menuHillsNear', 'menuFeria', 'menuBanner', 'marble', 'weave',
+    'crate', 'glow', 'ring',
+  ];
+  for (const name of legacy) {
+    assert.equal(typeof TEXTURE_DEFS[name], 'function', `${name} texture definition stays registered`);
+  }
+  assert.equal(typeof TEXTURE_DEFS.fruitFlesh, 'function', 'fruitFlesh texture definition is registered');
+  assert.throws(() => buildTexture('desconocida', null), /Textura procedural desconocida: desconocida/);
+});
+
+test('fruit skin and fruit flesh textures build at 512px from seeded generators', () =>
+  withStubCanvas(() => {
+    for (const name of ['fruit', 'fruitFlesh']) {
+      const map = tex(name);
+      assert.ok(map && map.image, `${name} texture builds`);
+      assert.equal(map.image.width, 512, `${name} map is 512px wide`);
+      assert.equal(map.image.height, 512, `${name} map is 512px tall`);
+      assert.equal(tex(name), map, `${name} map is cached`);
+    }
+    assert.notEqual(tex('fruit'), tex('fruitFlesh'), 'cut flesh uses its own map');
+  }));
+
+test('createBomb builds a cast-iron sphere with collar, fuse cord, glowing tip and glow sprite within 4 draw calls', () =>
+  withStubCanvas(() => {
+    const bomb = createBomb();
+    assert.equal(bomb.userData.kind, 'bomb');
+    assert.ok(bomb.children.length <= 4, `bomb stays within 4 draw calls (${bomb.children.length})`);
+    const meshes = bomb.children.filter((c) => c.isMesh);
+    const tip = meshes.find((c) => c.userData.fuseTip === true);
+    assert.ok(tip, 'bomb exposes a flagged fuse-tip mesh');
+    assert.ok(tip.material.emissive && tip.material.emissive.getHex() !== 0, 'fuse tip is emissive');
+    assert.ok(tip.material.emissiveIntensity >= 1, 'fuse tip glows brightly');
+    const sprite = bomb.children.find((c) => c.isSprite);
+    assert.ok(sprite, 'bomb carries a glow sprite');
+    assert.equal(sprite.material.color.getHex(), 0xff8a1f);
+    assert.ok(Math.abs(sprite.scale.x - 0.72) < 1e-6, 'glow sprite keeps its 0.72 size');
+    const pos = bomb.userData.fuseTipPos;
+    assert.ok(pos && [pos.x, pos.y, pos.z].every((n) => typeof n === 'number' && Number.isFinite(n)));
+    assert.ok(pos.y > 0.5, `fuse tip rises above the bomb body (${pos.y})`);
+    assert.ok(Math.abs(tip.position.x - pos.x) < 1e-6 && Math.abs(tip.position.y - pos.y) < 1e-6 && Math.abs(tip.position.z - pos.z) < 1e-6);
+    assert.ok(Math.abs(sprite.position.y - pos.y) < 1e-6, 'glow sprite sits on the fuse tip');
+    const iron = meshes.find((m) => m !== tip && m.material.metalness >= 0.6);
+    assert.ok(iron, 'bomb body uses a metallic cast-iron material');
+    assert.ok(iron.material.roughness <= 0.45, 'cast iron keeps a metallic sheen');
+  }));
+
+test('penalty items render as lit-fuse bombs while preserving kind, emitter and draw-call contracts', () =>
+  withStubCanvas(() => {
+    for (const [kind, build] of [
+      ['stone', () => createWineObject('stone')],
+      ['rotten', () => createWineObject('rotten')],
+      ['dry-leaf', () => createWineObject('dry-leaf')],
+      ['grapes-rotten', () => createWineObject('grapes-rotten')],
+    ]) {
+      const obj = build();
+      assert.equal(obj.userData.kind, kind);
+      assert.ok(obj.children.length <= 4, `${kind} respects the 4 draw-call budget (${obj.children.length})`);
+      assert.ok(obj.children.some((c) => c.isMesh && c.userData.fuseTip === true), `${kind} shows a lit fuse tip`);
+      assert.ok(obj.children.some((c) => c.isSprite), `${kind} carries the fuse glow sprite`);
+      assert.ok(obj.userData.fuseTipPos, `${kind} exposes the fuse tip position`);
+    }
+    const cluster = createGrapeCluster('rotten');
+    assert.equal(cluster.userData.kind, 'grapes-rotten');
+    assert.equal(cluster.userData.emitter, 0, 'rotten cluster keeps its emitter contract');
+    const green = createLeaf('green');
+    assert.equal(green.userData.kind, 'leaf', 'green vine leaf keeps its kind');
+    assert.ok(!green.children.some((c) => c.isMesh && c.userData.fuseTip === true), 'green leaf stays a leaf');
+    assert.ok(green.children.some((c) => c.isMesh && c.material.map === tex('leaf')), 'green leaf keeps its leaf texture');
+    assert.equal(createWineObject('bomb').userData.kind, 'bomb', "'bomb' routes to createBomb");
+  }));
+
+test('sliced fruit halves show a glossy flesh-textured cut face, skin rim and protruding juice beads within 3 meshes', () =>
+  withStubCanvas(() => {
+    const fleshMap = tex('fruitFlesh');
+    const skinMap = tex('fruit');
+    for (const kind of ['apple', 'pear', 'peach']) {
+      const built = createSliceable(kind);
+      assert.equal(built.halves.length, 2);
+      for (const half of built.halves) {
+        const meshes = half.children.filter((c) => c.isMesh);
+        assert.ok(meshes.length >= 2 && meshes.length <= 3, `${kind} half stays within 3 meshes (${meshes.length})`);
+        const flesh = meshes.find((m) => m.material.map === fleshMap);
+        assert.ok(flesh, `${kind} half exposes a flesh-textured cut face`);
+        assert.ok(flesh.material.roughness <= 0.2, `${kind} cut face is glossy (${flesh.material.roughness})`);
+        assert.ok(flesh.material.emissive && flesh.material.emissive.getHex() !== 0, `${kind} cut face carries a juice emissive boost`);
+        flesh.geometry.computeBoundingBox();
+        assert.ok(flesh.geometry.boundingBox.max.z > 0.01, `${kind} cut face has protruding juice beads`);
+        const shell = meshes.find((m) => m.material.map === skinMap);
+        assert.ok(shell, `${kind} half keeps its textured fruit shell`);
+        const rim = meshes.find((m) => m !== flesh && m !== shell);
+        assert.ok(rim, `${kind} half wraps the cut face in a skin rim`);
+        assert.notEqual(rim.material, flesh.material, `${kind} rim uses its own skin material`);
+      }
+    }
+  }));
+
+test('sliced grape clusters expose wet pulp cores on the inner split plane within 3 meshes per half', () =>
+  withStubCanvas(() => {
+    const fleshMap = tex('fruitFlesh');
+    for (const kind of ['red', 'white', 'malbec', 'torrontes', 'gold', 'special']) {
+      const built = createSliceable(`grapes-${kind}`);
+      assert.equal(built.halves.length, 2);
+      for (const half of built.halves) {
+        const meshes = half.children.filter((c) => c.isMesh);
+        assert.ok(meshes.length <= 3, `${kind} cluster half stays within 3 meshes (${meshes.length})`);
+        const pulp = meshes.find((m) => m.material.map === fleshMap);
+        assert.ok(pulp, `${kind} cluster half shows juicy cut pulp`);
+        assert.ok(pulp.material.roughness <= 0.2, `${kind} pulp is glossy (${pulp.material.roughness})`);
+        pulp.geometry.computeBoundingBox();
+        const bb = pulp.geometry.boundingBox;
+        assert.ok(Math.abs(bb.max.x) < 0.2 && Math.abs(bb.min.x) < 0.2, `${kind} pulp hugs the split plane`);
+      }
+    }
   }));

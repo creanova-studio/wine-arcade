@@ -553,37 +553,79 @@ export const Materials = {
   berry: (color) =>
     phys(`berry:${color}`, {
       color,
-      roughness: 0.25,
-      clearcoat: 0.86,
-      clearcoatRoughness: 0.18,
-      envMapIntensity: 1.2,
+      roughness: 0.22,
+      clearcoat: 0.92,
+      clearcoatRoughness: 0.14,
+      envMap: studioEnvTexture(),
+      envMapIntensity: 1.5,
       ...relief('fruit', { normalScale: 0.4, aoIntensity: 0.7, bumpScale: 0.008 }),
     }),
   bloomBerry: (color) =>
     phys(`bloomBerry:${color}`, {
       color,
-      roughness: 0.56,
-      clearcoat: 0.28,
-      clearcoatRoughness: 0.42,
-      envMapIntensity: 0.85,
-      sheen: 0.35,
-      sheenRoughness: 0.7,
-      sheenColor: new THREE.Color(0xc9b9e0),
+      roughness: 0.42,
+      clearcoat: 0.46,
+      clearcoatRoughness: 0.28,
+      envMap: studioEnvTexture(),
+      envMapIntensity: 1.25,
+      sheen: 0.38,
+      sheenRoughness: 0.6,
+      sheenColor: new THREE.Color(0xdcc9e8),
       ...relief('fruit', { normalScale: 0.34, aoIntensity: 0.62, bumpScale: 0.007 }),
     }),
   fruit: (color) =>
     phys(`fruit:${color}`, {
       color,
       map: tex('fruit'),
-      roughness: 0.4,
-      clearcoat: 0.36,
-      clearcoatRoughness: 0.3,
-      envMapIntensity: 1.05,
+      roughness: 0.26,
+      clearcoat: 0.62,
+      clearcoatRoughness: 0.16,
+      envMap: studioEnvTexture(),
+      envMapIntensity: 1.5,
       side: THREE.DoubleSide,
-      ...relief('fruit', { normalScale: 0.5, aoIntensity: 0.75, bumpScale: 0.008 }),
+      ...relief('fruit', { normalScale: 0.54, aoIntensity: 0.76, bumpScale: 0.008 }),
+    }),
+  fruitRim: (color) =>
+    phys(`fruitRim:${color}`, {
+      color,
+      roughness: 0.28,
+      clearcoat: 0.7,
+      clearcoatRoughness: 0.18,
+      envMap: studioEnvTexture(),
+      envMapIntensity: 1.45,
+      side: THREE.DoubleSide,
     }),
   flesh: (color) =>
-    std(`flesh:${color}`, { color, roughness: 0.62, side: THREE.DoubleSide }),
+    phys(`flesh:${color}`, {
+      color,
+      map: tex('fruitFlesh'),
+      roughness: 0.18,
+      metalness: 0,
+      clearcoat: 0.9,
+      clearcoatRoughness: 0.08,
+      envMap: studioEnvTexture(),
+      envMapIntensity: 1.6,
+      emissive: new THREE.Color(color),
+      emissiveIntensity: 0.08,
+      side: THREE.DoubleSide,
+    }),
+  castIron: (color = 0x1b1d22, variant = 'standard') =>
+    std(`castIron:${variant}`, {
+      color,
+      metalness: 0.92,
+      roughness: 0.3,
+      envMap: studioEnvTexture(),
+      envMapIntensity: 1.35,
+    }),
+  hempFuse: () => std('hempFuse', { color: 0xc9a869, roughness: 0.86, metalness: 0.02 }),
+  fuseSpark: () =>
+    std('fuseSpark', {
+      color: 0xfff4cc,
+      emissive: 0xffa72e,
+      emissiveIntensity: 2.6,
+      roughness: 0.26,
+      metalness: 0,
+    }),
   rotten: () =>
     std('rotten', {
       color: 0x44301b,
@@ -856,10 +898,10 @@ const FRUIT_PROFILES = {
       [0.08, 1.4],
       [0, 1.32],
     ],
-    color: 0xbf2a2a,
+    color: 0xd2181f,
     offset: 0.72,
     radius: 0.74,
-    flesh: 0xf1e2b8,
+    flesh: 0xf9edbe,
   },
   pear: {
     points: [
@@ -874,10 +916,10 @@ const FRUIT_PROFILES = {
       [0.16, 1.66],
       [0, 1.68],
     ],
-    color: 0xc8c455,
+    color: 0xd3d227,
     offset: 0.84,
     radius: 0.6,
-    flesh: 0xf4ecc4,
+    flesh: 0xfaf2c8,
   },
   peach: {
     points: [
@@ -890,10 +932,10 @@ const FRUIT_PROFILES = {
       [0.26, 1.3],
       [0, 1.32],
     ],
-    color: 0xe98a5f,
+    color: 0xf67a38,
     offset: 0.66,
     radius: 0.7,
-    flesh: 0xf6b27a,
+    flesh: 0xffb066,
   },
 };
 
@@ -913,6 +955,7 @@ function hashString(value) {
 const CLUSTER_PROFILES = {
   red: {
     material: () => Materials.berry(PALETTE.uvaTinta),
+    flesh: 0xb01646,
     emitter: 0,
     topY: 0.62,
     height: 1.14,
@@ -929,6 +972,7 @@ const CLUSTER_PROFILES = {
   },
   white: {
     material: () => Materials.bloomBerry(PALETTE.uvaBlanca),
+    flesh: 0xeee08e,
     emitter: 0,
     topY: 0.64,
     height: 1.2,
@@ -945,6 +989,7 @@ const CLUSTER_PROFILES = {
   },
   malbec: {
     material: () => Materials.bloomBerry(PALETTE.uvaMalbec),
+    flesh: 0x7a1348,
     emitter: 0,
     topY: 0.58,
     height: 1.04,
@@ -961,6 +1006,7 @@ const CLUSTER_PROFILES = {
   },
   torrontes: {
     material: () => Materials.bloomBerry(PALETTE.uvaTorrontes),
+    flesh: 0xf4e48c,
     emitter: 0,
     topY: 0.66,
     height: 1.32,
@@ -977,6 +1023,7 @@ const CLUSTER_PROFILES = {
   },
   gold: {
     material: () => Materials.goldGlow(),
+    flesh: 0xf6d27a,
     emitter: 0.9,
     topY: 0.62,
     height: 1.18,
@@ -992,7 +1039,8 @@ const CLUSTER_PROFILES = {
     leafRotZ: -0.76,
   },
   special: {
-    material: () => Materials.berry(0x9b2d6b),
+    material: () => Materials.berry(0xb02a74),
+    flesh: 0xa63a78,
     emitter: 0.35,
     topY: 0.66,
     height: 1.3,
@@ -1009,6 +1057,7 @@ const CLUSTER_PROFILES = {
   },
   rotten: {
     material: () => Materials.rotten(),
+    flesh: 0x4a3524,
     emitter: 0,
     topY: 0.52,
     height: 0.86,
@@ -1312,6 +1361,15 @@ export function createGrapeCluster(kind = 'red', options = {}) {
   const opts = options && typeof options === 'object' ? options : {};
   const { leaf = true } = opts;
   const profile = clusterProfile(kind);
+  if (kind === 'rotten') {
+    // Rotten clusters are penalty items (-points): they render as a lit-fuse
+    // bomb while keeping their `grapes-rotten` kind and emitter contract.
+    const bomb = createBomb('rotten');
+    bomb.userData.kind = 'grapes-rotten';
+    bomb.userData.emitter = profile.emitter;
+    for (const child of bomb.children) child.userData.emitter = profile.emitter;
+    return bomb;
+  }
   const layout = buildClusterLayout(kind, opts);
   const group = new THREE.Group();
   const mesh = new THREE.InstancedMesh(berryGeometry(), profile.material(), Math.max(1, layout.length));
@@ -1360,6 +1418,7 @@ function createClusterHalves(kind, options = {}) {
   const profile = clusterProfile(kind);
   const material = profile.material();
   const layout = buildClusterLayout(kind, opts);
+  const variantKey = clusterVariantKey(normalizeClusterOptions(opts));
   const halves = [];
   for (const side of [1, -1]) {
     const g = new THREE.Group();
@@ -1388,6 +1447,41 @@ function createClusterHalves(kind, options = {}) {
     const stem = new THREE.Mesh(clusterStemGeometry(kind, opts, side), Materials.stem());
     stem.castShadow = true;
     g.add(stem);
+    // Glistening sliced-berry pulp on the inner split plane (x ≈ 0) so cut
+    // cluster halves clearly show wet juice and pulp instead of a hollow gap.
+    const pulp = new THREE.Mesh(
+      mergedDetailGeo(`clusterPulp:${kind}:${variantKey}:${side}`, (detail) => {
+        const blob = cachedDetailGeo('clusterPulpBlob', (d) =>
+          new THREE.SphereGeometry(1, d === 'high' ? 10 : d === 'medium' ? 7 : 5, d === 'high' ? 8 : d === 'medium' ? 6 : 4),
+        );
+        const parts = [];
+        for (const b of items) {
+          if (Math.abs(b.x) >= b.sx) continue;
+          parts.push(
+            placed(blob, {
+              pos: [side * 0.012, b.y, b.z],
+              scale: [Math.max(0.03, b.sx * 0.16), b.sy * 0.72, b.sz * 0.72],
+            }),
+          );
+        }
+        if (!parts.length) {
+          parts.push(
+            placed(blob, {
+              pos: [side * 0.012, profile.topY - profile.height * 0.5, 0],
+              scale: [0.03, 0.12, 0.12],
+            }),
+          );
+        }
+        const drops = detail === 'low' ? 1 : 2;
+        for (let i = 0; i < drops; i++) {
+          const yy = profile.topY - profile.height * (0.32 + i * 0.34);
+          parts.push(placed(blob, { pos: [side * 0.05, yy, i === 0 ? 0.06 : -0.06], scale: [0.045, 0.045, 0.045] }));
+        }
+        return parts;
+      }),
+      Materials.flesh(profile.flesh),
+    );
+    g.add(pulp);
     halves.push(g);
   }
   return halves;
@@ -1411,23 +1505,50 @@ function createFruitGroup(kind) {
 
 function createFruitHalves(kind) {
   const def = FRUIT_PROFILES[kind];
+  const capRadius = def.radius * 0.88;
   const halves = [];
   for (const h of [1, 2]) {
     const g = new THREE.Group();
     const mesh = new THREE.Mesh(fruitGeometry(kind, h), Materials.fruit(def.color));
     mesh.position.y = -def.offset;
     g.add(mesh);
-    // cut face
+    const capY = -def.offset + def.offset * 0.92;
+    // Glossy juicy cut disc + tiny protruding juice-drop beads in one mesh.
     const cap = new THREE.Mesh(
-      cachedDetailGeo(`fruitCap:${kind}`, (detail) => {
+      mergedDetailGeo(`fruitCapJuice:${kind}`, (detail) => {
         const segments = detail === 'high' ? 14 : detail === 'medium' ? 10 : 7;
-        return new THREE.CircleGeometry(def.radius * 0.88, segments, 0, Math.PI);
+        const bead = cachedDetailGeo('fruitJuiceBead', (d) =>
+          new THREE.SphereGeometry(0.055, d === 'high' ? 10 : 6, d === 'high' ? 8 : 5),
+        );
+        const parts = [new THREE.CircleGeometry(capRadius, segments, 0, Math.PI)];
+        const spots = [
+          [capRadius * 0.42, capRadius * 0.32, 0.035, 1.15],
+          [-capRadius * 0.3, capRadius * 0.52, 0.03, 0.9],
+          [capRadius * 0.08, capRadius * 0.74, 0.028, 0.8],
+        ];
+        const beads = detail === 'low' ? 2 : 3;
+        for (let i = 0; i < beads; i++) {
+          const [bx, by, bz, bs] = spots[i];
+          parts.push(placed(bead, { pos: [bx, by, bz], scale: [bs, bs * 0.9, bs * 0.62] }));
+        }
+        return parts;
       }),
       Materials.flesh(def.flesh),
     );
     cap.rotation.y = h === 1 ? Math.PI / 2 : -Math.PI / 2;
-    cap.position.y = -def.offset + def.offset * 0.92;
+    cap.position.y = capY;
     g.add(cap);
+    // Thin outer skin-rim ring wrapping the cut edge.
+    const rim = new THREE.Mesh(
+      cachedDetailGeo(`fruitCapRim:${kind}`, (detail) => {
+        const segments = detail === 'high' ? 18 : detail === 'medium' ? 12 : 8;
+        return new THREE.TorusGeometry(capRadius, 0.028, 6, segments, Math.PI);
+      }),
+      Materials.fruitRim(def.color),
+    );
+    rim.rotation.y = cap.rotation.y;
+    rim.position.y = capY;
+    g.add(rim);
     halves.push(g);
   }
   return halves;
@@ -2239,64 +2360,134 @@ export function createCorkscrew(options = {}) {
 }
 
 export function createLeaf(kind = 'green') {
-  const dry = kind === 'dry';
+  if (kind === 'dry') {
+    // The dry leaf is a La Cosecha penalty (-15): it renders as a small bomb.
+    const bomb = createBomb('dry-leaf');
+    bomb.userData.kind = 'dry-leaf';
+    return bomb;
+  }
   const group = new THREE.Group();
-  const mesh = new THREE.Mesh(leafGeometry(dry ? 'dry' : 'green'), dry ? Materials.leafDry() : Materials.leaf());
-  mesh.scale.setScalar(dry ? 1.08 : 1.15);
+  const mesh = new THREE.Mesh(leafGeometry('green'), Materials.leaf());
+  mesh.scale.setScalar(1.15);
   mesh.castShadow = true;
   group.add(mesh);
-  group.userData.kind = dry ? 'dry-leaf' : 'leaf';
+  group.userData.kind = 'leaf';
+  return group;
+}
+
+// Lit-fuse bomb: the shared visual for every penalty/danger item (stone,
+// rotten fruit, dry leaf, rotten grapes). Three meshes + one glow sprite keep
+// it inside a 4 draw-call budget.
+const BOMB_VARIANTS = {
+  standard: { color: 0x1b1d22, scale: 1 },
+  stone: { color: 0x292b31, scale: 1.04 },
+  rotten: { color: 0x2a231e, scale: 0.95 },
+  'dry-leaf': { color: 0x2c2718, scale: 0.86 },
+};
+const BOMB_FUSE_TIP = { x: 0.34, y: 0.88, z: 0.06 };
+
+function bombBodyGeometry() {
+  return mergedDetailGeo('bombBody', () => [
+    placed(
+      cachedDetailGeo('bombSphere', (d) => {
+        const seg = d === 'high' ? [24, 16] : d === 'medium' ? [16, 12] : [10, 8];
+        return new THREE.SphereGeometry(0.46, seg[0], seg[1]);
+      }),
+    ),
+    // Raised metallic fuse collar, lip and flange at the top of the sphere.
+    placed(cachedDetailGeo('bombCollar', (d) => new THREE.CylinderGeometry(0.105, 0.15, 0.14, d === 'high' ? 14 : 10, 1)), {
+      pos: [0, 0.5, 0],
+    }),
+    placed(cachedDetailGeo('bombCollarLip', (d) => new THREE.TorusGeometry(0.112, 0.03, 5, d === 'high' ? 16 : 10)), {
+      pos: [0, 0.575, 0],
+      rot: [Math.PI / 2, 0, 0],
+    }),
+    placed(cachedDetailGeo('bombCollarFlange', (d) => new THREE.TorusGeometry(0.2, 0.026, 5, d === 'high' ? 20 : 12)), {
+      pos: [0, 0.44, 0],
+      rot: [Math.PI / 2, 0, 0],
+    }),
+    // Equatorial cast seam.
+    placed(cachedDetailGeo('bombSeam', (d) => new THREE.TorusGeometry(0.457, 0.016, 5, d === 'high' ? 32 : 18)), {
+      rot: [Math.PI / 2, 0, 0],
+    }),
+    ...(() => {
+      const rivets = [];
+      const count = 8;
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * Math.PI * 2 + 0.35;
+        rivets.push(
+          placed(cachedDetailGeo('bombRivet', (d) => new THREE.SphereGeometry(0.026, d === 'high' ? 7 : 5, d === 'high' ? 6 : 4)), {
+            pos: [Math.cos(a) * 0.452, 0.05, Math.sin(a) * 0.452],
+          }),
+        );
+      }
+      return rivets;
+    })(),
+  ]);
+}
+
+function bombFuseGeometry() {
+  return cachedDetailGeo('bombFuseCord', (d) => {
+    const tubular = d === 'high' ? 22 : d === 'medium' ? 14 : 8;
+    const radial = d === 'high' ? 7 : 5;
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0.56, 0),
+      new THREE.Vector3(0.02, 0.68, 0.02),
+      new THREE.Vector3(0.1, 0.8, 0.05),
+      new THREE.Vector3(0.22, 0.88, 0.06),
+      new THREE.Vector3(BOMB_FUSE_TIP.x, BOMB_FUSE_TIP.y, BOMB_FUSE_TIP.z),
+    ]);
+    return new THREE.TubeGeometry(curve, tubular, 0.026, radial, false);
+  });
+}
+
+function bombFuseTipGeometry() {
+  return mergedDetailGeo('bombFuseTipGeo', () => {
+    const spike = cachedDetailGeo('bombEmberSpike', (d) => new THREE.ConeGeometry(0.036, 0.16, d === 'high' ? 6 : 4));
+    return [
+      placed(cachedDetailGeo('bombEmberCore', (d) => new THREE.SphereGeometry(0.075, d === 'high' ? 10 : 6, d === 'high' ? 8 : 5))),
+      placed(spike, { pos: [0, 0.09, 0] }),
+      placed(spike, { pos: [0.07, 0.05, 0], rot: [0, 0, -0.75] }),
+      placed(spike, { pos: [-0.07, 0.05, 0], rot: [0, 0, 0.75] }),
+      placed(spike, { pos: [0, 0.03, 0.07], rot: [0.75, 0, 0] }),
+      placed(spike, { pos: [0, 0.03, -0.07], rot: [-0.75, 0, 0] }),
+    ];
+  });
+}
+
+export function createBomb(variant = 'standard') {
+  const key = Object.prototype.hasOwnProperty.call(BOMB_VARIANTS, variant) ? variant : 'standard';
+  const def = BOMB_VARIANTS[key];
+  const group = new THREE.Group();
+  const body = new THREE.Mesh(bombBodyGeometry(), Materials.castIron(def.color, key));
+  body.castShadow = true;
+  group.add(body);
+  const fuse = new THREE.Mesh(bombFuseGeometry(), Materials.hempFuse());
+  fuse.castShadow = true;
+  group.add(fuse);
+  const tip = new THREE.Mesh(bombFuseTipGeometry(), Materials.fuseSpark());
+  tip.position.set(BOMB_FUSE_TIP.x, BOMB_FUSE_TIP.y, BOMB_FUSE_TIP.z);
+  tip.userData.fuseTip = true;
+  group.add(tip);
+  const glow = createGlowSprite(0xff8a1f, 0.72);
+  glow.position.set(BOMB_FUSE_TIP.x, BOMB_FUSE_TIP.y, BOMB_FUSE_TIP.z);
+  group.add(glow);
+  group.scale.setScalar(def.scale);
+  group.userData.kind = 'bomb';
+  group.userData.fuseTipPos = { x: BOMB_FUSE_TIP.x, y: BOMB_FUSE_TIP.y, z: BOMB_FUSE_TIP.z };
   return group;
 }
 
 export function createStone() {
-  const group = new THREE.Group();
-  const mesh = new THREE.Mesh(
-    cachedGeo('stone', () => new THREE.DodecahedronGeometry(0.42, 1)),
-    Materials.stone(),
-  );
-  mesh.scale.set(1.1, 0.86, 0.94);
-  mesh.castShadow = true;
-  group.add(mesh);
+  // Penalty item in La Cosecha (-15): renders as a lit-fuse bomb.
+  const group = createBomb('stone');
   group.userData.kind = 'stone';
   return group;
 }
 
 export function createRottenFruit() {
-  const group = new THREE.Group();
-  const def = FRUIT_PROFILES.apple;
-  const mesh = new THREE.Mesh(fruitGeometry('apple', 0), Materials.rotten());
-  mesh.position.y = -def.offset;
-  mesh.scale.set(0.92, 0.82, 0.95);
-  mesh.rotation.z = 0.05;
-  mesh.castShadow = true;
-  group.add(mesh);
-  const dryParts = new THREE.Mesh(
-    mergedDetailGeo('rottenDry', (detail) => [
-      placed(cachedDetailGeo('rotSpot', (d) => new THREE.SphereGeometry(0.16, d === 'high' ? 10 : 7, d === 'high' ? 8 : 6)), { pos: [0.28, 0.08, 0.42] }),
-      placed(cachedDetailGeo('rotSpot2', (d) => new THREE.SphereGeometry(0.11, d === 'high' ? 10 : 7, d === 'high' ? 8 : 6)), { pos: [-0.32, 0.16, -0.26], scale: [1.2, 0.8, 1] }),
-      placed(cachedDetailGeo('rotSpot3', (d) => new THREE.SphereGeometry(0.085, d === 'high' ? 9 : 6, d === 'high' ? 7 : 5)), { pos: [0.06, -0.18, 0.5], scale: [1.3, 0.7, 0.9] }),
-      placed(leafGeometry('dry'), { pos: [-0.16, 0.42, 0.06], rot: [0.3, 0.2, 1.5], scale: 0.34 }),
-    ]),
-    Materials.leafDry(),
-  );
-  group.add(dryParts);
-  const mold = new THREE.Mesh(
-    mergedDetailGeo('rotMold', (detail) => [
-      placed(
-        cachedDetailGeo('rotMoldGeo', (d) => new THREE.SphereGeometry(0.13, d === 'high' ? 10 : 7, d === 'high' ? 8 : 5)),
-        { pos: [0, 0, 0], scale: [1.1, 0.6, 1.1] },
-      ),
-      placed(
-        cachedDetailGeo('rotMoldGeo', (d) => new THREE.SphereGeometry(0.13, d === 'high' ? 10 : 7, d === 'high' ? 8 : 5)),
-        { pos: [0.12, 0.05, 0.08], scale: [0.7, 0.45, 0.8] },
-      ),
-    ]),
-    std('rotMold', { color: 0x6b6a3a, roughness: 0.95 }),
-  );
-  mold.position.set(0.12, 0.34, -0.3);
-  group.add(mold);
-
+  // Penalty item (-15 / danger in Grape Ninja): renders as a lit-fuse bomb.
+  const group = createBomb('rotten');
   group.userData.kind = 'rotten';
   return group;
 }
@@ -2856,6 +3047,8 @@ export function createWineObject(kind, options = {}) {
       return createStone(opts);
     case 'rotten':
       return createRottenFruit(opts);
+    case 'bomb':
+      return createBomb(typeof opts.variant === 'string' ? opts.variant : 'standard');
     case 'queso':
       return createCheese(opts);
     case 'chocolate':

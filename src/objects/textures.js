@@ -40,10 +40,10 @@ export const PALETTE = {
   // derived tones
   goldBright: 0xf6d48a,
   vinoClaro: 0xc02058,
-  uvaTinta: 0x7d173f,
-  uvaMalbec: 0x571037,
-  uvaBlanca: 0xd3df75,
-  uvaTorrontes: 0xf2df85,
+  uvaTinta: 0x901241,
+  uvaMalbec: 0x600f40,
+  uvaBlanca: 0xdee968,
+  uvaTorrontes: 0xf9e377,
   uvaVerde: 0x9fc858,
   madera: 0x9f6532,
   maderaOscura: 0x64371d,
@@ -593,73 +593,240 @@ function leafTexture() {
   return texFromCanvas(c);
 }
 
+// High-resolution natural fruit skin. The base stays near-white so the tinted
+// material color reads vivid; blush, pores, lenticels and bright specular
+// micro-dapple carry the realistic detail on top.
 function fruitTexture() {
-  const [c, ctx] = makeCanvas(256, 256);
+  const S = 512;
+  const [c, ctx] = makeCanvas(S, S);
   const r = rng(681);
-  const skin = ctx.createRadialGradient(82, 58, 12, 128, 128, 210);
-  skin.addColorStop(0, '#fffdf0');
-  skin.addColorStop(0.62, '#f7f0dc');
-  skin.addColorStop(1, '#e8dfc7');
+  const skin = ctx.createRadialGradient(S * 0.32, S * 0.23, S * 0.05, S * 0.5, S * 0.5, S * 0.84);
+  skin.addColorStop(0, '#fffdf2');
+  skin.addColorStop(0.55, '#fbf3df');
+  skin.addColorStop(0.86, '#f3e4c6');
+  skin.addColorStop(1, '#e9d9b8');
   ctx.fillStyle = skin;
-  ctx.fillRect(0, 0, 256, 256);
-  // Tiny lenticels and soft blush flecks reveal fruit skin without muddying its hue.
-  for (let i = 0; i < 620; i++) {
-    const x = r() * 256;
-    const y = r() * 256;
-    const size = 0.45 + r() * 1.6;
-    ctx.fillStyle = r() > 0.55 ? `rgba(132,87,38,${0.035 + r() * 0.075})` : `rgba(255,203,105,${0.035 + r() * 0.07})`;
-    ctx.beginPath();
-    ctx.ellipse(x, y, size * 1.4, size * 0.7, r() * Math.PI, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  for (let i = 0; i < 18; i++) {
-    const x = r() * 256;
-    const y = r() * 256;
-    ctx.strokeStyle = `rgba(173,104,48,${0.025 + r() * 0.035})`;
-    ctx.lineWidth = 0.6 + r() * 0.8;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.quadraticCurveTo(x + 8, y + (r() - 0.5) * 8, x + 18, y + (r() - 0.5) * 10);
-    ctx.stroke();
-  }
-  // Stylized-realism polish: fine skin cells, soft blush patches and lenticel
-  // rings keep fruit close-ups from looking like smooth plastic.
-  const p = rng(681 + 97);
-  for (let i = 0; i < 18; i++) {
-    const x = p() * 256;
-    const y = p() * 256;
-    const rad = 18 + p() * 52;
+  ctx.fillRect(0, 0, S, S);
+  // Sun-ripened blush gradient: broad warm amber and crimson mottling.
+  const b = rng(681 + 29);
+  for (let i = 0; i < 28; i++) {
+    const x = b() * S;
+    const y = b() * S;
+    const rad = 44 + b() * 120;
     const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
-    g.addColorStop(0, p() > 0.5 ? `rgba(255,206,128,${0.04 + p() * 0.06})` : `rgba(196,116,64,${0.03 + p() * 0.05})`);
+    const warm = b() > 0.4;
+    g.addColorStop(0, warm ? `rgba(255,198,116,${0.07 + b() * 0.09})` : `rgba(206,84,70,${0.05 + b() * 0.08})`);
+    g.addColorStop(0.55, warm ? `rgba(255,170,96,${0.02 + b() * 0.04})` : `rgba(188,62,62,${0.02 + b() * 0.04})`);
     g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(x, y, rad, 0, Math.PI * 2);
     ctx.fill();
   }
-  for (let i = 0; i < 1600; i++) {
-    const x = p() * 256;
-    const y = p() * 256;
-    const s = 0.35 + p() * 0.95;
-    const rot = p() * Math.PI;
-    ctx.fillStyle = p() > 0.5 ? `rgba(255,244,208,${0.05 + p() * 0.1})` : `rgba(150,100,48,${0.04 + p() * 0.08})`;
+  // Skin micro-cells: thousands of tiny lenticels and soft pigment flecks.
+  for (let i = 0; i < 2400; i++) {
+    const x = r() * S;
+    const y = r() * S;
+    const size = 0.8 + r() * 2.6;
+    const rot = r() * Math.PI;
+    ctx.fillStyle = r() > 0.52 ? `rgba(255,246,214,${0.05 + r() * 0.11})` : `rgba(146,96,44,${0.04 + r() * 0.09})`;
     ctx.beginPath();
-    ctx.ellipse(x, y, s * 1.3, s, rot, 0, Math.PI * 2);
+    ctx.ellipse(x, y, size * 1.35, size * 0.7, rot, 0, Math.PI * 2);
     ctx.fill();
   }
-  for (let i = 0; i < 90; i++) {
-    const x = p() * 256;
-    const y = p() * 256;
-    const s = 1 + p() * 1.8;
-    const rot = p() * Math.PI;
-    ctx.strokeStyle = `rgba(255,232,180,${0.14 + p() * 0.18})`;
-    ctx.lineWidth = 0.6;
+  // Pores: a dark pit ringed by a raised bright lip so close-ups read pitted.
+  for (let i = 0; i < 460; i++) {
+    const x = r() * S;
+    const y = r() * S;
+    const s = 1.6 + r() * 3.4;
+    const rot = r() * Math.PI;
+    ctx.strokeStyle = `rgba(255,238,198,${0.16 + r() * 0.22})`;
+    ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.ellipse(x, y, s * 1.5, s * 0.9, rot, Math.PI * 0.08, Math.PI * 0.92);
     ctx.stroke();
-    ctx.fillStyle = `rgba(126,82,36,${0.08 + p() * 0.12})`;
+    ctx.fillStyle = `rgba(122,74,30,${0.09 + r() * 0.14})`;
     ctx.beginPath();
-    ctx.ellipse(x, y, s, s * 0.6, p() * Math.PI, 0, Math.PI * 2);
+    ctx.ellipse(x, y, s, s * 0.58, r() * Math.PI, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Bright specular micro-dapple: tiny wet glints catching the studio lights.
+  const p = rng(681 + 97);
+  for (let i = 0; i < 1700; i++) {
+    const x = p() * S;
+    const y = p() * S;
+    const rad = 0.9 + p() * 2.4;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
+    g.addColorStop(0, `rgba(255,255,246,${0.2 + p() * 0.34})`);
+    g.addColorStop(0.5, `rgba(255,252,232,${0.06 + p() * 0.1})`);
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, rad, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Hairline skin striations and waxy bloom streaks.
+  for (let i = 0; i < 46; i++) {
+    const x = p() * S;
+    const y = p() * S;
+    ctx.strokeStyle = `rgba(173,104,48,${0.03 + p() * 0.04})`;
+    ctx.lineWidth = 1 + p() * 1.4;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x + 16, y + (p() - 0.5) * 16, x + 36, y + (p() - 0.5) * 20);
+    ctx.stroke();
+  }
+  return texFromCanvas(c);
+}
+
+// Wet sliced fruit interior for cut faces: translucent radial segments/fibres,
+// a glossy highlight ring near the skin rim, a darker core seed pocket with
+// 2-4 dark teardrop seeds and glistening juice droplets on the cut surface.
+function fruitFleshTexture() {
+  const S = 512;
+  const [c, ctx] = makeCanvas(S, S);
+  const cx = S / 2;
+  const cy = S / 2;
+  const R = S / 2;
+  const r = rng(1427);
+  const base = ctx.createRadialGradient(cx, cy, R * 0.04, cx, cy, R);
+  base.addColorStop(0, 'rgba(255,252,236,0.98)');
+  base.addColorStop(0.28, 'rgba(255,246,214,0.96)');
+  base.addColorStop(0.6, 'rgba(255,236,186,0.94)');
+  base.addColorStop(0.86, 'rgba(248,214,158,0.94)');
+  base.addColorStop(1, 'rgba(226,178,116,0.96)');
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, S, S);
+  // Translucent juicy radial segments with fine fibre lines.
+  const segments = 11;
+  for (let i = 0; i < segments; i++) {
+    const a0 = (i / segments) * Math.PI * 2 + 0.12;
+    const a1 = ((i + 1) / segments) * Math.PI * 2 - 0.08;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, R, a0, a1);
+    ctx.closePath();
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,238,0.12)' : 'rgba(255,214,140,0.1)';
+    ctx.fill();
+    for (let k = 0; k < 5; k++) {
+      const a = a0 + (a1 - a0) * ((k + 0.5) / 5) + (r() - 0.5) * 0.05;
+      const r0 = R * (0.14 + r() * 0.08);
+      const r1 = R * (0.78 + r() * 0.18);
+      ctx.strokeStyle = k % 2 ? `rgba(255,255,232,${0.1 + r() * 0.16})` : `rgba(206,144,78,${0.08 + r() * 0.12})`;
+      ctx.lineWidth = 0.8 + r() * 1.6;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
+      const midA = a + (r() - 0.5) * 0.09;
+      ctx.quadraticCurveTo(
+        cx + Math.cos(midA) * (R * 0.5),
+        cy + Math.sin(midA) * (R * 0.5),
+        cx + Math.cos(a) * r1,
+        cy + Math.sin(a) * r1,
+      );
+      ctx.stroke();
+    }
+  }
+  // Pulpy juice cells: soft translucent blobs keep the cut from looking flat.
+  for (let i = 0; i < 620; i++) {
+    const a = r() * Math.PI * 2;
+    const dist = Math.sqrt(r()) * R * 0.94;
+    const x = cx + Math.cos(a) * dist;
+    const y = cy + Math.sin(a) * dist;
+    const s = 1.8 + r() * 5.4;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, s);
+    g.addColorStop(0, r() > 0.5 ? `rgba(255,255,238,${0.1 + r() * 0.18})` : `rgba(226,166,94,${0.08 + r() * 0.14})`);
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, s, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Darker core seed pocket.
+  const coreR = R * 0.17;
+  const core = ctx.createRadialGradient(cx, cy, 0, cx, cy, coreR);
+  core.addColorStop(0, 'rgba(142,94,48,0.55)');
+  core.addColorStop(0.6, 'rgba(184,132,72,0.34)');
+  core.addColorStop(1, 'rgba(210,164,100,0)');
+  ctx.fillStyle = core;
+  ctx.beginPath();
+  ctx.arc(cx, cy, coreR, 0, Math.PI * 2);
+  ctx.fill();
+  // 2-4 small dark teardrop seeds sitting in the seed pocket.
+  const seedCount = 2 + Math.floor(r() * 3);
+  for (let i = 0; i < seedCount; i++) {
+    const a = (i / seedCount) * Math.PI * 2 + 0.5 + (r() - 0.5) * 0.4;
+    const dist = coreR * (0.34 + r() * 0.34);
+    const sx = cx + Math.cos(a) * dist;
+    const sy = cy + Math.sin(a) * dist;
+    const len = R * 0.075;
+    const wid = len * 0.45;
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.rotate(a + Math.PI / 2);
+    ctx.beginPath();
+    ctx.moveTo(0, -len * 0.72);
+    ctx.bezierCurveTo(wid * 0.95, -len * 0.1, wid, len * 0.55, 0, len * 0.72);
+    ctx.bezierCurveTo(-wid, len * 0.55, -wid * 0.95, -len * 0.1, 0, -len * 0.72);
+    ctx.closePath();
+    const sg = ctx.createLinearGradient(0, -len * 0.72, 0, len * 0.72);
+    sg.addColorStop(0, '#4a2c15');
+    sg.addColorStop(0.55, '#2f1a0c');
+    sg.addColorStop(1, '#1b0e06');
+    ctx.fillStyle = sg;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,226,176,0.28)';
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,244,214,0.5)';
+    ctx.beginPath();
+    ctx.ellipse(-wid * 0.3, -len * 0.3, wid * 0.28, len * 0.16, -0.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  // Glossy wet highlight ring where juice pools near the skin rim.
+  const ring = ctx.createRadialGradient(cx, cy, R * 0.74, cx, cy, R * 0.97);
+  ring.addColorStop(0, 'rgba(255,255,244,0)');
+  ring.addColorStop(0.62, 'rgba(255,253,224,0.2)');
+  ring.addColorStop(0.84, 'rgba(255,255,238,0.5)');
+  ring.addColorStop(0.94, 'rgba(255,236,178,0.32)');
+  ring.addColorStop(1, 'rgba(196,140,84,0)');
+  ctx.fillStyle = ring;
+  ctx.beginPath();
+  ctx.arc(cx, cy, R, 0, Math.PI * 2);
+  ctx.fill();
+  // Broad specular arc sweeping the upper-left of the wet cut.
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(255,255,250,0.55)';
+  ctx.lineWidth = R * 0.05;
+  ctx.beginPath();
+  ctx.arc(cx, cy, R * 0.84, Math.PI * 1.08, Math.PI * 1.42);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,238,0.28)';
+  ctx.lineWidth = R * 0.028;
+  ctx.beginPath();
+  ctx.arc(cx, cy, R * 0.7, Math.PI * 1.14, Math.PI * 1.34);
+  ctx.stroke();
+  ctx.restore();
+  // Glistening juice droplets scattered over the cut surface.
+  for (let i = 0; i < 46; i++) {
+    const a = r() * Math.PI * 2;
+    const dist = R * (0.26 + Math.sqrt(r()) * 0.66);
+    const x = cx + Math.cos(a) * dist;
+    const y = cy + Math.sin(a) * dist;
+    const s = R * (0.016 + r() * 0.03);
+    const drop = ctx.createRadialGradient(x - s * 0.35, y - s * 0.35, s * 0.05, x, y, s);
+    drop.addColorStop(0, 'rgba(255,255,255,0.92)');
+    drop.addColorStop(0.35, 'rgba(255,250,214,0.6)');
+    drop.addColorStop(0.75, 'rgba(255,226,160,0.28)');
+    drop.addColorStop(1, 'rgba(255,210,142,0)');
+    ctx.fillStyle = drop;
+    ctx.beginPath();
+    ctx.ellipse(x, y, s * 1.15, s, a, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.beginPath();
+    ctx.arc(x - s * 0.34, y - s * 0.34, Math.max(0.7, s * 0.2), 0, Math.PI * 2);
     ctx.fill();
   }
   return texFromCanvas(c);
@@ -4250,6 +4417,7 @@ export const TEXTURE_DEFS = {
   barrel: () => barrelTexture(),
   leaf: () => leafTexture(),
   fruit: () => fruitTexture(),
+  fruitFlesh: () => fruitFleshTexture(),
   stone: () => stoneTexture(),
   cork: () => corkTexture(),
   labelReserva: () => labelTexture({ title: 'ENCUENTRO', subtitle: 'Tinto · Vino a Rodríguez', year: 'RESERVA 2026', accent: '#b3123f', kind: 'tinto' }),
