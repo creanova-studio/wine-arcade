@@ -191,10 +191,31 @@ class CDP {
   }
 
   async screenshot(name) {
-    const res = await this.send('Page.captureScreenshot', { format: 'png' }, 180000);
-    const file = path.join(ARTIFACTS, `${name}.png`);
-    fs.writeFileSync(file, Buffer.from(res.data, 'base64'));
-    return file;
+    // Page.captureScreenshot under SwiftShader can block the harness for longer
+    // than the kiosk's 30s idle window. While the harness is blocked, keep the
+    // session alive through the production activity listener (a window-level
+    // pointerdown that no canvas/UI target receives); the idle timer itself is
+    // untouched and still runs normally between user actions.
+    await this.eval(`(() => {
+      clearInterval(window.__smokeKeepAlive);
+      window.__smokeKeepAlive = setInterval(() => {
+        window.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      }, 4000);
+      window.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      return true;
+    })()`);
+    try {
+      const res = await this.send('Page.captureScreenshot', { format: 'png' }, 180000);
+      const file = path.join(ARTIFACTS, `${name}.png`);
+      fs.writeFileSync(file, Buffer.from(res.data, 'base64'));
+      return file;
+    } finally {
+      await this.eval(`(() => {
+        clearInterval(window.__smokeKeepAlive);
+        window.__smokeKeepAlive = null;
+        return true;
+      })()`).catch(() => {});
+    }
   }
 
   async mouse(type, x, y, extra = {}) {
@@ -431,13 +452,13 @@ async function main() {
     const stationsState = await waitState((s) => s.state === 'menu' && s.view === 'stations', 8000, 'vista estaciones').catch(() => null);
     check('confirmar nombre lleva a la lista de juegos', !!stationsState, stationsState ? '' : keyDiag);
     await sleep(700);
-    await cdp.screenshot('05-stations');
     const stationsUi = await cdp.eval(`({
       viewClass: !!document.querySelector('.menu-layer[data-view="stations"]'),
       playerName: document.querySelector('.menu-player-name')?.textContent || '',
       player: __WINE_ARCADE__.manager.score.getPlayer(),
     })`);
     check('la lista muestra el jugador de la ronda', stationsUi.viewClass && stationsUi.player === 'ANA' && /ANA/i.test(stationsUi.playerName), JSON.stringify(stationsUi));
+    await cdp.screenshot('05-stations');
 
     // Records panel (accumulated ranking + station bests)
     const recordsTapped = await tap('.menu-records');
@@ -618,9 +639,9 @@ async function main() {
         await sleep(800);
       }
       await sleep(350);
-      await cdp.screenshot(`10-game-${id}`);
       const midState = await cdp.eval('__WINE_ARCADE__.getState()');
       check(`${id}: sigue en playing sin errores`, midState.state === 'playing' && midState.errorCount === 0, `errores=${midState.errorCount}`);
+      await cdp.screenshot(`10-game-${id}`);
 
       // End the run → results screen
       await cdp.eval(`__WINE_ARCADE__.manager.finishRun({ score: 120, rows: [['Prueba', 'ok']] })`);
