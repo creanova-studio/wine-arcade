@@ -322,9 +322,9 @@ test('heroLogoFit keeps the logo lockup inside the hero medallion circle', () =>
   const fit = heroLogoFit(radius);
   // Aspect ratio of the official lockup is preserved.
   assert.ok(Math.abs(fit.width / fit.height - HERO_LOGO_ASPECT) < 1e-9);
-  // Never wider than the 78% of the medallion diameter budget.
-  assert.ok(fit.width <= 2 * radius * 0.78 + 1e-9);
-  assert.ok(fit.width > 2 * radius * 0.6, 'logo stays legible, not tiny');
+  // Never wider than the 86% of the medallion diameter budget.
+  assert.ok(fit.width <= 2 * radius * 0.86 + 1e-9);
+  assert.ok(fit.width > 2 * radius * 0.7, 'logo stays large and legible');
   // Every corner of the plane stays inside the medallion circle.
   assert.ok(Math.hypot(fit.width / 2, fit.height / 2) < radius);
   // Scales monotonically with the medallion size (compact stations hero, 4K).

@@ -13,12 +13,13 @@ export const HERO_LOGO_ASPECT = 494 / 178;
  * Size of the hero logo plane so the whole lockup fits inside the medallion:
  * bounded by a fraction of the medallion diameter (`maxRatio`) and by keeping
  * every corner of the plane inside the medallion circle with a margin.
- * Invalid input degrades to a finite, positive plane.
+ * Default ratio 0.86 enlarges the lockup for legibility while keeping corners
+ * at ~0.91 r (< r). Invalid input degrades to a finite, positive plane.
  */
-export function heroLogoFit(radius, aspect = HERO_LOGO_ASPECT, maxRatio = 0.78) {
+export function heroLogoFit(radius, aspect = HERO_LOGO_ASPECT, maxRatio = 0.86) {
   const r = Number.isFinite(radius) && radius > 0 ? radius : 1;
   const a = Number.isFinite(aspect) && aspect > 0 ? aspect : HERO_LOGO_ASPECT;
-  const ratio = Number.isFinite(maxRatio) && maxRatio > 0 && maxRatio <= 1 ? maxRatio : 0.78;
+  const ratio = Number.isFinite(maxRatio) && maxRatio > 0 && maxRatio <= 1 ? maxRatio : 0.86;
   const byDiameter = 2 * r * ratio;
   // Corner distance of a w x (w/a) plane is (w/2) * sqrt(1 + 1/a^2); keep it <= 0.95 r.
   const byCorners = (1.9 * r) / Math.sqrt(1 + 1 / (a * a));

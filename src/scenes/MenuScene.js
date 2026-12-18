@@ -52,6 +52,13 @@ const LAUNCH_DELAY = 0.45;
 // rendered plane heights cover the full visible frustum so no dark side bands
 // or letterbox bars appear at any aspect.
 const HILLS_DESIGN_WIDTH = 44;
+// Feria panorama design (2048x768): fixed 24-unit world width at its depth,
+// uniform scaling via backdropCoverScale, ground line anchored in world space.
+const FERIA_DESIGN_WIDTH = 24;
+const FERIA_ASPECT = 2048 / 768;
+const FERIA_Z = -8.5;
+const FERIA_GROUND_FRAC = 556 / 768;
+const FERIA_GROUND_Y = -3.6;
 const STAR_MAX_COUNT = 420;
 const STAR_MIN_COUNT = 60;
 
@@ -318,35 +325,115 @@ function createCardTexture(meta, index, state = null) {
   return canvasTexture(c);
 }
 
+function createFallbackLogoTexture() {
+  const W = 1024;
+  const H = Math.round((W * 178) / 494);
+  const [c, ctx] = makeCanvas(W, H);
+  ctx.clearRect(0, 0, W, H);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  const cx = W / 2;
+  const mainY = H * 0.44;
+  ctx.font = 'bold 112px Georgia, "Times New Roman", serif';
+  // Dark bordo drop shadow + thick bordo outline + bright cream/ivory-gold fill
+  // so the text fallback matches the regenerated brand lockup contrast.
+  ctx.shadowColor = 'rgba(12, 2, 8, 0.9)';
+  ctx.shadowBlur = 12;
+  ctx.shadowOffsetY = 7;
+  ctx.strokeStyle = '#2a0714';
+  ctx.lineWidth = 22;
+  ctx.strokeText('Vino a Rodríguez', cx, mainY);
+  ctx.shadowColor = 'transparent';
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
+  ctx.strokeText('Vino a Rodríguez', cx, mainY);
+  const fill = ctx.createLinearGradient(0, mainY - 72, 0, mainY + 72);
+  fill.addColorStop(0, '#fffcee');
+  fill.addColorStop(0.55, '#ffefc8');
+  fill.addColorStop(1, '#f6db9c');
+  ctx.fillStyle = fill;
+  ctx.fillText('Vino a Rodríguez', cx, mainY);
+  ctx.font = 'italic 46px Georgia, "Times New Roman", serif';
+  ctx.strokeStyle = '#2a0714';
+  ctx.lineWidth = 10;
+  ctx.strokeText('VIVÍ LA EXPERIENCIA', cx, H * 0.78);
+  ctx.fillStyle = '#ffd27a';
+  ctx.fillText('VIVÍ LA EXPERIENCIA', cx, H * 0.78);
+  return canvasTexture(c);
+}
+
 function createMedallionTexture() {
   const [c, ctx] = makeCanvas(1024, 1024);
   ctx.scale(2, 2);
-  const g = ctx.createRadialGradient(256, 236, 30, 256, 256, 300);
-  g.addColorStop(0, '#FFFCF4');
-  g.addColorStop(0.65, '#F7EFE1');
-  g.addColorStop(1, '#E7D8BA');
+  // Quiet, deep bordo face: the bright cream lockup sits on a calm dark plate
+  // instead of a lit center so the letters never blend into the disc.
+  const g = ctx.createRadialGradient(256, 226, 20, 256, 256, 304);
+  g.addColorStop(0, '#360f20');
+  g.addColorStop(0.5, '#220714');
+  g.addColorStop(0.84, '#14040b');
+  g.addColorStop(1, '#0b0206');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 512, 512);
   speckle(ctx, 512, 512, 211, 520, 0.1);
-  // Subtle brand rings inside the disc.
-  ctx.strokeStyle = 'rgba(144,20,59,0.45)';
-  ctx.lineWidth = 5;
+  // Calmed sunburst: the same rays stay as a quiet texture but sit far below
+  // the wordmark luminance so they never compete with the lettering.
+  ctx.save();
+  ctx.translate(256, 256);
+  for (let i = 0; i < 28; i++) {
+    const a = (i / 28) * Math.PI * 2;
+    ctx.strokeStyle = i % 2 ? 'rgba(255,205,130,0.018)' : 'rgba(224,169,63,0.03)';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * 118, Math.sin(a) * 118);
+    ctx.lineTo(Math.cos(a) * 246, Math.sin(a) * 246);
+    ctx.stroke();
+  }
+  ctx.restore();
+  // Soft dark bordo plate directly behind the lockup (no bright center wash):
+  // the wordmark gets a uniform, low-luminance field to pop from.
+  ctx.save();
+  ctx.translate(256, 256);
+  ctx.scale(1, 0.56);
+  const core = ctx.createRadialGradient(0, 0, 18, 0, 0, 232);
+  core.addColorStop(0, 'rgba(6,1,4,0.34)');
+  core.addColorStop(0.7, 'rgba(6,1,4,0.14)');
+  core.addColorStop(1, 'rgba(6,1,4,0)');
+  ctx.fillStyle = core;
+  ctx.beginPath();
+  ctx.arc(0, 0, 232, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  // Bright double gold rim + dotted halo ring for separation.
+  ctx.strokeStyle = 'rgba(255,214,138,0.9)';
+  ctx.lineWidth = 6;
   ctx.beginPath();
   ctx.arc(256, 256, 216, 0, Math.PI * 2);
   ctx.stroke();
-  ctx.strokeStyle = 'rgba(201,164,92,0.75)';
+  ctx.strokeStyle = 'rgba(224,169,63,0.7)';
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.arc(256, 256, 232, 0, Math.PI * 2);
+  ctx.arc(256, 256, 230, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,190,130,0.4)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(256, 256, 186, 0, Math.PI * 2);
   ctx.stroke();
   // Dotted gold halo ring.
-  ctx.fillStyle = 'rgba(201,164,92,0.75)';
+  ctx.fillStyle = 'rgba(255,214,138,0.82)';
   for (let i = 0; i < 36; i++) {
     const a = (i / 36) * Math.PI * 2;
     ctx.beginPath();
-    ctx.arc(256 + Math.cos(a) * 200, 256 + Math.sin(a) * 200, 3.2, 0, Math.PI * 2);
+    ctx.arc(256 + Math.cos(a) * 201, 256 + Math.sin(a) * 201, 3.4, 0, Math.PI * 2);
     ctx.fill();
   }
+  // Inner rim shade anchors the medallion edge.
+  const edgeShade = ctx.createRadialGradient(256, 256, 200, 256, 256, 256);
+  edgeShade.addColorStop(0, 'rgba(10,2,8,0)');
+  edgeShade.addColorStop(1, 'rgba(10,2,8,0.55)');
+  ctx.fillStyle = edgeShade;
+  ctx.fillRect(0, 0, 512, 512);
   return canvasTexture(c);
 }
 
@@ -629,8 +716,9 @@ export function createMenuScene(ctx, handlers = {}) {
   // Parallax backdrop layers (T7 complete redesign)
   // Depth/value order:
   //   sky gradient + stars (z -18) -> moon/rays/haze (z -15) -> far rolling
-  //   hills (z -12) -> layered vineyard rows (z -10.2) -> timber trellis,
-  //   banner and restrained warm lights (z -6.5) -> anchored harvest props
+  //   hills (z -12) -> near vineyard hills (z -10.2) -> feria stalls/gazebo
+  //   panorama + practical glows (z -8.5) -> timber trellis, banner and warm
+  //   lights (z -6.5) -> anchored harvest props with contact shadows
   //   (z -5..-3.4) -> leaf framing at the screen edges (z 0.6).
   // Every plane is fitted to the live camera bounds at its own depth on
   // resize, so 16:9 / 21:9 / square never show dark side bands or letterbox.
@@ -918,7 +1006,75 @@ export function createMenuScene(ctx, handlers = {}) {
   hillsLayer.add(nearHills);
   addLayer(hillsLayer, 0.16, 0.55);
 
-  // 4. Omit the old feria mural to open the existing layered vineyard view.
+  // 4. Feria panorama: wine stalls, gazebo, ferris wheels, bunting and warm
+  // windows. Anchored on a fixed ground line, scaled uniformly so stalls keep
+  // their proportions at 9:16, 16:9 and 21:9.
+  const feriaLayer = new THREE.Group();
+  const feriaPlane = new THREE.Mesh(
+    reg(new THREE.PlaneGeometry(1, 1)),
+    reg(
+      new THREE.MeshBasicMaterial({
+        map: tex('menuFeria'),
+        transparent: true,
+        depthWrite: false,
+        fog: false,
+        toneMapped: false,
+      }),
+    ),
+  );
+  feriaPlane.position.set(0, FERIA_GROUND_Y, FERIA_Z);
+  feriaPlane.renderOrder = -9;
+  feriaPlane.frustumCulled = false;
+  feriaLayer.add(feriaPlane);
+
+  // Dark plaza extension below the painted ground so the fairground never
+  // leaves a seam or gap above the viewport bottom at any aspect.
+  const feriaGroundExtension = new THREE.Mesh(
+    reg(new THREE.PlaneGeometry(1, 1)),
+    reg(
+      new THREE.MeshBasicMaterial({
+        color: 0x0d0410,
+        fog: false,
+        toneMapped: false,
+      }),
+    ),
+  );
+  feriaGroundExtension.position.set(0, FERIA_GROUND_Y - 2, FERIA_Z - 0.02);
+  feriaGroundExtension.renderOrder = -10;
+  feriaGroundExtension.frustumCulled = false;
+  feriaLayer.add(feriaGroundExtension);
+
+  // Warm practical glows anchored to the gazebo, stall windows and wheels.
+  const feriaLights = [
+    { u: 0.5, v: 0.56, size: 4.4, color: 0xffb964, opacity: 0.2, phase: 0 },
+    { u: 0.094, v: 0.64, size: 2.3, color: 0xffc06a, opacity: 0.16, phase: 0.9 },
+    { u: 0.244, v: 0.64, size: 2.5, color: 0xffb564, opacity: 0.16, phase: 1.7 },
+    { u: 0.377, v: 0.64, size: 2.1, color: 0xffc878, opacity: 0.15, phase: 2.5 },
+    { u: 0.635, v: 0.64, size: 2.2, color: 0xffbd6c, opacity: 0.15, phase: 3.3 },
+    { u: 0.766, v: 0.64, size: 2.4, color: 0xffb964, opacity: 0.16, phase: 4.1 },
+    { u: 0.905, v: 0.64, size: 2.3, color: 0xffc06a, opacity: 0.15, phase: 4.9 },
+    { u: 0.81, v: 0.315, size: 2.2, color: 0xff8f84, opacity: 0.12, phase: 5.4 },
+    { u: 0.176, v: 0.34, size: 1.8, color: 0xffbe78, opacity: 0.11, phase: 6.1 },
+    { u: 0.5, v: 0.82, size: 12, color: 0xff9a5e, opacity: 0.05, phase: 0.4 },
+  ].map((light) => {
+    const mat = reg(
+      new THREE.SpriteMaterial({
+        map: tex('glow'),
+        color: light.color,
+        transparent: true,
+        opacity: light.opacity,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        fog: false,
+        toneMapped: false,
+      }),
+    );
+    const sprite = new THREE.Sprite(mat);
+    sprite.renderOrder = -8;
+    feriaLayer.add(sprite);
+    return { ...light, mat, sprite };
+  });
+  addLayer(feriaLayer, 0.2, 0.72);
 
   // 5. Timber vineyard trellis + official banner + hanging lanterns and lights.
   const archLayer = new THREE.Group();
@@ -1133,12 +1289,37 @@ export function createMenuScene(ctx, handlers = {}) {
     return obj;
   }
 
+  // Soft contact shadows ground every prop onto the plaza/feria ground.
+  const propShadowTex = reg(createShadowTexture());
+  const propShadowGeo = reg(new THREE.PlaneGeometry(1, 1));
+  const propShadowMat = reg(
+    new THREE.MeshBasicMaterial({
+      map: propShadowTex,
+      transparent: true,
+      opacity: 0.58,
+      depthWrite: false,
+      color: 0xffffff,
+      toneMapped: false,
+    }),
+  );
+  function addPropShadow({ z, fx, y, w, h, zOffset = -0.16 }) {
+    const mesh = new THREE.Mesh(propShadowGeo, propShadowMat);
+    mesh.position.set(0, y, z + zOffset);
+    mesh.scale.set(w, h, 1);
+    mesh.renderOrder = -1;
+    propsLayer.add(mesh);
+    anchored.push({ obj: mesh, z, fx, y, zOffset });
+    return mesh;
+  }
+
   // Left: harvest cart loaded with barrel, crate, bottle and grapes.
+  // Barrel scales compensate for the 2.35-tall shared base so it rests on the
+  // cart bed at the same visual height as before, clear of crate and bottle.
   {
     const cart = createWineCart();
     cart.scale.setScalar(0.95);
     const cartBarrel = createBarrel({ withTop: true });
-    cartBarrel.scale.setScalar(0.62);
+    cartBarrel.scale.setScalar(0.43);
     cartBarrel.position.set(-0.42, 1.14, 0);
     cart.add(cartBarrel);
     const cartCrate = createCrate();
@@ -1147,8 +1328,8 @@ export function createMenuScene(ctx, handlers = {}) {
     cartCrate.rotation.y = 0.15;
     cart.add(cartCrate);
     const cartBottle = createBottle('red');
-    cartBottle.scale.setScalar(0.36);
-    cartBottle.position.set(-0.76, 0.64, 0.26);
+    cartBottle.scale.setScalar(0.32);
+    cartBottle.position.set(-0.93, 1.115, 0.32);
     cart.add(cartBottle);
     const cartGrapes = createWineObject('grapes-red');
     cartGrapes.scale.setScalar(0.42);
@@ -1156,30 +1337,34 @@ export function createMenuScene(ctx, handlers = {}) {
     cartGrapes.rotation.z = -0.2;
     cart.add(cartGrapes);
     addAnchored(cart, { z: -4.2, fx: -0.78, y: -5.65 });
+    addPropShadow({ z: -4.2, fx: -0.78, y: -5.66, w: 3.9, h: 0.86, zOffset: -0.26 });
   }
 
-  // Right: barrel + crate + white grape cluster + bottle stack.
+  // Right: barrel + crate + white grape cluster + bottle stack. The crate is
+  // turned side-on and the bottle placed front-left so no prop intersects the
+  // barrel, and the whole group stays inside the portrait frame edge.
   {
     const stack = new THREE.Group();
     const barrel = createBarrel();
-    barrel.scale.setScalar(0.82);
-    barrel.position.set(0, 0.66, 0);
+    barrel.scale.setScalar(0.57);
+    barrel.position.set(0, 0.67, 0);
     stack.add(barrel);
     const crate = createCrate();
-    crate.scale.setScalar(0.6);
-    crate.position.set(0.62, 0.33, -0.12);
-    crate.rotation.y = -0.3;
+    crate.scale.setScalar(0.5);
+    crate.position.set(0.93, 0.275, 0.05);
+    crate.rotation.y = Math.PI / 2;
     stack.add(crate);
     const grapes = createWineObject('grapes-white');
     grapes.scale.setScalar(0.55);
-    grapes.position.set(-0.04, 1.56, 0.12);
+    grapes.position.set(-0.04, 1.59, 0.12);
     stack.add(grapes);
     const bottle = createBottle('red');
     bottle.scale.setScalar(0.44);
-    bottle.position.set(-0.6, 0.44, 0.24);
-    bottle.rotation.z = 0.12;
+    bottle.position.set(-0.7, 0.653, 0.46);
+    bottle.rotation.z = 0.08;
     stack.add(bottle);
-    addAnchored(stack, { z: -3.8, fx: 0.8, y: -5.15 });
+    addAnchored(stack, { z: -3.8, fx: 0.72, y: -5.15 });
+    addPropShadow({ z: -3.8, fx: 0.72, y: -5.13, w: 3.4, h: 0.78, zOffset: -0.2 });
   }
 
   // Mid-depth vine posts make the grape clusters read as tended fruit on
@@ -1192,13 +1377,15 @@ export function createMenuScene(ctx, handlers = {}) {
     postR.scale.setScalar(1.2);
     postR.rotation.y = Math.PI;
     addAnchored(postR, { z: -3.4, fx: 0.85, y: -4.9 });
+    addPropShadow({ z: -3.4, fx: -0.85, y: -4.87, w: 1.7, h: 0.38, zOffset: -0.12 });
+    addPropShadow({ z: -3.4, fx: 0.85, y: -4.87, w: 1.7, h: 0.38, zOffset: -0.12 });
   }
 
   // Low flanking props by the arch base (below the JUGAR button).
   {
     const bL = createBarrel({ withTop: true });
-    bL.scale.setScalar(0.62);
-    addAnchored(bL, { z: -5.2, fx: -0.68, y: -6.45 });
+    bL.scale.setScalar(0.44);
+    addAnchored(bL, { z: -5.2, fx: -0.68, y: -6.43 });
     const bR = createCrate();
     bR.scale.setScalar(0.55);
     bR.rotation.y = 0.25;
@@ -1207,6 +1394,8 @@ export function createMenuScene(ctx, handlers = {}) {
     gR.position.set(0, 0.52, 0.08);
     bR.add(gR);
     addAnchored(bR, { z: -5.2, fx: 0.68, y: -6.85 });
+    addPropShadow({ z: -5.2, fx: -0.68, y: -6.91, w: 1.9, h: 0.46, zOffset: -0.12 });
+    addPropShadow({ z: -5.2, fx: 0.68, y: -7.11, w: 2.1, h: 0.46, zOffset: -0.12 });
   }
   addLayer(propsLayer, 0.3, 1.25);
 
@@ -1307,9 +1496,37 @@ export function createMenuScene(ctx, handlers = {}) {
     nearHills.position.set(bNear.cx, -5.0, -10.2);
     nearHills.scale.set(nearW, 15, 1);
 
+    const bFeria = planeBounds(camera, FERIA_Z);
+    const feriaW =
+      FERIA_DESIGN_WIDTH * backdropCoverScale(bFeria.width * 1.06, FERIA_DESIGN_WIDTH);
+    const feriaH = feriaW / FERIA_ASPECT;
+    const feriaCenterY = FERIA_GROUND_Y + (FERIA_GROUND_FRAC - 0.5) * feriaH;
+    const feriaTop = feriaCenterY + feriaH / 2;
+    const feriaBottom = feriaCenterY - feriaH / 2;
+    feriaPlane.position.set(bFeria.cx, feriaCenterY, FERIA_Z);
+    feriaPlane.scale.set(feriaW, feriaH, 1);
+    const extBottom = bFeria.cy - bFeria.height * 0.8;
+    const extTop = feriaBottom + feriaH * 0.012;
+    const extH = Math.max(0.5, extTop - extBottom);
+    feriaGroundExtension.position.set(bFeria.cx, (extTop + extBottom) / 2, FERIA_Z - 0.02);
+    feriaGroundExtension.scale.set(feriaW, extH, 1);
+    for (const light of feriaLights) {
+      light.sprite.position.set(
+        bFeria.cx + (light.u - 0.5) * feriaW,
+        feriaTop - light.v * feriaH,
+        FERIA_Z + 0.08,
+      );
+      const s = light.size * (feriaW / FERIA_DESIGN_WIDTH);
+      light.sprite.scale.set(s, s, 1);
+    }
+
     for (const item of anchored) {
       const b = planeBounds(camera, item.z);
-      item.obj.position.set(b.cx + b.width * 0.5 * item.fx, item.y, item.z);
+      item.obj.position.set(
+        b.cx + b.width * 0.5 * item.fx,
+        item.y,
+        item.z + (item.zOffset || 0),
+      );
     }
     for (const item of fgItems) {
       const b = planeBounds(camera, item.z);
@@ -1327,7 +1544,7 @@ export function createMenuScene(ctx, handlers = {}) {
   fitBackdrop();
 
   // -------------------------------------------------------------------------
-  // Hero: levitating official logo + cream medallion + seal + monogram
+  // Hero: levitating official logo + dark bordo medallion + seal + monogram
   // -------------------------------------------------------------------------
   const heroGroup = new THREE.Group();
   heroGroup.name = 'hero';
@@ -1339,26 +1556,28 @@ export function createMenuScene(ctx, handlers = {}) {
       map: tex('glow'),
       color: 0xffc87a,
       transparent: true,
-      opacity: 0.12,
+      opacity: 0.16,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     }),
   );
   const heroGlow = new THREE.Sprite(heroGlowMat);
-  heroGlow.scale.set(4.2, 3.1, 1);
+  heroGlow.scale.set(4.4, 3.3, 1);
   heroGlow.position.set(0, 0, -0.35);
   heroGroup.add(heroGlow);
 
-  // Cream paper medallion with gold rim and dark magenta inner ring.
+  // Deep bordo medallion with bright gold rim so the pale logo lockup reads
+  // with strong contrast instead of dark-brown-on-brown.
   const medallionTex = reg(createMedallionTexture());
   const medallionMat = reg(
     new THREE.MeshStandardMaterial({
       map: medallionTex,
-      color: 0x6b5c4b,
-      roughness: 0.78,
-      metalness: 0.04,
-      emissive: 0x2a1408,
-      emissiveIntensity: 0.05,
+      color: 0xffffff,
+      roughness: 0.58,
+      metalness: 0.1,
+      emissive: 0xffffff,
+      emissiveMap: medallionTex,
+      emissiveIntensity: 0.12,
     }),
   );
   const medallionGeo = reg(new THREE.CircleGeometry(1.28, 64));
@@ -1366,13 +1585,29 @@ export function createMenuScene(ctx, handlers = {}) {
   medallion.position.set(0, 0, -0.08);
   heroGroup.add(medallion);
 
-  const rimGeo = reg(new THREE.TorusGeometry(1.3, 0.055, 10, 64));
+  // Bright outer halo just outside the gold rim for crisp separation.
+  const rimGlowMat = reg(
+    new THREE.MeshBasicMaterial({
+      color: 0xffd892,
+      transparent: true,
+      opacity: 0.32,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    }),
+  );
+  const rimGlow = new THREE.Mesh(reg(new THREE.RingGeometry(1.31, 1.44, 64)), rimGlowMat);
+  rimGlow.position.set(0, 0, -0.12);
+  heroGroup.add(rimGlow);
+
+  const rimGeo = reg(new THREE.TorusGeometry(1.3, 0.07, 10, 64));
   const rim = new THREE.Mesh(rimGeo, Materials.gold());
   rim.position.set(0, 0, -0.05);
   heroGroup.add(rim);
 
-  const innerRingGeo = reg(new THREE.TorusGeometry(1.04, 0.024, 8, 56));
-  const innerRing = new THREE.Mesh(innerRingGeo, Materials.bordo());
+  const innerRingGeo = reg(new THREE.TorusGeometry(1.21, 0.022, 8, 56));
+  const innerRing = new THREE.Mesh(innerRingGeo, Materials.gold());
   innerRing.position.set(0, 0, -0.045);
   heroGroup.add(innerRing);
 
@@ -1382,7 +1617,7 @@ export function createMenuScene(ctx, handlers = {}) {
     new THREE.MeshBasicMaterial({
       color: 0xf6d48a,
       transparent: true,
-      opacity: 0.08,
+      opacity: 0.14,
       side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
@@ -1397,17 +1632,7 @@ export function createMenuScene(ctx, handlers = {}) {
   // Fitted inside the medallion circle so no glyph crosses the ring or seal.
   const logoFit = heroLogoFit(1.28);
   const logoGeo = reg(new THREE.PlaneGeometry(logoFit.width, logoFit.height));
-  const fallbackLogoMap = reg(
-    textTexture('Vino a Rodríguez', {
-      width: 1024,
-      height: Math.round((1024 * 178) / 494),
-      fontSize: 106,
-      color: '#90143b',
-      sub: 'VIVÍ LA EXPERIENCIA',
-      subColor: '#c9a45c',
-      subSize: 46,
-    }),
-  );
+  const fallbackLogoMap = reg(createFallbackLogoTexture());
   const logoMat = reg(
     new THREE.MeshBasicMaterial({
       map: fallbackLogoMap,
@@ -1416,20 +1641,38 @@ export function createMenuScene(ctx, handlers = {}) {
       toneMapped: false,
     }),
   );
+  // Subtle warm additive halo duplicate behind the lockup; kept low so it
+  // never washes out the dark bordo outline of the pasted brand artwork.
+  const logoGlowMat = reg(
+    new THREE.MeshBasicMaterial({
+      map: fallbackLogoMap,
+      color: 0xffd79a,
+      transparent: true,
+      opacity: 0.24,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    }),
+  );
   const logo = new THREE.Mesh(logoGeo, logoMat);
   logo.position.set(0, 0, 0.08);
   heroGroup.add(logo);
+  const logoGlow = new THREE.Mesh(logoGeo, logoGlowMat);
+  logoGlow.position.z = -0.014;
+  logoGlow.scale.set(1.04, 1.04, 1);
+  logo.add(logoGlow);
   loadBrandTexture('assets/brand/logo-vino-a-rodriguez.png', (texture) => {
     logoMat.map = texture;
     logoMat.needsUpdate = true;
+    logoGlowMat.map = texture;
+    logoGlowMat.needsUpdate = true;
   });
 
   // Soft elliptical shadow below the levitating logo.
-  const shadowTex = reg(createShadowTexture());
   const shadowGeo = reg(new THREE.PlaneGeometry(3.6, 1.8));
   const shadowMat = reg(
     new THREE.MeshBasicMaterial({
-      map: shadowTex,
+      map: propShadowTex,
       transparent: true,
       opacity: 0.75,
       depthWrite: false,
@@ -1449,11 +1692,11 @@ export function createMenuScene(ctx, handlers = {}) {
   const sealDiscGeo = reg(new THREE.CircleGeometry(0.5, 40));
   const sealDiscMat = reg(
     new THREE.MeshStandardMaterial({
-      color: 0x6b5c4b,
-      roughness: 0.72,
-      metalness: 0.02,
-      emissive: 0x2a1408,
-      emissiveIntensity: 0.04,
+      color: 0x4a0f28,
+      roughness: 0.68,
+      metalness: 0.04,
+      emissive: 0x220812,
+      emissiveIntensity: 0.12,
     }),
   );
   const sealDisc = new THREE.Mesh(sealDiscGeo, sealDiscMat);
@@ -1950,9 +2193,12 @@ export function createMenuScene(ctx, handlers = {}) {
     isAttractState = next;
     // attract always shows the hero medallion view
     if (next && currentView !== 'hero') showView('hero');
+    layer.classList.toggle('is-attract', next);
     attractEl.classList.toggle('is-on', next);
     footerEl.classList.toggle('is-dim', next);
     heroActionsEl.classList.toggle('is-dim', next);
+    // Kept as a DOM state hook; CSS hides the whole panel in attract so its
+    // text never collides with the 3D feria banner behind it.
     rankingEl.classList.toggle('is-dim', next);
     gsap.killTweensOf(camState);
     gsap.to(camState, {
@@ -2151,12 +2397,12 @@ export function createMenuScene(ctx, handlers = {}) {
 
     if (!launching) {
       const rate = isAttractState ? 3.2 : 1.05;
-      const base = isAttractState ? 0.24 : 0.12;
-      const amp = isAttractState ? 0.08 : 0.04;
+      const base = isAttractState ? 0.3 : 0.16;
+      const amp = isAttractState ? 0.09 : 0.05;
       heroGlowMat.opacity = base + Math.sin(elapsed * rate) * amp;
     }
     const gs = Math.sin(elapsed * 0.8);
-    heroGlow.scale.set(4.2 + gs * 0.1, 3.1 + gs * 0.08, 1);
+    heroGlow.scale.set(4.4 + gs * 0.1, 3.3 + gs * 0.08, 1);
 
     monoGroup.rotation.z = Math.sin(elapsed * 0.68 + 0.5) * 0.05;
 
@@ -2238,6 +2484,10 @@ export function createMenuScene(ctx, handlers = {}) {
     for (const f of fgItems) {
       f.group.position.y = f.baseY + Math.sin(elapsed * 0.72 + f.phase) * 0.05;
       f.group.rotation.z = Math.sin(elapsed * 0.46 + f.phase) * 0.04;
+    }
+    for (const light of feriaLights) {
+      light.mat.opacity =
+        light.opacity * (0.86 + Math.sin(elapsed * 1.25 + light.phase) * 0.14);
     }
     scrimMat.opacity = damp(scrimMat.opacity, scrimTarget, 4.5, dt);
 

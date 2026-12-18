@@ -1799,6 +1799,107 @@ function menuFeriaTexture() {
   ctx.fillStyle = horizonHaze;
   ctx.fillRect(0, 360, W, groundY - 342);
 
+  // Rich dusk twilight bloom behind the fairground: a warm rose-gold dome in
+  // the centre flanked by cooler plum/magenta side washes. Additive so the
+  // transparent upper sky still reveals menuSky, stars and the moon behind.
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const duskDome = ctx.createRadialGradient(W * 0.5, 468, 40, W * 0.5, 468, 980);
+  duskDome.addColorStop(0, 'rgba(255,174,104,0.2)');
+  duskDome.addColorStop(0.34, 'rgba(255,126,112,0.11)');
+  duskDome.addColorStop(0.68, 'rgba(168,64,150,0.06)');
+  duskDome.addColorStop(1, 'rgba(90,30,120,0)');
+  ctx.fillStyle = duskDome;
+  ctx.fillRect(0, 232, W, 336);
+  const duskLeft = ctx.createRadialGradient(150, 452, 10, 150, 452, 430);
+  duskLeft.addColorStop(0, 'rgba(232,64,124,0.14)');
+  duskLeft.addColorStop(1, 'rgba(180,50,120,0)');
+  ctx.fillStyle = duskLeft;
+  ctx.fillRect(-120, 300, 620, 300);
+  const duskRight = ctx.createRadialGradient(W - 170, 446, 10, W - 170, 446, 430);
+  duskRight.addColorStop(0, 'rgba(255,176,96,0.13)');
+  duskRight.addColorStop(1, 'rgba(255,150,80,0)');
+  ctx.fillStyle = duskRight;
+  ctx.fillRect(W - 560, 300, 680, 300);
+  ctx.restore();
+
+  // Layered distant fair skyline: roofs, tents, a tower dome and warm windows
+  // give the bright stalls a deep violet silhouette to pop against.
+  const skyline = (baseY, amp, seedVal, fill, rim, towerCount, dotCount) => {
+    const rr = rng(seedVal);
+    const ridgeY = (x) =>
+      baseY +
+      Math.sin((x / W) * Math.PI * 2 * 1.7 + seedVal) * amp * 0.55 +
+      Math.sin((x / W) * Math.PI * 2 * 4.1 + seedVal * 1.7) * amp * 0.28;
+    ctx.beginPath();
+    ctx.moveTo(0, groundY + 16);
+    for (let x = 0; x <= W; x += 16) ctx.lineTo(x, ridgeY(x));
+    ctx.lineTo(W, groundY + 16);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+    // Rim light only along the ridge, never across the closed fill base.
+    ctx.beginPath();
+    for (let x = 0; x <= W; x += 16) {
+      const y = ridgeY(x);
+      if (x === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = rim;
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+    for (let i = 0; i < towerCount; i++) {
+      const x = rr() * W;
+      const y = ridgeY(x) - 2;
+      const w = 14 + rr() * 34;
+      const h = 12 + rr() * 34;
+      if (i % 5 === 0) {
+        // Small bell tower with a lit dome finial.
+        ctx.fillStyle = fill;
+        ctx.fillRect(x - w * 0.42, y - h, w * 0.84, h + 4);
+        ctx.beginPath();
+        ctx.arc(x, y - h, w * 0.42, Math.PI, 0);
+        ctx.fill();
+        ctx.strokeStyle = rim;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = '#f2cf88';
+        ctx.fillRect(x - 1.3, y - h - w * 0.42 - 12, 2.6, 13);
+      } else {
+        // Tent / gabled roof silhouette.
+        ctx.fillStyle = fill;
+        ctx.beginPath();
+        ctx.moveTo(x - w * 0.55, y + 4);
+        ctx.lineTo(x, y - h);
+        ctx.lineTo(x + w * 0.55, y + 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = rim;
+        ctx.lineWidth = 1.3;
+        ctx.stroke();
+      }
+      if (i % 2 === 0) {
+        ctx.fillStyle = `rgba(255,214,140,${0.34 + rr() * 0.34})`;
+        ctx.fillRect(x - 2, y - h * 0.55, 3.4, 4.6);
+      }
+    }
+    for (let i = 0; i < dotCount; i++) {
+      const x = rr() * W;
+      const y = ridgeY(x) + 6 + rr() * 28;
+      const rad = 3 + rr() * 7;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
+      const warm = rr() > 0.35 ? '255,208,134' : '255,128,158';
+      g.addColorStop(0, `rgba(${warm},${0.4 + rr() * 0.32})`);
+      g.addColorStop(1, `rgba(${warm},0)`);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y, rad, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  };
+  skyline(374, 24, 4.7, '#2b113a', 'rgba(232,132,160,0.26)', 26, 64);
+  skyline(414, 28, 2.3, '#1e0b2c', 'rgba(255,164,112,0.22)', 20, 48);
+
   const bunting = (x0, y0, x1, y1, sag, flags, colors) => {
     ctx.strokeStyle = 'rgba(20,6,16,0.9)';
     ctx.lineWidth = 3;
@@ -1811,10 +1912,17 @@ function menuFeriaTexture() {
       else ctx.lineTo(x, y);
     }
     ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,214,150,0.22)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
     for (let i = 0; i < flags; i++) {
       const t = (i + 0.5) / flags;
       const x = x0 + (x1 - x0) * t;
       const y = y0 + (y1 - y0) * t + Math.sin(Math.PI * t) * sag;
+      ctx.save();
+      ctx.shadowColor = 'rgba(12,3,10,0.55)';
+      ctx.shadowBlur = 8;
+      ctx.shadowOffsetY = 5;
       ctx.fillStyle = colors[i % colors.length];
       ctx.beginPath();
       ctx.moveTo(x - 13, y);
@@ -1822,58 +1930,134 @@ function menuFeriaTexture() {
       ctx.lineTo(x, y + 30);
       ctx.closePath();
       ctx.fill();
+      ctx.restore();
+      // Warm rim light on the right edge and a stitched fold down the middle.
+      ctx.strokeStyle = 'rgba(255,226,176,0.28)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(x + 11, y + 2);
+      ctx.lineTo(x + 1, y + 27);
+      ctx.stroke();
       ctx.strokeStyle = 'rgba(22,7,16,0.55)';
       ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x - 13, y);
+      ctx.lineTo(x + 13, y);
+      ctx.lineTo(x, y + 30);
+      ctx.closePath();
       ctx.stroke();
+      ctx.fillStyle = 'rgba(255,220,150,0.75)';
+      ctx.beginPath();
+      ctx.arc(x, y + 3, 1.8, 0, Math.PI * 2);
+      ctx.fill();
     }
   };
 
   // Distant ferris wheel silhouette with warm bulbs (festival identity).
   const drawWheel = (cx, cy, radius) => {
-    ctx.strokeStyle = 'rgba(48,14,48,0.95)';
-    ctx.lineWidth = 7;
+    // Soft halo behind the wheel so it reads as a lit landmark in the dusk.
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const wHalo = ctx.createRadialGradient(cx, cy, radius * 0.2, cx, cy, radius * 1.7);
+    wHalo.addColorStop(0, 'rgba(255,150,110,0.12)');
+    wHalo.addColorStop(0.55, 'rgba(220,90,140,0.06)');
+    wHalo.addColorStop(1, 'rgba(160,50,120,0)');
+    ctx.fillStyle = wHalo;
     ctx.beginPath();
-    ctx.moveTo(cx - radius * 0.46, cy + radius * 1.5);
+    ctx.arc(cx, cy, radius * 1.7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    // A-frame legs with cross braces.
+    ctx.strokeStyle = 'rgba(40,12,44,0.96)';
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(cx - radius * 0.48, cy + radius * 1.5);
     ctx.lineTo(cx, cy);
-    ctx.lineTo(cx + radius * 0.46, cy + radius * 1.5);
+    ctx.lineTo(cx + radius * 0.48, cy + radius * 1.5);
     ctx.stroke();
-    ctx.strokeStyle = 'rgba(92,30,86,0.95)';
-    ctx.lineWidth = 6;
+    ctx.strokeStyle = 'rgba(92,34,86,0.7)';
+    ctx.lineWidth = 3;
+    for (const yy of [0.48, 0.92]) {
+      const half = radius * 0.48 * yy;
+      ctx.beginPath();
+      ctx.moveTo(cx - half, cy + radius * 1.5 * yy);
+      ctx.lineTo(cx + half, cy + radius * 1.5 * yy);
+      ctx.stroke();
+    }
+    // Double rim: deep magenta structure with a warm lit inner edge.
+    ctx.strokeStyle = 'rgba(66,18,62,0.96)';
+    ctx.lineWidth = 8;
     ctx.beginPath();
     ctx.arc(cx, cy, radius, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,170,110,0.42)';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(112,36,98,0.95)';
+    ctx.lineWidth = 5;
     ctx.beginPath();
     ctx.arc(cx, cy, radius - 7, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,176,112,0.5)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius - 13, 0, Math.PI * 2);
     ctx.stroke();
     for (let i = 0; i < 14; i++) {
       const a = (i / 14) * Math.PI * 2;
       const x1 = cx + Math.cos(a) * radius;
       const y1 = cy + Math.sin(a) * radius;
+      // Spokes: main beam plus a thin highlight.
       ctx.strokeStyle = 'rgba(104,36,92,0.8)';
       ctx.lineWidth = 2.2;
       ctx.beginPath();
       ctx.moveTo(cx, cy);
       ctx.lineTo(x1, y1);
       ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,196,132,0.16)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(x1, y1);
+      ctx.stroke();
       const gc = i % 3 === 0 ? '#ffd27a' : i % 3 === 1 ? '#ff7d9e' : '#ffb347';
       const gy = y1 + radius * 0.11;
-      const gg = ctx.createRadialGradient(x1, gy, 0, x1, gy, 20);
-      gg.addColorStop(0, 'rgba(255,214,140,0.6)');
+      const gg = ctx.createRadialGradient(x1, gy, 0, x1, gy, 18);
+      gg.addColorStop(0, 'rgba(255,214,140,0.66)');
       gg.addColorStop(1, 'rgba(255,180,100,0)');
       ctx.fillStyle = gg;
       ctx.beginPath();
-      ctx.arc(x1, gy, 20, 0, Math.PI * 2);
+      ctx.arc(x1, gy, 18, 0, Math.PI * 2);
       ctx.fill();
+      // Little lit gondola hanging below each rim bulb.
+      ctx.fillStyle = 'rgba(72,18,48,0.94)';
+      roundRect(ctx, x1 - 8, gy + 4, 16, 13, 4);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,196,126,0.5)';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,226,160,0.8)';
+      ctx.fillRect(x1 - 4, gy + 8, 8, 4);
       ctx.fillStyle = gc;
       ctx.beginPath();
-      ctx.arc(x1, gy, 5.5, 0, Math.PI * 2);
+      ctx.arc(x1, gy, 4.6, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.fillStyle = '#e0a93f';
+    // Small rim bulbs dotted between the spokes.
+    for (let i = 0; i < 28; i++) {
+      const a = ((i + 0.5) / 28) * Math.PI * 2;
+      const bx = cx + Math.cos(a) * (radius - 4);
+      const by = cy + Math.sin(a) * (radius - 4);
+      ctx.fillStyle = i % 2 ? 'rgba(255,220,150,0.85)' : 'rgba(255,140,170,0.8)';
+      ctx.beginPath();
+      ctx.arc(bx, by, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Gold hub with a bright core.
+    const hub = ctx.createRadialGradient(cx, cy, 1, cx, cy, 15);
+    hub.addColorStop(0, '#fff0c4');
+    hub.addColorStop(0.55, '#e0a93f');
+    hub.addColorStop(1, '#8a5614');
+    ctx.fillStyle = hub;
     ctx.beginPath();
-    ctx.arc(cx, cy, 11, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 12, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = '#3a1020';
     ctx.lineWidth = 3;
@@ -1926,6 +2110,16 @@ function menuFeriaTexture() {
       trim = '#e0a93f',
     } = opts;
     const bottom = groundY + 18;
+    // Warm halo lifts the stall off the dusk silhouette behind it.
+    const halo = ctx.createRadialGradient(x + w / 2, topY + 130, 12, x + w / 2, topY + 130, w * 0.86);
+    halo.addColorStop(0, 'rgba(255,180,100,0.18)');
+    halo.addColorStop(0.55, 'rgba(255,140,92,0.07)');
+    halo.addColorStop(1, 'rgba(255,120,80,0)');
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = halo;
+    ctx.fillRect(x - w * 0.3, topY - 96, w * 1.6, bottom - topY + 190);
+    ctx.restore();
     const body = ctx.createLinearGradient(0, topY, 0, bottom);
     body.addColorStop(0, bodyA);
     body.addColorStop(1, bodyB);
@@ -1963,6 +2157,23 @@ function menuFeriaTexture() {
     sideShade.addColorStop(1, 'rgba(8,2,8,0.38)');
     ctx.fillStyle = sideShade;
     ctx.fillRect(x, topY, w, bottom - topY);
+    // Framed timber pilasters: warm-lit inner edge and iron bolt heads.
+    for (const px of [x + 4, x + w - 18]) {
+      const pgrad = ctx.createLinearGradient(px, 0, px + 14, 0);
+      pgrad.addColorStop(0, '#1a0712');
+      pgrad.addColorStop(0.55, '#3e1422');
+      pgrad.addColorStop(1, '#8a4a2a');
+      ctx.fillStyle = pgrad;
+      ctx.fillRect(px, topY + 4, 14, bottom - topY - 8);
+      ctx.fillStyle = 'rgba(255,206,132,0.28)';
+      ctx.fillRect(px + 11, topY + 12, 2, bottom - topY - 28);
+      ctx.fillStyle = 'rgba(24,8,14,0.75)';
+      for (let by = topY + 22; by < bottom - 12; by += 42) {
+        ctx.beginPath();
+        ctx.arc(px + 7, by, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
     ctx.strokeStyle = '#140610';
     ctx.lineWidth = 6;
     ctx.strokeRect(x, topY, w, bottom - topY);
@@ -2002,9 +2213,41 @@ function menuFeriaTexture() {
         ctx.fillRect(bx + 1, sy - bh + 2, 2, bh - 6);
       }
     }
+    // Deep frame, mullions, a hanging bulb and the awning's cast shadow over
+    // the glowing interior give the window real depth.
+    ctx.strokeStyle = '#240a14';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(wx - 3, wy - 3, ww + 6, wh + 6);
     ctx.strokeStyle = trim;
     ctx.lineWidth = 4;
     ctx.strokeRect(wx, wy, ww, wh);
+    ctx.strokeStyle = 'rgba(255,236,190,0.5)';
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(wx + 4, wy + 4, ww - 8, wh - 8);
+    const winShade = ctx.createLinearGradient(0, wy, 0, wy + wh * 0.34);
+    winShade.addColorStop(0, 'rgba(34,8,20,0.62)');
+    winShade.addColorStop(1, 'rgba(34,8,20,0)');
+    ctx.fillStyle = winShade;
+    ctx.fillRect(wx, wy, ww, wh * 0.34);
+    ctx.fillStyle = 'rgba(54,14,24,0.78)';
+    ctx.fillRect(wx + ww * 0.5 - 2, wy + 4, 4, wh - 8);
+    ctx.fillStyle = 'rgba(255,228,170,0.25)';
+    ctx.fillRect(wx + ww * 0.5 + 2, wy + 6, 1.4, wh - 12);
+    ctx.strokeStyle = 'rgba(255,206,136,0.55)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(wx + ww * 0.5, wy + 2);
+    ctx.lineTo(wx + ww * 0.5, wy + 16);
+    ctx.stroke();
+    bulbDot(wx + ww * 0.5, wy + 21, 3.8, '255,226,158');
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const winBloom = ctx.createRadialGradient(wx + ww / 2, wy + wh * 0.55, 6, wx + ww / 2, wy + wh * 0.55, ww * 0.78);
+    winBloom.addColorStop(0, 'rgba(255,224,156,0.22)');
+    winBloom.addColorStop(1, 'rgba(255,160,90,0)');
+    ctx.fillStyle = winBloom;
+    ctx.fillRect(wx - ww * 0.2, wy - 10, ww * 1.4, wh + 40);
+    ctx.restore();
     // Counter with a low amber edge reflection and rubbed timber grain.
     ctx.fillStyle = 'rgba(40,10,22,0.94)';
     ctx.fillRect(x, bottom - 44, w, 44);
@@ -2020,6 +2263,23 @@ function menuFeriaTexture() {
     }
     ctx.fillStyle = 'rgba(224,169,63,0.6)';
     ctx.fillRect(x, bottom - 44, w, 5);
+    ctx.fillStyle = 'rgba(255,236,190,0.42)';
+    ctx.fillRect(x + 6, bottom - 44, w - 12, 2);
+    // Soft spilled light from the counter onto the white-trimmed plinth.
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const spill = ctx.createLinearGradient(0, bottom - 44, 0, bottom + 18);
+    spill.addColorStop(0, 'rgba(255,190,110,0.2)');
+    spill.addColorStop(1, 'rgba(255,150,80,0)');
+    ctx.fillStyle = spill;
+    ctx.fillRect(x + 14, bottom - 44, w - 28, 60);
+    ctx.restore();
+    // Awning underside shadow cast onto the stall face.
+    const underAwning = ctx.createLinearGradient(0, topY - 2, 0, topY + 34);
+    underAwning.addColorStop(0, 'rgba(12,3,10,0.52)');
+    underAwning.addColorStop(1, 'rgba(12,3,10,0)');
+    ctx.fillStyle = underAwning;
+    ctx.fillRect(x + 2, topY - 2, w - 4, 36);
 
     // Striped awning roof with scalloped valance.
     const aTop = topY - 82;
@@ -2102,42 +2362,131 @@ function menuFeriaTexture() {
     ctx.fillStyle = 'rgba(255,240,190,0.4)';
     ctx.fillRect(x0 + 18, aTop + 4, x1 - x0 - 36, 5);
 
-    // Sign plaque.
+    // Sign plaque with drop shadow and double gold/bordo frame.
     const sw = Math.min(196, w * 0.56);
     const sx = x + w / 2 - sw / 2;
     const sy = topY + 10;
+    ctx.save();
+    ctx.shadowColor = 'rgba(10,3,8,0.62)';
+    ctx.shadowBlur = 10;
+    ctx.shadowOffsetY = 4;
     ctx.fillStyle = '#f6ead2';
     roundRect(ctx, sx, sy, sw, 42, 10);
     ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = '#e0a93f';
+    ctx.lineWidth = 2.5;
+    roundRect(ctx, sx + 3, sy + 3, sw - 6, 36, 8);
+    ctx.stroke();
     ctx.strokeStyle = '#c9184e';
     ctx.lineWidth = 4;
+    roundRect(ctx, sx, sy, sw, 42, 10);
     ctx.stroke();
-    ctx.fillStyle = '#7a0d35';
-    ctx.font = 'bold 23px Georgia, "Times New Roman", serif';
+    ctx.fillStyle = '#5e0928';
+    ctx.font = 'bold 24px Georgia, "Times New Roman", serif';
     ctx.fillText(sign, x + w / 2, sy + 22);
+    for (const fx of [sx + 12, sx + sw - 12]) {
+      ctx.fillStyle = '#e0a93f';
+      ctx.beginPath();
+      ctx.arc(fx, sy + 21, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,246,214,0.8)';
+      ctx.beginPath();
+      ctx.arc(fx - 0.8, sy + 20, 1.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
-    // Eave bulbs and two warm practical lamps give the stall face a local light source.
-    for (let bx = x0 + 18; bx < x1 - 8; bx += 38) bulbDot(bx, aBottom + 6, 3.4);
+    // Eave bulb string with a visible cord and two warm practical lamps give
+    // the stall face its own local light source.
+    ctx.strokeStyle = 'rgba(28,8,16,0.8)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x0 + 8, aBottom + 2);
+    ctx.quadraticCurveTo(x + w / 2, aBottom + 13, x1 - 8, aBottom + 2);
+    ctx.stroke();
+    for (let bx = x0 + 18; bx < x1 - 8; bx += 38) {
+      const bulbWarm = Math.round((bx - x0) / 38) % 3 === 0 ? '255,194,126' : '255,224,164';
+      bulbDot(bx, aBottom + 6, 3.4, bulbWarm);
+    }
     bulbDot(x + 12, topY + 36, 4.2, '255,194,112');
     bulbDot(x + w - 12, topY + 36, 4.2, '255,194,112');
+    // Warm pool on the plaza in front of the counter.
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const pool = ctx.createRadialGradient(x + w / 2, bottom + 8, 4, x + w / 2, bottom + 8, w * 0.64);
+    pool.addColorStop(0, 'rgba(255,180,100,0.16)');
+    pool.addColorStop(1, 'rgba(255,140,80,0)');
+    ctx.translate(x + w / 2, bottom + 8);
+    ctx.scale(1, 0.34);
+    ctx.translate(-(x + w / 2), -(bottom + 8));
+    ctx.fillStyle = pool;
+    ctx.beginPath();
+    ctx.arc(x + w / 2, bottom + 8, w * 0.64, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   };
 
   // Central gazebo / bandstand behind the 3D arch.
   const drawGazebo = (cx, w, topY) => {
     const x = cx - w / 2;
     const bottom = groundY + 22;
+    // Layered warm/core + magenta/ruby halo separates the gazebo from the sky.
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const outerGlow = ctx.createRadialGradient(cx, topY + 132, 30, cx, topY + 132, w * 1.28);
+    outerGlow.addColorStop(0, 'rgba(255,120,128,0.16)');
+    outerGlow.addColorStop(0.5, 'rgba(196,42,92,0.08)');
+    outerGlow.addColorStop(1, 'rgba(140,24,80,0)');
+    ctx.fillStyle = outerGlow;
+    ctx.beginPath();
+    ctx.arc(cx, topY + 132, w * 1.28, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
     const glow = ctx.createRadialGradient(cx, topY + 150, 20, cx, topY + 150, w * 0.78);
-    glow.addColorStop(0, 'rgba(255,214,130,0.5)');
-    glow.addColorStop(1, 'rgba(255,160,90,0)');
+    glow.addColorStop(0, 'rgba(255,214,130,0.56)');
+    glow.addColorStop(0.55, 'rgba(255,174,96,0.2)');
+    glow.addColorStop(1, 'rgba(255,150,90,0)');
     ctx.fillStyle = glow;
     ctx.beginPath();
-    ctx.arc(cx, topY + 150, w * 0.9, 0, Math.PI * 2);
+    ctx.arc(cx, topY + 150, w * 0.94, 0, Math.PI * 2);
     ctx.fill();
+    // Soft stage light beams fanning down onto the plaza.
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const k of [-0.72, 0, 0.72]) {
+      const beam = ctx.createLinearGradient(cx, topY + 175, cx + k * w * 0.75, bottom + 70);
+      beam.addColorStop(0, 'rgba(255,214,138,0.14)');
+      beam.addColorStop(0.55, 'rgba(255,168,96,0.06)');
+      beam.addColorStop(1, 'rgba(255,140,80,0)');
+      ctx.fillStyle = beam;
+      ctx.beginPath();
+      ctx.moveTo(cx - 46, topY + 172);
+      ctx.lineTo(cx + 46, topY + 172);
+      ctx.lineTo(cx + k * w * 0.78 + 76, bottom + 78);
+      ctx.lineTo(cx + k * w * 0.78 - 76, bottom + 78);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
     const body = ctx.createLinearGradient(0, topY + 110, 0, bottom);
-    body.addColorStop(0, '#4b1030');
-    body.addColorStop(1, '#1b0614');
+    body.addColorStop(0, '#5a1438');
+    body.addColorStop(0.55, '#380a22');
+    body.addColorStop(1, '#16040f');
     ctx.fillStyle = body;
     ctx.fillRect(x, topY + 110, w, bottom - topY - 110);
+    // Timber panel seams + shadowed plinth give the bandstand a solid base.
+    ctx.strokeStyle = 'rgba(12,3,10,0.35)';
+    ctx.lineWidth = 2;
+    for (let px = x + 46; px < x + w - 30; px += 34) {
+      ctx.beginPath();
+      ctx.moveTo(px, topY + 142);
+      ctx.lineTo(px, bottom - 6);
+      ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(12,3,10,0.55)';
+    ctx.fillRect(x - 8, bottom - 12, w + 16, 18);
+    ctx.fillStyle = 'rgba(255,196,120,0.28)';
+    ctx.fillRect(x - 4, bottom - 12, w + 8, 3);
     // Lit stage opening.
     const wx = x + 38;
     const ww = w - 76;
@@ -2150,9 +2499,58 @@ function menuFeriaTexture() {
     stage.addColorStop(1, '#8a2c26');
     ctx.fillStyle = stage;
     ctx.fillRect(wx, wy, ww, wh);
-    ctx.strokeStyle = '#e0a93f';
-    ctx.lineWidth = 5;
+    // Velvet side curtains with gold tiebacks frame the lit stage.
+    for (const side of [0, 1]) {
+      const cw = 42;
+      const cxp = side ? wx + ww - cw : wx;
+      const curtain = ctx.createLinearGradient(cxp, 0, cxp + cw, 0);
+      if (side) {
+        curtain.addColorStop(0, 'rgba(122,13,53,0.92)');
+        curtain.addColorStop(0.58, 'rgba(179,18,63,0.8)');
+        curtain.addColorStop(1, 'rgba(72,8,32,0.96)');
+      } else {
+        curtain.addColorStop(0, 'rgba(72,8,32,0.96)');
+        curtain.addColorStop(0.42, 'rgba(179,18,63,0.8)');
+        curtain.addColorStop(1, 'rgba(122,13,53,0.92)');
+      }
+      ctx.fillStyle = curtain;
+      ctx.beginPath();
+      ctx.moveTo(cxp, wy);
+      ctx.lineTo(cxp + cw, wy);
+      ctx.quadraticCurveTo(cxp + cw * (side ? 0.25 : 0.75), wy + wh * 0.52, cxp + cw * (side ? 0.55 : 0.45), wy + wh * 0.76);
+      ctx.lineTo(cxp, wy + wh);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(246,214,142,0.55)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(cxp + cw * (side ? 0.1 : 0.9), wy + wh * 0.76);
+      ctx.lineTo(cxp + cw * (side ? 0.9 : 0.1), wy + wh * 0.78);
+      ctx.stroke();
+    }
+    // Warm stage bloom and dust-lit floor strip.
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const stageBloom = ctx.createRadialGradient(cx, wy + wh * 0.32, 10, cx, wy + wh * 0.32, ww * 0.72);
+    stageBloom.addColorStop(0, 'rgba(255,238,190,0.34)');
+    stageBloom.addColorStop(1, 'rgba(255,170,90,0)');
+    ctx.fillStyle = stageBloom;
+    ctx.fillRect(wx, wy, ww, wh);
+    ctx.restore();
+    const floor = ctx.createLinearGradient(0, wy + wh - 34, 0, wy + wh);
+    floor.addColorStop(0, 'rgba(70,16,26,0)');
+    floor.addColorStop(1, 'rgba(48,10,18,0.72)');
+    ctx.fillStyle = floor;
+    ctx.fillRect(wx, wy + wh - 34, ww, 34);
+    ctx.strokeStyle = '#240a14';
+    ctx.lineWidth = 7;
     ctx.strokeRect(wx, wy, ww, wh);
+    ctx.strokeStyle = '#e0a93f';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(wx, wy, ww, wh);
+    ctx.strokeStyle = 'rgba(255,240,196,0.55)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(wx + 4, wy + 4, ww - 8, wh - 8);
     // Stage props: big barrel and bottle silhouettes.
     ctx.fillStyle = 'rgba(74,18,34,0.85)';
     roundRect(ctx, cx - 64, wy + wh - 128, 100, 116, 26);
@@ -2165,7 +2563,7 @@ function menuFeriaTexture() {
       ctx.fillRect(bx, wy + wh - 104, 18, 92);
       ctx.fillRect(bx + 5, wy + wh - 120, 8, 18);
     }
-    // Gold corner pillars.
+    // Gold corner pillars with capitals and hanging lanterns.
     for (const px of [x + 12, x + w - 28]) {
       const pg = ctx.createLinearGradient(px, 0, px + 16, 0);
       pg.addColorStop(0, '#8a5a16');
@@ -2176,6 +2574,26 @@ function menuFeriaTexture() {
       ctx.strokeStyle = '#2a0c10';
       ctx.lineWidth = 3;
       ctx.strokeRect(px, topY + 116, 16, bottom - topY - 116);
+      ctx.fillStyle = '#f6d68e';
+      ctx.fillRect(px - 3, topY + 136, 22, 9);
+      ctx.fillRect(px - 2, bottom - 18, 20, 8);
+      ctx.strokeStyle = '#2a0c10';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(px - 3, topY + 136, 22, 9);
+      ctx.beginPath();
+      ctx.moveTo(px + 8, topY + 145);
+      ctx.lineTo(px + 8, topY + 166);
+      ctx.strokeStyle = 'rgba(30,10,18,0.8)';
+      ctx.stroke();
+      const lx = px + 8;
+      const ly = topY + 176;
+      ctx.fillStyle = '#ffd98e';
+      roundRect(ctx, lx - 7, ly - 10, 14, 20, 4);
+      ctx.fill();
+      ctx.strokeStyle = '#3a1020';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      bulbDot(lx, ly, 3.4, '255,232,170');
     }
     // Dome roof: magenta body with gold ribs and a pinnacle.
     ctx.beginPath();
@@ -2183,14 +2601,33 @@ function menuFeriaTexture() {
     ctx.quadraticCurveTo(cx, topY - 56, x + w + 26, topY + 118);
     ctx.closePath();
     const roof = ctx.createLinearGradient(0, topY - 50, 0, topY + 118);
-    roof.addColorStop(0, '#e2235a');
-    roof.addColorStop(0.55, '#b3123f');
-    roof.addColorStop(1, '#640d2c');
+    roof.addColorStop(0, '#ff3a76');
+    roof.addColorStop(0.34, '#e2235a');
+    roof.addColorStop(0.7, '#a80f3a');
+    roof.addColorStop(1, '#560a26');
     ctx.fillStyle = roof;
     ctx.fill();
     ctx.strokeStyle = '#180611';
     ctx.lineWidth = 7;
     ctx.stroke();
+    // Lit left dome sheen and deep right-hand shadow for 3D volume.
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(x - 26, topY + 118);
+    ctx.quadraticCurveTo(cx, topY - 56, x + w + 26, topY + 118);
+    ctx.closePath();
+    ctx.clip();
+    const sheen = ctx.createRadialGradient(cx - w * 0.22, topY + 36, 10, cx - w * 0.22, topY + 36, w * 0.58);
+    sheen.addColorStop(0, 'rgba(255,214,190,0.34)');
+    sheen.addColorStop(1, 'rgba(255,170,150,0)');
+    ctx.fillStyle = sheen;
+    ctx.fillRect(x - 30, topY - 60, w + 60, 190);
+    const domeShade = ctx.createLinearGradient(cx + w * 0.1, 0, x + w + 26, 0);
+    domeShade.addColorStop(0, 'rgba(24,4,18,0)');
+    domeShade.addColorStop(1, 'rgba(24,4,18,0.45)');
+    ctx.fillStyle = domeShade;
+    ctx.fillRect(x - 30, topY - 60, w + 60, 190);
+    ctx.restore();
     for (const k of [-0.55, 0, 0.55]) {
       ctx.beginPath();
       ctx.moveTo(cx + k * (w * 0.42), topY + 118);
@@ -2201,6 +2638,34 @@ function menuFeriaTexture() {
       ctx.strokeStyle = 'rgba(120,60,10,0.5)';
       ctx.lineWidth = 2;
       ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,244,206,0.55)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
+    // Small festival pennants strung across the dome shoulders.
+    for (const side of [-1, 1]) {
+      const px0 = cx + side * (w * 0.32);
+      const py0 = topY + 88;
+      const px1 = cx + side * (w * 0.47);
+      const py1 = topY + 106;
+      ctx.strokeStyle = 'rgba(24,6,16,0.8)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(px0, py0);
+      ctx.quadraticCurveTo((px0 + px1) / 2, topY + 104, px1, py1);
+      ctx.stroke();
+      for (let i = 0; i < 4; i++) {
+        const t = (i + 0.5) / 4;
+        const bx = px0 + (px1 - px0) * t;
+        const by = py0 + (py1 - py0) * t + Math.sin(Math.PI * t) * 8;
+        ctx.fillStyle = i % 2 ? '#f6ead2' : '#e0a93f';
+        ctx.beginPath();
+        ctx.moveTo(bx - 6, by);
+        ctx.lineTo(bx + 6, by);
+        ctx.lineTo(bx, by + 14);
+        ctx.closePath();
+        ctx.fill();
+      }
     }
     // Scalloped gold valance under the dome.
     ctx.fillStyle = '#e0a93f';
@@ -2218,7 +2683,7 @@ function menuFeriaTexture() {
       ctx.lineWidth = 2;
       ctx.stroke();
     }
-    // Pinnacle orb + star.
+    // Pinnacle orb + star with a warm beacon glow.
     ctx.fillStyle = '#f6d68e';
     ctx.beginPath();
     ctx.arc(cx, topY - 48, 18, 0, Math.PI * 2);
@@ -2226,7 +2691,23 @@ function menuFeriaTexture() {
     ctx.strokeStyle = '#8a5a16';
     ctx.lineWidth = 4;
     ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,236,176,0.8)';
+    ctx.lineWidth = 2.2;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const r0 = i % 2 ? 21 : 24;
+      const r1 = i % 2 ? 26 : 32;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * r0, topY - 48 + Math.sin(a) * r0);
+      ctx.lineTo(cx + Math.cos(a) * r1, topY - 48 + Math.sin(a) * r1);
+      ctx.stroke();
+    }
     bulbDot(cx, topY - 48, 5, '255,240,190');
+    // Decorative gold bead bulbs along the valance trim.
+    for (let i = 0; i < 12; i++) {
+      const bx = x - 18 + ((w + 36) / 12) * (i + 0.5);
+      bulbDot(bx, topY + 124, 1.8, '255,226,168');
+    }
     // Plaque under the roof: gold-bordered with a magenta grape emblem
     // (no text so it never competes with the JUGAR button or the 3D banner).
     ctx.fillStyle = '#f6ead2';
@@ -2374,6 +2855,43 @@ function menuFeriaTexture() {
     ctx.fill();
     ctx.restore();
   }
+
+  // Airborne dust motes catch the stall lamps; low warm mist hugs the plaza.
+  const rMote = rng(6120);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 46; i++) {
+    const x = rMote() * W;
+    const y = 250 + rMote() * 430;
+    const rad = 1.6 + rMote() * 7;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
+    const tone = rMote() > 0.28 ? '255,218,146' : '255,150,176';
+    g.addColorStop(0, `rgba(${tone},${0.18 + rMote() * 0.3})`);
+    g.addColorStop(1, `rgba(${tone},0)`);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, rad, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const lowMist = ctx.createLinearGradient(0, groundY - 50, 0, groundY + 150);
+  lowMist.addColorStop(0, 'rgba(255,150,100,0)');
+  lowMist.addColorStop(0.45, 'rgba(255,150,104,0.07)');
+  lowMist.addColorStop(1, 'rgba(160,60,110,0)');
+  ctx.fillStyle = lowMist;
+  ctx.fillRect(0, groundY - 50, W, 200);
+  ctx.restore();
+
+  // Gentle edge vignette over painted pixels only (keeps the sky transparent)
+  // so the stalls and gazebo hold the visual focus.
+  const vig = ctx.createRadialGradient(W * 0.5, 430, 260, W * 0.5, 430, 1180);
+  vig.addColorStop(0, 'rgba(10,3,14,0)');
+  vig.addColorStop(0.72, 'rgba(10,3,14,0.07)');
+  vig.addColorStop(1, 'rgba(6,2,10,0.24)');
+  ctx.save();
+  ctx.globalCompositeOperation = 'source-atop';
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, W, H);
+  ctx.restore();
   return texFromCanvas(c, { repeat: [1, 1], wrap: THREE.ClampToEdgeWrapping });
 }
 

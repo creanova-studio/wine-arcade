@@ -2122,7 +2122,11 @@
 }
 
 /* --- Hero start-screen ranking panel (S10) -------------------------------- */
-.menu-layer.view-stations .menu-ranking {
+/* Hidden in stations view and in attract: in attract the invitation CTA plus
+   JUGAR own the overlay while the 3D "LA FERIA DEL VINO" banner reads clean,
+   with no ranking text colliding behind it. */
+.menu-layer.view-stations .menu-ranking,
+.menu-layer.is-attract .menu-ranking {
   display: none;
 }
 
@@ -2140,7 +2144,7 @@
   padding: calc(16 * var(--u)) calc(20 * var(--u));
   border-radius: calc(26 * var(--u));
   border: calc(2.5 * var(--u)) solid rgba(224, 169, 63, 0.9);
-  background: linear-gradient(180deg, rgba(38, 10, 30, 0.97) 0%, rgba(20, 6, 18, 0.985) 100%);
+  background: linear-gradient(180deg, #260a1e 0%, #140612 100%);
   box-shadow: 0 calc(14 * var(--u)) calc(36 * var(--u)) rgba(6, 2, 5, 0.55),
     0 0 calc(26 * var(--u)) rgba(179, 18, 63, 0.25),
     inset 0 0 0 calc(2 * var(--u)) rgba(255, 228, 170, 0.12);
@@ -2148,10 +2152,6 @@
   pointer-events: none;
   overflow: hidden;
   transition: opacity 0.35s ease;
-}
-
-.menu-ranking.is-dim {
-  opacity: 0.16;
 }
 
 .menu-ranking-title {
