@@ -273,71 +273,94 @@ function woodTexture(base, grain, plank = 0) {
   return texFromCanvas(c);
 }
 
+function wrappedTile(w, h, x, y, draw) {
+  for (const ox of [-w, 0, w]) {
+    for (const oy of [-h, 0, h]) {
+      const px = x + ox;
+      const py = y + oy;
+      if (px < -28 || px > w + 28 || py < -28 || py > h + 28) continue;
+      draw(px, py);
+    }
+  }
+}
+
 function corkTexture() {
   const [c, ctx] = makeCanvas(128, 128);
   const r = rng(77);
-  ctx.fillStyle = '#cfa25e';
+  ctx.fillStyle = '#cda05d';
   ctx.fillRect(0, 0, 128, 128);
-  // Warm top light / darker base so stamped corks have volume.
-  const shade = ctx.createLinearGradient(0, 0, 0, 128);
-  shade.addColorStop(0, 'rgba(255,224,166,0.16)');
-  shade.addColorStop(0.55, 'rgba(255,224,166,0)');
-  shade.addColorStop(1, 'rgba(66,38,14,0.26)');
-  ctx.fillStyle = shade;
+  // Gentle warm wash keeps the stopper natural instead of flat beige.
+  const warm = ctx.createLinearGradient(0, 0, 128, 128);
+  warm.addColorStop(0, 'rgba(236,201,142,0.32)');
+  warm.addColorStop(0.5, 'rgba(205,160,93,0)');
+  warm.addColorStop(1, 'rgba(150,104,52,0.2)');
+  ctx.fillStyle = warm;
   ctx.fillRect(0, 0, 128, 128);
-  for (let i = 0; i < 1200; i++) {
+  // Dense granulated cork meal: tiny flecks only, no smeared marble blobs.
+  for (let i = 0; i < 3200; i++) {
     const x = r() * 128;
     const y = r() * 128;
-    const s = 0.6 + r() * 2.2;
-    ctx.fillStyle = r() > 0.48 ? `rgba(72,42,16,${0.16 + r() * 0.4})` : `rgba(250,224,172,${0.1 + r() * 0.28})`;
-    ctx.beginPath();
-    ctx.ellipse(x, y, s, s * 1.6, r() * 3, 0, Math.PI * 2);
-    ctx.fill();
+    const s = 0.45 + r() * 0.9;
+    const rot = r() * Math.PI;
+    const style =
+      r() > 0.5
+        ? `rgba(122,80,36,${0.07 + r() * 0.13})`
+        : `rgba(248,223,176,${0.06 + r() * 0.12})`;
+    wrappedTile(128, 128, x, y, (px, py) => {
+      ctx.fillStyle = style;
+      ctx.beginPath();
+      ctx.ellipse(px, py, s * 1.25, s, rot, 0, Math.PI * 2);
+      ctx.fill();
+    });
   }
-  // Long lenticel cracks for the porous cork surface.
-  for (let i = 0; i < 36; i++) {
+  // Cellular pores: fine oval cavities aligned with the stopper axis, each
+  // with a pale cell wall on one flank so the surface reads porous, not blotchy.
+  for (let i = 0; i < 1600; i++) {
     const x = r() * 128;
     const y = r() * 128;
-    ctx.strokeStyle = `rgba(70,40,15,${0.16 + r() * 0.2})`;
-    ctx.lineWidth = 0.6 + r() * 0.9;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(x + (r() - 0.5) * 22, y + (r() - 0.5) * 6);
-    ctx.stroke();
+    const srx = 0.35 + r() * 0.75;
+    const sry = srx * (1.15 + r() * 1.1);
+    const rot = (r() - 0.5) * 0.4;
+    const cavity = `rgba(96,60,28,${0.16 + r() * 0.24})`;
+    const rim = `rgba(250,228,186,${0.1 + r() * 0.14})`;
+    wrappedTile(128, 128, x, y, (px, py) => {
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(rot);
+      ctx.fillStyle = cavity;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, srx, sry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = rim;
+      ctx.lineWidth = 0.5;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, srx + 0.55, sry + 0.55, 0, Math.PI * 1.02, Math.PI * 2.02);
+      ctx.stroke();
+      ctx.restore();
+    });
   }
-  // Stylized-realism polish: agglomerate chips and pore rims give the cork depth.
-  const p = rng(77 + 97);
-  for (let i = 0; i < 140; i++) {
-    const x = p() * 128;
-    const y = p() * 128;
-    const w = 2 + p() * 7;
-    const h = 1.4 + p() * 4;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(p() * Math.PI);
-    ctx.fillStyle = p() > 0.5 ? `rgba(255,232,190,${0.06 + p() * 0.12})` : `rgba(84,50,20,${0.08 + p() * 0.14})`;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, w, h, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(70,40,14,0.16)';
-    ctx.lineWidth = 0.6;
-    ctx.stroke();
-    ctx.restore();
-  }
-  for (let i = 0; i < 90; i++) {
-    const x = p() * 128;
-    const y = p() * 128;
-    const s = 1 + p() * 2.4;
-    const rot = p() * 3;
-    ctx.strokeStyle = `rgba(255,234,192,${0.14 + p() * 0.2})`;
-    ctx.lineWidth = 0.6;
-    ctx.beginPath();
-    ctx.ellipse(x, y, s, s * 1.5, rot, Math.PI * 0.1, Math.PI * 0.95);
-    ctx.stroke();
-    ctx.fillStyle = `rgba(66,38,14,${0.14 + p() * 0.2})`;
-    ctx.beginPath();
-    ctx.ellipse(x, y, s * 0.8, s * 1.25, rot, 0, Math.PI * 2);
-    ctx.fill();
+  // Short vertical lenticel cracks run along the cork grain.
+  for (let i = 0; i < 14; i++) {
+    const x = r() * 128;
+    const y = r() * 128;
+    const len = 4 + r() * 8;
+    const bow = (r() - 0.5) * 3;
+    const dark = `rgba(88,54,24,${0.16 + r() * 0.14})`;
+    const light = `rgba(246,220,174,${0.09 + r() * 0.1})`;
+    wrappedTile(128, 128, x, y, (px, py) => {
+      ctx.strokeStyle = dark;
+      ctx.lineWidth = 0.6;
+      ctx.beginPath();
+      ctx.moveTo(px - bow, py - len / 2);
+      ctx.quadraticCurveTo(px + bow, py, px + bow, py + len / 2);
+      ctx.stroke();
+      ctx.strokeStyle = light;
+      ctx.lineWidth = 0.5;
+      ctx.beginPath();
+      ctx.moveTo(px - bow + 1, py - len / 2);
+      ctx.quadraticCurveTo(px + bow + 1, py, px + bow + 1, py + len / 2);
+      ctx.stroke();
+    });
   }
   return texFromCanvas(c, { repeat: [2, 1] });
 }
@@ -347,94 +370,104 @@ function barrelTexture() {
   const r = rng(312);
   ctx.fillStyle = '#79502b';
   ctx.fillRect(0, 0, 256, 256);
-  // Circumferential UVs become full-height oak staves with dark, narrow joints.
+  // Circumferential UVs become full-height oak staves. Each stave carries its
+  // own tone, bevel light/shadow and long vertical grain fibers.
   const staveWidth = 16;
   for (let i = 0; i < 16; i++) {
     const x = i * staveWidth;
-    const tone = 108 + Math.floor(r() * 30);
+    const tone = 96 + Math.floor(r() * 44);
+    const warm = 46 + Math.floor(r() * 16);
     const stave = ctx.createLinearGradient(x, 0, x + staveWidth, 0);
-    stave.addColorStop(0, `rgb(${tone - 34},${tone - 56},${tone - 76})`);
-    stave.addColorStop(0.18, `rgb(${tone},${tone - 27},${tone - 48})`);
-    stave.addColorStop(0.72, `rgb(${tone - 8},${tone - 34},${tone - 54})`);
-    stave.addColorStop(1, `rgb(${tone - 40},${tone - 61},${tone - 80})`);
+    stave.addColorStop(0, `rgb(${tone - 46},${tone - warm - 8},${tone - warm - 28})`);
+    stave.addColorStop(0.12, `rgb(${tone - 16},${tone - warm + 14},${tone - warm - 8})`);
+    stave.addColorStop(0.28, `rgb(${tone + 10},${tone - warm + 42},${tone - warm + 18})`);
+    stave.addColorStop(0.55, `rgb(${tone},${tone - warm + 32},${tone - warm + 8})`);
+    stave.addColorStop(0.84, `rgb(${tone - 16},${tone - warm + 16},${tone - warm - 8})`);
+    stave.addColorStop(1, `rgb(${tone - 48},${tone - warm - 8},${tone - warm - 30})`);
     ctx.fillStyle = stave;
     ctx.fillRect(x, 0, staveWidth, 256);
-    for (let grain = 0; grain < 9; grain++) {
-      const gx = x + 2 + r() * 12;
-      ctx.strokeStyle = r() > 0.55 ? `rgba(36,18,8,${0.08 + r() * 0.12})` : `rgba(255,211,148,${0.05 + r() * 0.1})`;
-      ctx.lineWidth = 0.5 + r() * 1.1;
+    for (let grain = 0; grain < 15; grain++) {
+      const gx = x + 1.5 + r() * (staveWidth - 3);
+      const dark = r() > 0.5;
+      const amp = 0.4 + r() * 1.2;
+      const freq = 0.015 + r() * 0.025;
+      const phase = r() * Math.PI * 2;
+      ctx.strokeStyle = dark
+        ? `rgba(34,16,7,${0.12 + r() * 0.2})`
+        : `rgba(255,214,152,${0.06 + r() * 0.14})`;
+      ctx.lineWidth = 0.45 + r() * 0.85;
       ctx.beginPath();
-      ctx.moveTo(gx, 0);
-      ctx.bezierCurveTo(gx + (r() - 0.5) * 3, 84, gx + (r() - 0.5) * 4, 170, gx + (r() - 0.5) * 3, 256);
+      for (let y = 0; y <= 256; y += 16) {
+        const xx = gx + Math.sin(y * freq + phase) * amp;
+        if (y === 0) ctx.moveTo(xx, y);
+        else ctx.lineTo(xx, y);
+      }
+      ctx.stroke();
+    }
+    // Fine oak pores and short medullary flecks aligned with the stave.
+    for (let k = 0; k < 12; k++) {
+      const fx = x + 2 + r() * (staveWidth - 4);
+      const fy = r() * 256;
+      const fl = 3 + r() * 9;
+      ctx.strokeStyle =
+        r() > 0.45 ? `rgba(30,14,6,${0.1 + r() * 0.14})` : `rgba(255,222,164,${0.07 + r() * 0.1})`;
+      ctx.lineWidth = 0.45 + r() * 0.5;
+      ctx.beginPath();
+      ctx.moveTo(fx, fy);
+      ctx.lineTo(fx + (r() - 0.5) * 0.7, fy + fl);
       ctx.stroke();
     }
   }
-  // Shared dark joints meet at the texture wrap, so the stave pattern tiles cleanly.
+  // Narrow joints with a chamfer highlight on one flank and a shadow on the
+  // other so stave separation comes from bevel shading, not a thick black line.
   for (let x = 0; x <= 256; x += staveWidth) {
-    ctx.strokeStyle = 'rgba(31,15,7,0.72)';
-    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = 'rgba(30,14,7,0.58)';
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.moveTo(x, 0);
     ctx.lineTo(x, 256);
     ctx.stroke();
-    ctx.strokeStyle = 'rgba(226,177,112,0.16)';
-    ctx.lineWidth = 0.8;
+    ctx.strokeStyle = 'rgba(255,224,170,0.24)';
+    ctx.lineWidth = 1.1;
     ctx.beginPath();
-    ctx.moveTo(x + 2, 0);
-    ctx.lineTo(x + 2, 256);
+    ctx.moveTo(x + 2.2, 0);
+    ctx.lineTo(x + 2.2, 256);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(20,9,4,0.24)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(x - 2.2, 0);
+    ctx.lineTo(x - 2.2, 256);
     ctx.stroke();
   }
-  // Subtle end-grain marks and scuffs sit between the metal hoops.
-  for (let i = 0; i < 90; i++) {
-    const x = r() * 256;
-    const y = r() * 256;
-    ctx.strokeStyle = r() > 0.5 ? 'rgba(32,16,8,0.15)' : 'rgba(255,218,156,0.1)';
-    ctx.lineWidth = 0.6 + r() * 1.2;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(x + (r() - 0.5) * 8, y + 3 + r() * 12);
-    ctx.stroke();
-  }
-  // Stylized-realism polish: stave bevel highlights, medullary rays, oak knots
-  // and fine grain speckle so the oak reads aged rather than freshly milled.
+  // Stylized-realism polish: long vertical fibers, knots and fine speckle.
   const p = rng(312 + 97);
   for (let i = 0; i < 16; i++) {
     const x = i * staveWidth;
-    ctx.strokeStyle = 'rgba(255,226,170,0.16)';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(x + 3.2, 0);
-    ctx.lineTo(x + 3.2, 256);
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(24,11,5,0.2)';
-    ctx.beginPath();
-    ctx.moveTo(x + staveWidth - 3, 0);
-    ctx.lineTo(x + staveWidth - 3, 256);
-    ctx.stroke();
-    for (let k = 0; k < 6; k++) {
-      const fx = x + 3 + p() * 10;
+    for (let k = 0; k < 8; k++) {
+      const fx = x + 2 + p() * (staveWidth - 4);
       const fy = p() * 256;
-      const fl = 5 + p() * 16;
-      ctx.strokeStyle = p() > 0.45 ? `rgba(255,222,164,${0.06 + p() * 0.1})` : `rgba(28,13,6,${0.06 + p() * 0.12})`;
-      ctx.lineWidth = 0.5 + p() * 0.8;
+      const fl = 10 + p() * 34;
+      ctx.strokeStyle = p() > 0.45 ? `rgba(255,222,164,${0.05 + p() * 0.1})` : `rgba(28,13,6,${0.06 + p() * 0.13})`;
+      ctx.lineWidth = 0.5 + p() * 0.7;
       ctx.beginPath();
       ctx.moveTo(fx, fy);
-      ctx.lineTo(fx + (p() - 0.5) * 1.4, fy + fl);
+      ctx.lineTo(fx + (p() - 0.5) * 1.1, fy + fl);
       ctx.stroke();
     }
   }
   // A couple of oak knots break up the repetition between staves.
   for (const [kx, ky] of [[92, 70], [198, 176], [44, 214]]) {
     for (let k = 3; k > 0; k--) {
-      ctx.strokeStyle = `rgba(32,15,7,${0.12 * k})`;
-      ctx.lineWidth = 1.1;
+      ctx.strokeStyle = `rgba(32,15,7,${0.1 * k})`;
+      ctx.lineWidth = 0.9;
       ctx.beginPath();
-      ctx.ellipse(kx, ky, 4.4 * k, 4.4 * k, 0.2, 0, Math.PI * 2);
+      ctx.ellipse(kx, ky, 3.2 * k, 4.2 * k, 0.2, 0, Math.PI * 2);
       ctx.stroke();
     }
-    ctx.fillStyle = 'rgba(28,12,5,0.42)';
+    ctx.fillStyle = 'rgba(28,12,5,0.36)';
     ctx.beginPath();
-    ctx.ellipse(kx, ky, 4.2, 3, 0.2, 0, Math.PI * 2);
+    ctx.ellipse(kx, ky, 3, 4, 0.2, 0, Math.PI * 2);
     ctx.fill();
   }
   for (let i = 0; i < 280; i++) {
@@ -446,12 +479,12 @@ function barrelTexture() {
     ctx.fill();
   }
   const shade = ctx.createLinearGradient(0, 0, 0, 256);
-  shade.addColorStop(0, 'rgba(255,220,160,0.12)');
+  shade.addColorStop(0, 'rgba(255,220,160,0.08)');
   shade.addColorStop(0.5, 'rgba(255,220,160,0)');
-  shade.addColorStop(1, 'rgba(22,9,3,0.22)');
+  shade.addColorStop(1, 'rgba(22,9,3,0.14)');
   ctx.fillStyle = shade;
   ctx.fillRect(0, 0, 256, 256);
-  return texFromCanvas(c);
+  return texFromCanvas(c, { repeat: [2, 1] });
 }
 
 function leafTexture() {
@@ -463,14 +496,14 @@ function leafTexture() {
   ctx.fillStyle = base;
   ctx.fillRect(0, 0, 256, 256);
   // Fine midrib and branching veins are baked into the shared leaf material.
-  ctx.strokeStyle = 'rgba(88,112,49,0.46)';
-  ctx.lineWidth = 2.3;
+  ctx.strokeStyle = 'rgba(70,98,36,0.68)';
+  ctx.lineWidth = 2.8;
   ctx.beginPath();
   ctx.moveTo(128, 250);
   ctx.quadraticCurveTo(121, 130, 128, 6);
   ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,248,203,0.62)';
-  ctx.lineWidth = 1;
+  ctx.strokeStyle = 'rgba(255,250,208,0.7)';
+  ctx.lineWidth = 1.1;
   ctx.beginPath();
   ctx.moveTo(130, 248);
   ctx.quadraticCurveTo(125, 130, 130, 10);
@@ -483,14 +516,14 @@ function leafTexture() {
       const midX = 128 + side * reach * 0.48;
       const endX = 128 + side * reach;
       const endY = y - 18;
-      ctx.strokeStyle = 'rgba(91,116,48,0.28)';
-      ctx.lineWidth = 1.3;
+      ctx.strokeStyle = 'rgba(74,102,38,0.48)';
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
       ctx.moveTo(128, y + 12);
       ctx.quadraticCurveTo(midX, y + 5, endX, endY);
       ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,246,202,0.38)';
-      ctx.lineWidth = 0.7;
+      ctx.strokeStyle = 'rgba(255,247,206,0.55)';
+      ctx.lineWidth = 0.8;
       ctx.beginPath();
       ctx.moveTo(129, y + 12);
       ctx.lineTo(endX, endY - 1);
@@ -512,8 +545,8 @@ function leafTexture() {
         const f = k / 4;
         const bx = 128 + (endX - 128) * f;
         const by = y + 12 + (endY - (y + 12)) * f + (midX - 128) * 0.12 * (1 - f);
-        ctx.strokeStyle = `rgba(96,124,52,${0.14 + p() * 0.1})`;
-        ctx.lineWidth = 0.7;
+        ctx.strokeStyle = `rgba(92,120,50,${0.24 + p() * 0.14})`;
+        ctx.lineWidth = 0.9;
         ctx.beginPath();
         ctx.moveTo(bx, by);
         ctx.quadraticCurveTo(bx + side * 5, by - 5, bx + side * (10 + p() * 12), by - 7 - p() * 8);
@@ -764,6 +797,22 @@ function labelTexture({ title, subtitle, year, accent = '#b3123f', bg = '#f4e8d2
     ctx.stroke();
   }
   ctx.restore();
+  // Dense paper tooth masks the 8-bit gradient dithering that otherwise reads
+  // as a faint diagonal moire on large label cards.
+  const tooth = rng(91 + 211);
+  for (let i = 0; i < 4200; i++) {
+    const x = tooth() * 256;
+    const y = tooth() * 256;
+    const s = 0.6 + tooth() * 1.6;
+    const style =
+      tooth() > 0.5
+        ? `rgba(255,251,240,${0.05 + tooth() * 0.08})`
+        : `rgba(126,92,52,${0.04 + tooth() * 0.07})`;
+    ctx.fillStyle = style;
+    ctx.beginPath();
+    ctx.ellipse(x, y, s, s * (0.6 + tooth() * 0.7), tooth() * Math.PI, 0, Math.PI * 2);
+    ctx.fill();
+  }
   // borders: vivid magenta outer, rich amber-gold inner double line
   ctx.strokeStyle = accent;
   ctx.lineWidth = 6;
@@ -2948,138 +2997,160 @@ function drawBarrelHeight(ctx, w, h, seed) {
   // Vertical staves: curved profile across each stave with recessed joints.
   for (let i = 0; i < count; i++) {
     const x = i * staveWidth;
+    const base = 132 + Math.floor(r() * 18);
     const g = ctx.createLinearGradient(x, 0, x + staveWidth, 0);
-    g.addColorStop(0, 'rgb(74,74,74)');
-    g.addColorStop(0.16, 'rgb(152,152,152)');
-    g.addColorStop(0.5, 'rgb(176,176,176)');
-    g.addColorStop(0.84, 'rgb(138,138,138)');
-    g.addColorStop(1, 'rgb(66,66,66)');
+    g.addColorStop(0, 'rgb(62,62,62)');
+    g.addColorStop(0.12, `rgb(${base - 22},${base - 22},${base - 22})`);
+    g.addColorStop(0.32, `rgb(${base + 16},${base + 16},${base + 16})`);
+    g.addColorStop(0.62, `rgb(${base + 4},${base + 4},${base + 4})`);
+    g.addColorStop(0.88, `rgb(${base - 26},${base - 26},${base - 26})`);
+    g.addColorStop(1, 'rgb(54,54,54)');
     ctx.fillStyle = g;
     ctx.fillRect(x, 0, staveWidth, h);
-    // Grain fibers along the stave.
-    for (let grain = 0; grain < 11; grain++) {
-      const gx = x + 2 + r() * (staveWidth - 4);
-      const raised = r() > 0.55;
-      ctx.strokeStyle = raised ? `rgba(255,255,255,${0.06 + r() * 0.14})` : `rgba(0,0,0,${0.08 + r() * 0.16})`;
-      ctx.lineWidth = 0.6 + r() * 1.2;
+    // Long vertical grain fibers along the stave (never horizontal bands).
+    for (let grain = 0; grain < 16; grain++) {
+      const gx = x + 1.5 + r() * (staveWidth - 3);
+      const amp = 0.3 + r() * 0.9;
+      const freq = 0.015 + r() * 0.02;
+      const phase = r() * Math.PI * 2;
+      const raised = r() > 0.52;
+      ctx.strokeStyle = raised ? `rgba(255,255,255,${0.1 + r() * 0.18})` : `rgba(0,0,0,${0.12 + r() * 0.22})`;
+      ctx.lineWidth = 0.45 + r() * 0.9;
       ctx.beginPath();
-      ctx.moveTo(gx, 0);
-      ctx.bezierCurveTo(gx + (r() - 0.5) * 3, h * 0.33, gx + (r() - 0.5) * 4, h * 0.67, gx + (r() - 0.5) * 3, h);
+      for (let y = 0; y <= h; y += 16) {
+        const xx = gx + Math.sin(y * freq + phase) * amp;
+        if (y === 0) ctx.moveTo(xx, y);
+        else ctx.lineTo(xx, y);
+      }
       ctx.stroke();
     }
-    // Occasional stave knot.
+    // Occasional stave knot with raised/ringed relief.
     if (i % 5 === 2) {
       const kx = x + staveWidth * 0.5;
       const ky = h * (0.2 + r() * 0.6);
       for (let k = 3; k > 0; k--) {
-        ctx.strokeStyle = k % 2 ? 'rgba(0,0,0,0.32)' : 'rgba(255,255,255,0.2)';
-        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = k % 2 ? 'rgba(0,0,0,0.3)' : 'rgba(255,255,255,0.22)';
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.ellipse(kx, ky, k * 3.4, k * 2.4, 0, 0, Math.PI * 2);
+        ctx.ellipse(kx, ky, k * 3, k * 4.2, 0, 0, Math.PI * 2);
         ctx.stroke();
       }
-      ctx.fillStyle = 'rgba(0,0,0,0.4)';
+      ctx.fillStyle = 'rgba(0,0,0,0.36)';
       ctx.beginPath();
-      ctx.ellipse(kx, ky, 2.6, 1.8, 0, 0, Math.PI * 2);
+      ctx.ellipse(kx, ky, 2.4, 3.2, 0, 0, Math.PI * 2);
       ctx.fill();
     }
   }
-  // Deep joints between staves with a thin raised chamfer on each side.
+  // Narrow recessed joints with soft chamfer shoulders on both flanks.
   for (let i = 0; i <= count; i++) {
     const x = i * staveWidth;
-    ctx.strokeStyle = 'rgba(0,0,0,0.92)';
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(0,0,0,0.78)';
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
     ctx.moveTo(x, 0);
     ctx.lineTo(x, h);
     ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,0.3)';
-    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = 'rgba(255,255,255,0.34)';
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.moveTo(x + 2.6, 0);
-    ctx.lineTo(x + 2.6, h);
-    ctx.moveTo(x - 2.4, 0);
-    ctx.lineTo(x - 2.4, h);
+    ctx.moveTo(x + 2.4, 0);
+    ctx.lineTo(x + 2.4, h);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(0,0,0,0.24)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x - 2.2, 0);
+    ctx.lineTo(x - 2.2, h);
     ctx.stroke();
   }
-  // Horizontal grain bands wrapping the staves.
-  for (let i = 0; i < 7; i++) {
-    const y = (h / 7) * i + r() * 10;
-    ctx.strokeStyle = r() > 0.5 ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.1)';
-    ctx.lineWidth = 1.6 + r() * 3;
-    ctx.beginPath();
-    for (let x = 0; x <= w; x += 16) {
-      const yy = y + Math.sin((x / w) * Math.PI * 2 + i) * 2.4;
-      if (x === 0) ctx.moveTo(x, yy);
-      else ctx.lineTo(x, yy);
-    }
-    ctx.stroke();
-  }
-  // Scuffs and end-grain marks.
-  for (let i = 0; i < 80; i++) {
+  // Fine pores aligned with the grain.
+  for (let i = 0; i < 90; i++) {
     const x = r() * w;
     const y = r() * h;
-    ctx.strokeStyle = r() > 0.5 ? 'rgba(0,0,0,0.16)' : 'rgba(255,255,255,0.12)';
-    ctx.lineWidth = 0.6 + r() * 1.2;
+    ctx.strokeStyle = r() > 0.5 ? 'rgba(0,0,0,0.18)' : 'rgba(255,255,255,0.14)';
+    ctx.lineWidth = 0.5 + r() * 0.8;
     ctx.beginPath();
     ctx.moveTo(x, y);
-    ctx.lineTo(x + (r() - 0.5) * 8, y + 3 + r() * 12);
+    ctx.lineTo(x + (r() - 0.5) * 1.2, y + 3 + r() * 8);
     ctx.stroke();
   }
 }
 
 function drawCorkHeight(ctx, w, h, seed) {
   const r = rng(seed);
-  // Agglomerate cork chips: irregular raised blocks separated by dark gaps.
-  for (let i = 0; i < 220; i++) {
-    const x = r() * w;
-    const y = r() * h;
-    const rx = 1.6 + r() * 4.4;
-    const ry = 1.2 + r() * 3.2;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(r() * Math.PI);
-    ctx.fillStyle = r() > 0.5 ? `rgba(255,255,255,${0.08 + r() * 0.14})` : `rgba(0,0,0,${0.08 + r() * 0.12})`;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-  // Cellular pores: dark cavities with a tiny raised rim catching light.
+  ctx.fillStyle = 'rgb(140,140,140)';
+  ctx.fillRect(0, 0, w, h);
+  // Small granulated cork plates give subtle cellular relief instead of smears.
   for (let i = 0; i < 520; i++) {
     const x = r() * w;
     const y = r() * h;
-    const srx = 0.7 + r() * 2.1;
-    const sry = srx * (1.15 + r() * 0.9);
-    const rot = r() * Math.PI;
-    ctx.strokeStyle = `rgba(255,255,255,${0.16 + r() * 0.2})`;
-    ctx.lineWidth = 0.7;
-    ctx.beginPath();
-    ctx.ellipse(x, y, srx + 0.9, sry + 0.9, rot, Math.PI * 1.05, Math.PI * 2.05);
-    ctx.stroke();
-    ctx.fillStyle = `rgba(0,0,0,${0.26 + r() * 0.34})`;
-    ctx.beginPath();
-    ctx.ellipse(x, y, srx, sry, rot, 0, Math.PI * 2);
-    ctx.fill();
+    const rx = 0.8 + r() * 1.6;
+    const ry = 1 + r() * 2;
+    const rot = (r() - 0.5) * 0.4;
+    const style =
+      r() > 0.5
+        ? `rgba(255,255,255,${0.02 + r() * 0.04})`
+        : `rgba(0,0,0,${0.02 + r() * 0.04})`;
+    wrappedTile(w, h, x, y, (px, py) => {
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(rot);
+      ctx.fillStyle = style;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
   }
-  // Lenticel cracks run with the cork grain.
-  for (let i = 0; i < 34; i++) {
+  // Cellular pores: fine sunken cavities with a subtle raised rim and core.
+  for (let i = 0; i < 1100; i++) {
     const x = r() * w;
     const y = r() * h;
-    const len = 8 + r() * 20;
-    const bow = (r() - 0.5) * 5;
-    ctx.strokeStyle = 'rgba(0,0,0,0.6)';
-    ctx.lineWidth = 1.1 + r() * 1.2;
-    ctx.beginPath();
-    ctx.moveTo(x - len / 2, y);
-    ctx.quadraticCurveTo(x, y + bow, x + len / 2, y + bow * 0.6);
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
-    ctx.lineWidth = 0.8;
-    ctx.beginPath();
-    ctx.moveTo(x - len / 2, y - 1.6);
-    ctx.quadraticCurveTo(x, y - 1.6 + bow, x + len / 2, y - 1.6 + bow * 0.6);
-    ctx.stroke();
+    const srx = 0.35 + r() * 0.7;
+    const sry = srx * (1.1 + r() * 0.9);
+    const rot = (r() - 0.5) * 0.4;
+    const rim = `rgba(255,255,255,${0.14 + r() * 0.18})`;
+    const cavity = `rgba(0,0,0,${0.28 + r() * 0.24})`;
+    wrappedTile(w, h, x, y, (px, py) => {
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(rot);
+      ctx.strokeStyle = rim;
+      ctx.lineWidth = 0.7;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, srx + 0.5, sry + 0.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = cavity;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, srx, sry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(0,0,0,0.2)';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, srx * 0.55, sry * 0.55, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+  }
+  // Vertical lenticel grooves follow the cork grain along the stopper axis.
+  for (let i = 0; i < 12; i++) {
+    const x = r() * w;
+    const y = r() * h;
+    const len = 5 + r() * 8;
+    const bow = (r() - 0.5) * 3;
+    wrappedTile(w, h, x, y, (px, py) => {
+      ctx.strokeStyle = 'rgba(0,0,0,0.42)';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(px - bow, py - len / 2);
+      ctx.quadraticCurveTo(px + bow, py, px + bow, py + len / 2);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.24)';
+      ctx.lineWidth = 0.7;
+      ctx.beginPath();
+      ctx.moveTo(px - bow + 1.2, py - len / 2);
+      ctx.quadraticCurveTo(px + bow + 1.2, py, px + bow + 1.2, py + len / 2);
+      ctx.stroke();
+    });
   }
 }
 
@@ -3579,8 +3650,8 @@ const HEIGHT_MAPS = {
   wood: { width: 256, height: 256, normalStrength: 2.4, aoRadius: 6, aoStrength: 2.8, draw: (ctx, w, h) => drawWoodHeight(ctx, w, h, 101, 0) },
   woodLight: { width: 256, height: 256, normalStrength: 2.4, aoRadius: 6, aoStrength: 2.8, draw: (ctx, w, h) => drawWoodHeight(ctx, w, h, 113, 2) },
   woodDark: { width: 256, height: 256, normalStrength: 2.5, aoRadius: 6, aoStrength: 2.9, draw: (ctx, w, h) => drawWoodHeight(ctx, w, h, 127, 0) },
-  barrel: { width: 256, height: 256, normalStrength: 2.6, aoRadius: 7, aoStrength: 3.0, draw: (ctx, w, h) => drawBarrelHeight(ctx, w, h, 312) },
-  cork: { width: 128, height: 128, normalStrength: 1.4, aoRadius: 3, aoStrength: 2.6, draw: (ctx, w, h) => drawCorkHeight(ctx, w, h, 77) },
+  barrel: { width: 256, height: 256, normalStrength: 2.6, aoRadius: 7, aoStrength: 3.0, repeat: [2, 1], draw: (ctx, w, h) => drawBarrelHeight(ctx, w, h, 312) },
+  cork: { width: 128, height: 128, normalStrength: 0.85, aoRadius: 2, aoStrength: 1.9, repeat: [2, 1], draw: (ctx, w, h) => drawCorkHeight(ctx, w, h, 77) },
   crate: { width: 256, height: 256, normalStrength: 2.8, aoRadius: 6, aoStrength: 3.0, draw: (ctx, w, h) => drawCrateHeight(ctx, w, h, 419) },
   weave: { width: 128, height: 128, normalStrength: 1.6, aoRadius: 4, aoStrength: 2.8, draw: (ctx, w, h) => drawWeaveHeight(ctx, w, h, 521) },
   stone: { width: 128, height: 128, normalStrength: 1.3, aoRadius: 4, aoStrength: 2.8, draw: (ctx, w, h) => drawStoneHeight(ctx, w, h, 813) },
@@ -3708,7 +3779,9 @@ export function buildNormalMap(name) {
     const field = heightFieldFor(name);
     const canvas = normalCanvasFromHeight(field, spec.width, spec.height, spec.normalStrength, spec.clamp === true);
     // Linear data: normal maps must never receive sRGB encoding.
-    NORMAL_MAP_CACHE.set(name, texFromCanvas(canvas, { srgb: false }));
+    const map = texFromCanvas(canvas, { srgb: false });
+    if (spec.repeat) map.repeat.set(spec.repeat[0], spec.repeat[1]);
+    NORMAL_MAP_CACHE.set(name, map);
   }
   return NORMAL_MAP_CACHE.get(name);
 }
@@ -3725,7 +3798,9 @@ export function buildAoMap(name) {
     const spec = HEIGHT_MAPS[name];
     const field = heightFieldFor(name);
     const canvas = aoCanvasFromHeight(field, spec.width, spec.height, spec.aoRadius, spec.aoStrength, spec.clamp === true);
-    AO_MAP_CACHE.set(name, texFromCanvas(canvas, { srgb: false }));
+    const map = texFromCanvas(canvas, { srgb: false });
+    if (spec.repeat) map.repeat.set(spec.repeat[0], spec.repeat[1]);
+    AO_MAP_CACHE.set(name, map);
   }
   return AO_MAP_CACHE.get(name);
 }

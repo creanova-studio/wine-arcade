@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { PALETTE, buildTexture, buildNormalMap, buildAoMap } from './textures.js';
 import { mulberry32 } from '../core/utils.js';
 
@@ -197,6 +198,263 @@ function lathe(points, segments = 20, phiStart = 0, phiLength = Math.PI * 2) {
   );
 }
 
+function roundedRectPath(path, x, y, w, h, r) {
+  const rr = Math.min(r, w / 2, h / 2);
+  path.moveTo(x + rr, y);
+  path.lineTo(x + w - rr, y);
+  path.quadraticCurveTo(x + w, y, x + w, y + rr);
+  path.lineTo(x + w, y + h - rr);
+  path.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+  path.lineTo(x + rr, y + h);
+  path.quadraticCurveTo(x, y + h, x, y + h - rr);
+  path.lineTo(x, y + rr);
+  path.quadraticCurveTo(x, y, x + rr, y);
+  return path;
+}
+
+// Tapered tube: radius shrinks to a point at both ends so vapour wisps never
+// show a flat cut cap and merge cleanly into a single draw call.
+function taperedTube(curve, { tubularSegments = 14, radialSegments = 6, radius = () => 0.02 } = {}) {
+  const frames = curve.computeFrenetFrames(tubularSegments, false);
+  const positions = [];
+  const normals = [];
+  const uvs = [];
+  const indices = [];
+  const p = new THREE.Vector3();
+  for (let i = 0; i <= tubularSegments; i++) {
+    const t = i / tubularSegments;
+    curve.getPointAt(t, p);
+    const r = Math.max(0.0008, radius(t));
+    const N = frames.normals[i];
+    const B = frames.binormals[i];
+    for (let j = 0; j <= radialSegments; j++) {
+      const v = (j / radialSegments) * Math.PI * 2;
+      const sin = Math.sin(v);
+      const cos = -Math.cos(v);
+      const nx = cos * N.x + sin * B.x;
+      const ny = cos * N.y + sin * B.y;
+      const nz = cos * N.z + sin * B.z;
+      positions.push(p.x + r * nx, p.y + r * ny, p.z + r * nz);
+      normals.push(nx, ny, nz);
+      uvs.push(t, j / radialSegments);
+    }
+  }
+  const stride = radialSegments + 1;
+  for (let i = 0; i < tubularSegments; i++) {
+    for (let j = 0; j < radialSegments; j++) {
+      const a = i * stride + j;
+      const b = (i + 1) * stride + j;
+      const c = (i + 1) * stride + j + 1;
+      const d = i * stride + j + 1;
+      indices.push(a, b, d, b, c, d);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  return geo;
+}
+
+// Models.js local procedural maps (chocolate + printed foil) keep the T1
+// texture registry untouched while still providing shared cached maps.
+const localMapCache = new Map();
+function localCanvas(size, height) {
+  if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = height;
+  return [c, c.getContext('2d')];
+}
+
+function localNormalCanvas(w, h, heightFn, strength = 2.2) {
+  const made = localCanvas(w, h);
+  if (!made) return null;
+  const [c, ctx] = made;
+  const img = ctx.createImageData(w, h);
+  const d = img.data;
+  const field = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) field[y * w + x] = heightFn(x, y);
+  }
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const xl = (x - 1 + w) % w;
+      const xr = (x + 1) % w;
+      const yu = (y - 1 + h) % h;
+      const yd = (y + 1) % h;
+      const dx = (field[y * w + xr] - field[y * w + xl]) * strength;
+      const dy = (field[yd * w + x] - field[yu * w + x]) * strength;
+      let nx = -dx;
+      let ny = dy;
+      let nz = 1;
+      const len = Math.hypot(nx, ny, nz) || 1;
+      nx /= len;
+      ny /= len;
+      nz /= len;
+      const i = (y * w + x) * 4;
+      d[i] = Math.round((nx * 0.5 + 0.5) * 255);
+      d[i + 1] = Math.round((ny * 0.5 + 0.5) * 255);
+      d[i + 2] = Math.round((nz * 0.5 + 0.5) * 255);
+      d[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return c;
+}
+
+function localTex(canvas, { srgb = true, repeat = [1, 1] } = {}) {
+  if (!canvas) return null;
+  const t = new THREE.CanvasTexture(canvas);
+  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  t.wrapS = THREE.RepeatWrapping;
+  t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(repeat[0], repeat[1]);
+  t.anisotropy = 4;
+  t.needsUpdate = true;
+  return t;
+}
+
+function chocoMaps() {
+  if (localMapCache.has('choco')) return localMapCache.get('choco');
+  const out = { map: null, normalMap: null };
+  const made = localCanvas(128, 128);
+  if (made) {
+    const [c, ctx] = made;
+    const r = mulberry32(4242);
+    ctx.fillStyle = '#5b301f';
+    ctx.fillRect(0, 0, 128, 128);
+    // Tempered chocolate swirls and fine cocoa specks.
+    for (let i = 0; i < 34; i++) {
+      const x = r() * 128;
+      const y = r() * 128;
+      const len = 16 + r() * 52;
+      ctx.strokeStyle = r() > 0.5 ? `rgba(118,68,42,${0.12 + r() * 0.14})` : `rgba(42,20,11,${0.1 + r() * 0.16})`;
+      ctx.lineWidth = 1.2 + r() * 3.6;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.bezierCurveTo(x + len * 0.4, y + (r() - 0.5) * 16, x + len * 0.7, y + (r() - 0.5) * 16, x + len, y + (r() - 0.5) * 10);
+      ctx.stroke();
+    }
+    for (let i = 0; i < 360; i++) {
+      const x = r() * 128;
+      const y = r() * 128;
+      ctx.fillStyle = r() > 0.5 ? `rgba(150,92,56,${0.04 + r() * 0.08})` : `rgba(34,15,8,${0.05 + r() * 0.1})`;
+      ctx.beginPath();
+      ctx.arc(x, y, 0.4 + r() * 1.0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    out.map = localTex(c, { repeat: [2, 2] });
+    const normalCanvas = localNormalCanvas(
+      128,
+      128,
+      (x, y) =>
+        Math.sin(x * 0.21 + Math.sin(y * 0.12) * 1.6) * 0.45 +
+        Math.sin((x + y) * 0.37) * 0.26 +
+        Math.sin(x * 0.71 - y * 0.53 + 1.7) * 0.16,
+      2.6,
+    );
+    out.normalMap = localTex(normalCanvas, { srgb: false, repeat: [2, 2] });
+  }
+  localMapCache.set('choco', out);
+  return out;
+}
+
+function chocoWrapperMaps() {
+  if (localMapCache.has('chocoWrapper')) return localMapCache.get('chocoWrapper');
+  const out = { map: null, normalMap: null };
+  const made = localCanvas(256, 128);
+  if (made) {
+    const [c, ctx] = made;
+    const r = mulberry32(8181);
+    ctx.fillStyle = '#b3123f';
+    ctx.fillRect(0, 0, 256, 128);
+    // Foil crinkle strips and metallic sheen.
+    for (let i = 0; i < 46; i++) {
+      const x = r() * 256;
+      const y = r() * 128;
+      const len = 10 + r() * 46;
+      ctx.strokeStyle = r() > 0.45 ? `rgba(255,205,180,${0.07 + r() * 0.12})` : `rgba(60,6,24,${0.08 + r() * 0.14})`;
+      ctx.lineWidth = 0.8 + r() * 2.4;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + len * 0.65, y + len * 0.78);
+      ctx.stroke();
+    }
+    const sheen = ctx.createLinearGradient(0, 0, 256, 128);
+    sheen.addColorStop(0, 'rgba(255,255,255,0.24)');
+    sheen.addColorStop(0.35, 'rgba(255,255,255,0.03)');
+    sheen.addColorStop(0.65, 'rgba(0,0,0,0.12)');
+    sheen.addColorStop(1, 'rgba(255,220,190,0.16)');
+    ctx.fillStyle = sheen;
+    ctx.fillRect(0, 0, 256, 128);
+    // Printed label panel: cream paper, gold border and brand copy.
+    ctx.fillStyle = 'rgba(40,4,16,0.35)';
+    ctx.fillRect(25, 20, 174, 92);
+    ctx.fillStyle = '#f4e9d4';
+    ctx.fillRect(24, 16, 174, 92);
+    ctx.strokeStyle = '#e0a93f';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(29, 21, 164, 82);
+    ctx.strokeStyle = '#690d24';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(36, 28, 150, 68);
+    ctx.fillStyle = '#690d24';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'italic bold 13px Georgia, serif';
+    ctx.fillText('VINO A RODRÍGUEZ', 111, 43);
+    ctx.font = 'bold 23px Georgia, serif';
+    ctx.fillStyle = '#b3123f';
+    ctx.fillText('CHOCOLATE', 111, 66);
+    ctx.font = 'bold 10px Georgia, serif';
+    ctx.fillStyle = '#690d24';
+    ctx.fillText('CACAO · EDICIÓN FERIA', 111, 87);
+    out.map = localTex(c, { repeat: [1, 1] });
+    const normalCanvas = localNormalCanvas(
+      256,
+      128,
+      (x, y) =>
+        Math.sin((x * 0.9 + y * 1.25) * 0.12) * 0.4 +
+        Math.sin((x - y * 0.4) * 0.28) * 0.2 +
+        Math.sin(x * 0.71 + y * 0.93) * 0.08,
+      2.2,
+    );
+    out.normalMap = localTex(normalCanvas, { srgb: false, repeat: [1, 1] });
+  }
+  localMapCache.set('chocoWrapper', out);
+  return out;
+}
+
+function chocoBarMaterial() {
+  const maps = chocoMaps();
+  const params = { color: maps.map ? 0xffffff : PALETTE.chocolate, roughness: 0.42, metalness: 0.04 };
+  if (maps.map) params.map = maps.map;
+  if (modelDetail !== 'low' && maps.normalMap) {
+    params.normalMap = maps.normalMap;
+    params.normalScale = new THREE.Vector2(0.32, 0.32);
+  } else if (maps.map) {
+    params.bumpMap = maps.map;
+    params.bumpScale = 0.01;
+  }
+  return cachedMat(matKey('chocolate'), () => new THREE.MeshStandardMaterial(params));
+}
+
+function chocoWrapperMaterial() {
+  const maps = chocoWrapperMaps();
+  const params = { color: maps.map ? 0xffffff : PALETTE.magenta, roughness: 0.28, metalness: 0.48 };
+  if (maps.map) params.map = maps.map;
+  if (modelDetail !== 'low' && maps.normalMap) {
+    params.normalMap = maps.normalMap;
+    params.normalScale = new THREE.Vector2(0.42, 0.42);
+  } else if (maps.map) {
+    params.bumpMap = maps.map;
+    params.bumpScale = 0.01;
+  }
+  return cachedMat(matKey('chocoFoil'), () => new THREE.MeshStandardMaterial(params));
+}
+
 function std(key, params) {
   const scoped = Boolean(params && (params.normalMap || params.aoMap || params.bumpMap));
   const k = scoped ? matKey(key) : key;
@@ -207,6 +465,66 @@ function phys(key, params) {
   const scoped = Boolean(params && (params.normalMap || params.aoMap || params.bumpMap));
   const k = scoped ? matKey(key) : key;
   return cachedMat(k, () => new THREE.MeshPhysicalMaterial(params));
+}
+
+// Tiny procedural studio environment used by clear glass, wine and metal.
+// Without an environment map transparent materials only show attenuated
+// diffuse light and metallic parts stay dark; this shared equirectangular map
+// (never larger than 256x128) gives Fresnel rim highlights and soft speculars.
+let studioEnvCache;
+function studioEnvTexture() {
+  if (studioEnvCache !== undefined) return studioEnvCache;
+  if (typeof document === 'undefined' || typeof document.createElement !== 'function') {
+    studioEnvCache = null;
+    return null;
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  const sky = ctx.createLinearGradient(0, 0, 0, 128);
+  sky.addColorStop(0, '#fff9ee');
+  sky.addColorStop(0.2, '#f3e6d2');
+  sky.addColorStop(0.36, '#b7a894');
+  sky.addColorStop(0.48, '#8e7f6c');
+  sky.addColorStop(0.56, '#6a5d50');
+  sky.addColorStop(0.75, '#332a23');
+  sky.addColorStop(1, '#191512');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, 256, 128);
+  const softbox = (cx, cy, rx, ry, color, alpha) => {
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(rx, ry));
+    g.addColorStop(0, color);
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  };
+  softbox(46, 30, 34, 20, '#ffffff', 0.95);
+  softbox(160, 24, 26, 14, '#fff1d0', 0.8);
+  softbox(210, 52, 30, 18, '#ffffff', 0.9);
+  softbox(80, 54, 26, 14, '#fff1d8', 0.72);
+  softbox(132, 46, 15, 9, '#e6eef8', 0.55);
+  softbox(96, 96, 30, 8, '#2a211c', 0.5);
+  const env = new THREE.CanvasTexture(canvas);
+  env.mapping = THREE.EquirectangularReflectionMapping;
+  env.colorSpace = THREE.SRGBColorSpace;
+  env.needsUpdate = true;
+  studioEnvCache = env;
+  return env;
+}
+
+// Sample one clean paper patch so tinted wax/emboss parts stay solid instead of
+// smearing the label typography across their UVs.
+function constantUv(geo, u = 0.1875, v = 0.8125) {
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, u, v);
+  uv.needsUpdate = true;
+  return geo;
 }
 
 // ---------------------------------------------------------------------------
@@ -220,7 +538,8 @@ export const Materials = {
       roughness: 0.19,
       emissive: 0x5a3a08,
       emissiveIntensity: 0.26,
-      envMapIntensity: 1.7,
+      envMap: studioEnvTexture(),
+      envMapIntensity: 1.35,
     }),
   goldGlow: () =>
     std('goldGlow', {
@@ -276,48 +595,70 @@ export const Materials = {
   bottle: (color, emissive = 0x000000) =>
     phys(`bottle:${color}:${emissive}`, {
       color,
-      roughness: 0.05,
-      metalness: 0.05,
+      roughness: 0.035,
+      metalness: 0.08,
       clearcoat: 1,
-      clearcoatRoughness: 0.03,
-      envMapIntensity: 1.85,
-      ior: 1.48,
-      specularIntensity: 1,
+      clearcoatRoughness: 0.02,
+      envMap: studioEnvTexture(),
+      envMapIntensity: 1.9,
+      ior: 1.5,
+      specularIntensity: 1.05,
       specularColor: 0xd8e7c9,
       emissive,
       emissiveIntensity: emissive ? 0.32 : 0,
     }),
   glass: () =>
     phys('glass', {
-      color: 0xffffff,
-      roughness: 0.03,
+      color: 0x80958c,
+      roughness: 0.015,
       metalness: 0,
       transparent: true,
-      opacity: 0.3,
+      opacity: 0.16,
       clearcoat: 1,
-      clearcoatRoughness: 0.02,
-      envMapIntensity: 2,
+      clearcoatRoughness: 0.015,
+      envMap: studioEnvTexture(),
+      envMapIntensity: 2.8,
       ior: 1.5,
       specularIntensity: 1,
       specularColor: 0xffffff,
+      reflectivity: 1,
       side: THREE.DoubleSide,
       depthWrite: false,
     }),
   wine: (color = 0x781f3a) =>
     phys(`wine:${color}`, {
       color,
-      roughness: 0.08,
+      roughness: 0.03,
       clearcoat: 1,
-      clearcoatRoughness: 0.05,
-      envMapIntensity: 1.4,
+      clearcoatRoughness: 0.03,
+      envMap: studioEnvTexture(),
+      envMapIntensity: 2.9,
+      ior: 1.38,
+      specularIntensity: 1.05,
       transparent: true,
-      opacity: 0.94,
+      opacity: 0.86,
+    }),
+  wineSurface: (color = 0xa8183e) =>
+    phys(`wineSurface:${color}`, {
+      color,
+      roughness: 0.035,
+      clearcoat: 1,
+      clearcoatRoughness: 0.03,
+      envMap: studioEnvTexture(),
+      envMapIntensity: 1.3,
+      ior: 1.4,
+      specularIntensity: 1.1,
+      emissive: new THREE.Color(color).multiplyScalar(0.35),
+      emissiveIntensity: 0.5,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.95,
     }),
   cork: () =>
     std('cork', {
       map: tex('cork'),
-      roughness: 0.88,
-      ...relief('cork', { normalScale: 0.8, aoIntensity: 0.88, bumpScale: 0.014 }),
+      roughness: 0.9,
+      ...relief('cork', { normalScale: 0.8, aoIntensity: 0.85, bumpScale: 0.014 }),
     }),
   wood: () =>
     std('wood', {
@@ -353,7 +694,7 @@ export const Materials = {
       map: tex('leaf'),
       roughness: 0.7,
       side: THREE.DoubleSide,
-      ...relief('leaf', { normalScale: 0.65, aoIntensity: 0.78, bumpScale: 0.005 }),
+      ...relief('leaf', { normalScale: 0.88, aoIntensity: 0.82, bumpScale: 0.005 }),
     }),
   leafDry: () =>
     std('leafDry', {
@@ -361,7 +702,7 @@ export const Materials = {
       map: tex('leaf'),
       roughness: 0.86,
       side: THREE.DoubleSide,
-      ...relief('leaf', { normalScale: 0.55, aoIntensity: 0.72, bumpScale: 0.004 }),
+      ...relief('leaf', { normalScale: 0.72, aoIntensity: 0.76, bumpScale: 0.004 }),
     }),
   stone: () =>
     std('stone', {
@@ -455,6 +796,15 @@ const GLASS_WINE_PROFILE = [
   [0.395, 0.4],
   [0.4, 0.43],
 ];
+// Meniscus membrane: the wine surface climbs the glass wall, so its rim sits
+// higher than the centre and catches a brighter specular highlight.
+const GLASS_MENISCUS_PROFILE = [
+  [0, 0.428],
+  [0.24, 0.428],
+  [0.35, 0.431],
+  [0.392, 0.441],
+  [0.402, 0.452],
+];
 const BARREL_PROFILE = [
   [0, 0],
   [0.52, 0],
@@ -468,12 +818,15 @@ const BARREL_PROFILE = [
   [0.49, 1.54],
 ];
 const BARREL_INTERIOR_PROFILE = [
-  [0, 0.98],
-  [0.62, 0.98],
-  [0.705, 1.08],
-  [0.65, 1.3],
-  [0.575, 1.48],
-  [0.49, 1.55],
+  [0, 0.06],
+  [0.44, 0.06],
+  [0.54, 0.13],
+  [0.63, 0.36],
+  [0.665, 0.72],
+  [0.665, 0.95],
+  [0.63, 1.2],
+  [0.56, 1.42],
+  [0.47, 1.55],
 ];
 const CORK_PROFILE = [
   [0, -0.275],
@@ -839,33 +1192,37 @@ function clusterStemGeometry(kind, options = {}, side = 0) {
 function leafGeometry(variant = 'green') {
   const dry = variant === 'dry';
   return cachedDetailGeo(dry ? 'leaf:dry' : 'leaf', (detail) => {
-    const segY = detail === 'high' ? 16 : detail === 'medium' ? 10 : 6;
-    const segX = detail === 'high' ? 8 : detail === 'medium' ? 6 : 4;
+    const segY = detail === 'high' ? 24 : detail === 'medium' ? 14 : 8;
+    const segX = detail === 'high' ? 12 : detail === 'medium' ? 8 : 5;
     const cols = segX + 1;
     const positions = [];
     const uvs = [];
     const indices = [];
     const curl = dry ? 1.45 : 1;
-    const edgeSerration = dry ? 0.09 : 0.05;
     for (let iy = 0; iy <= segY; iy++) {
       const t = iy / segY;
-      const sinT = Math.sin(Math.PI * t);
-      const halfWidth = Math.max(
-        0.002,
-        0.4 * Math.pow(Math.max(sinT, 0), 0.82) * (1 + edgeSerration * (iy % 2 ? 1 : -1) * sinT),
-      );
+      const s = Math.max(Math.sin(Math.PI * t), 0);
+      // Rounded ovate silhouette: broad shoulders around t≈0.42 and a soft
+      // pointed tip; no per-row sawtooth that would read as origami facets.
+      const body = Math.pow(s, 0.62) * (0.84 + 0.16 * Math.cos((t - 0.42) * Math.PI * 1.6));
+      const scallop = 1 + 0.025 * Math.sin(t * Math.PI * 3) * s;
+      const halfWidth = Math.max(0.0015, 0.43 * body * scallop);
       for (let ix = 0; ix <= segX; ix++) {
         const u = (ix / segX) * 2 - 1;
         const absU = Math.abs(u);
         const x = u * halfWidth;
         const y = t - 0.5;
-        let z = -absU * absU * 0.16 * curl * (0.45 + 0.55 * sinT);
-        const midrib = Math.max(0, 1 - absU / 0.16);
-        z += midrib * midrib * 0.055 * Math.pow(sinT, 0.5) * curl;
-        const veinPhase = (t * 4.6 - absU * 1.6) * Math.PI * 2;
-        const veinRidge = Math.pow(Math.max(0, Math.cos(veinPhase)), 6);
-        z += veinRidge * 0.012 * (1 - absU * 0.75) * sinT * curl;
-        z += Math.sin((t - 0.5) * Math.PI) * 0.04 * curl;
+        // Cupped blade: smooth bowl across the leaf with a lengthwise arch.
+        let z = -Math.pow(absU, 1.9) * 0.2 * curl * (0.45 + 0.55 * s);
+        z += Math.sin((t - 0.5) * Math.PI) * 0.055 * curl;
+        z += Math.sin(t * Math.PI * 2) * 0.012 * curl;
+        // Raised midrib tapering toward the tip.
+        const midrib = Math.exp(-Math.pow(absU / 0.12, 2));
+        z += midrib * (0.055 + 0.022 * (1 - t)) * curl * Math.pow(s, 0.35);
+        // Branching side veins sweep diagonally from the midrib to the margin.
+        const veinPhase = (t * 5.4 - absU * 1.15) * Math.PI * 2;
+        const veinRidge = Math.pow(Math.max(0, Math.cos(veinPhase)), 5);
+        z += veinRidge * 0.024 * (1 - absU * 0.6) * Math.pow(s, 0.4) * curl;
         positions.push(x, y, z);
         uvs.push(u * 0.5 + 0.5, t);
       }
@@ -1104,7 +1461,7 @@ export function createBottle(kind = 'red', options = {}) {
   const group = new THREE.Group();
   const tone = kind === 'tinto' ? 'red' : kind === 'blanco' ? 'white' : kind === 'rosado' ? 'rose' : kind;
   const isGold = tone === 'gold';
-  const glassColor = isGold ? 0x8a5a1e : tone === 'white' ? 0x8f9a45 : tone === 'rose' ? 0x9a5560 : 0x17331f;
+  const glassColor = isGold ? 0x8a5a1e : tone === 'white' ? 0x3d4a20 : tone === 'rose' ? 0x9a5560 : 0x17331f;
   const bottleMat = isGold ? Materials.goldGlow() : Materials.bottle(glassColor);
   // Glass body (with punt cavity), shoulder seam and punt ring share one
   // material: bake them into a single mesh. The three gold foil rings merge
@@ -1119,8 +1476,14 @@ export function createBottle(kind = 'red', options = {}) {
   group.add(bottle);
 
   const labelName = opts.label || (isGold ? 'labelGranReserva' : tone === 'white' ? 'labelBlanco' : tone === 'rose' ? 'labelMercado' : 'labelReserva');
+  // The label texture is a full front panel, so only the camera-facing arc
+  // wraps the bottle (centered on the existing rotation.y = PI front face).
+  const labelArc = 2.7;
   const band = new THREE.Mesh(
-    cachedGeo('bottleLabel', () => new THREE.CylinderGeometry(0.404, 0.404, 1.1, 26, 1, true)),
+    cachedGeo(
+      'bottleLabel',
+      () => new THREE.CylinderGeometry(0.404, 0.404, 1.1, 16, 1, true, Math.PI - labelArc / 2, labelArc),
+    ),
     Materials.label(labelName),
   );
   band.position.y = -0.6;
@@ -1131,7 +1494,7 @@ export function createBottle(kind = 'red', options = {}) {
     mergedGeo('bottleGoldRims', () => [
       placed(cachedGeo('bottleLabelRim', () => new THREE.TorusGeometry(0.409, 0.011, 6, 26)), { pos: [0, -1.145, 0], rot: [Math.PI / 2, 0, 0] }),
       placed(cachedGeo('bottleLabelRim', () => new THREE.TorusGeometry(0.409, 0.011, 6, 26)), { pos: [0, -0.055, 0], rot: [Math.PI / 2, 0, 0] }),
-      placed(cachedGeo('bottleCapsuleRim', () => new THREE.TorusGeometry(0.178, 0.014, 6, 20)), { pos: [0, 1.405, 0], rot: [Math.PI / 2, 0, 0] }),
+      placed(cachedGeo('bottleCapsuleRim', () => new THREE.TorusGeometry(0.199, 0.012, 6, 22)), { pos: [0, 1.405, 0], rot: [Math.PI / 2, 0, 0] }),
     ]),
     Materials.gold(),
   );
@@ -1140,17 +1503,19 @@ export function createBottle(kind = 'red', options = {}) {
   const capsuleBaseY = 1.2;
   const capsule = new THREE.Mesh(
     mergedGeo('bottleCapsule', () => [
-      placed(cachedGeo('bottleCapsuleSleeve', () => new THREE.CylinderGeometry(0.175, 0.17, 0.42, 18)), {}),
-      placed(cachedGeo('bottleCapsuleTop', () => new THREE.SphereGeometry(0.175, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2)), {
-        pos: [0, 0.21, 0],
-        scale: [1, 0.32, 1],
-      }),
-      placed(cachedGeo('bottleCapsuleTopRing', () => new THREE.TorusGeometry(0.172, 0.012, 6, 20)), {
-        pos: [0, 0.205, 0],
+      // Sleeve, dome and skirt clear the widest neck lip ring (r≈0.186) so the
+      // glass never pokes through the foil with a sawtooth intersection.
+      placed(cachedGeo('bottleCapsuleSleeve', () => new THREE.CylinderGeometry(0.198, 0.194, 0.42, 20)), {}),
+      placed(cachedGeo('bottleCapsuleTop', () => new THREE.LatheGeometry(
+        [[0.198, 0.2], [0.198, 0.272], [0.187, 0.286], [0.155, 0.294], [0, 0.297]].map(([r, y]) => new THREE.Vector2(r, y)),
+        24,
+      )), {}),
+      placed(cachedGeo('bottleCapsuleTopRing', () => new THREE.TorusGeometry(0.196, 0.012, 6, 22)), {
+        pos: [0, 0.213, 0],
         rot: [Math.PI / 2, 0, 0],
       }),
-      placed(cachedGeo('bottleCapsuleSkirt', () => new THREE.CylinderGeometry(0.176, 0.2, 0.07, 18, 1, true)), {
-        pos: [0, -0.21, 0],
+      placed(cachedGeo('bottleCapsuleSkirt', () => new THREE.CylinderGeometry(0.199, 0.22, 0.075, 20, 1, true)), {
+        pos: [0, -0.22, 0],
       }),
     ]),
     isGold ? Materials.gold() : tone === 'white' ? Materials.gold() : Materials.bordo(),
@@ -1171,10 +1536,10 @@ export function createGlass(kind = 'red', options = {}) {
   // Bowl, rim, stem collar and foot are all the same glass material: one mesh.
   const glass = new THREE.Mesh(
     mergedGeo('glassShell', () => [
-      placed(cachedGeo('glass', () => lathe(GLASS_PROFILE, 26)), { pos: [0, -1.25, 0] }),
-      placed(cachedGeo('glassRim', () => new THREE.TorusGeometry(0.548, 0.018, 6, 26)), { pos: [0, 1.25, 0], rot: [Math.PI / 2, 0, 0] }),
-      placed(cachedGeo('glassCollar', () => new THREE.TorusGeometry(0.088, 0.022, 6, 18)), { pos: [0, -0.27, 0], rot: [Math.PI / 2, 0, 0] }),
-      placed(cachedGeo('glassFoot', () => new THREE.TorusGeometry(0.46, 0.016, 6, 26)), { pos: [0, -1.246, 0], rot: [Math.PI / 2, 0, 0] }),
+      placed(cachedGeo('glass', () => lathe(GLASS_PROFILE, 32)), { pos: [0, -1.25, 0] }),
+      placed(cachedGeo('glassRim', () => new THREE.TorusGeometry(0.548, 0.018, 6, 36)), { pos: [0, 1.25, 0], rot: [Math.PI / 2, 0, 0] }),
+      placed(cachedGeo('glassCollar', () => new THREE.TorusGeometry(0.088, 0.022, 6, 22)), { pos: [0, -0.27, 0], rot: [Math.PI / 2, 0, 0] }),
+      placed(cachedGeo('glassFoot', () => new THREE.TorusGeometry(0.46, 0.016, 6, 36)), { pos: [0, -1.246, 0], rot: [Math.PI / 2, 0, 0] }),
     ]),
     Materials.glass(),
   );
@@ -1182,16 +1547,16 @@ export function createGlass(kind = 'red', options = {}) {
   group.add(glass);
   if (tone !== 'empty') {
     const liquid = new THREE.Mesh(
-      cachedGeo('glassLiquid', () => lathe(GLASS_WINE_PROFILE, 22)),
-      Materials.wine(tone === 'white' ? 0xe6d28a : 0x7a1830),
+      cachedGeo('glassLiquid', () => lathe(GLASS_WINE_PROFILE, 32)),
+      Materials.wine(tone === 'white' ? 0xe9cf7a : 0x7d1631),
     );
     group.add(liquid);
-    // Brighter meniscus surface on top of the wine body, safely inside the bowl.
+    // Brighter curved meniscus surface on top of the wine body, safely inside
+    // the bowl: its rim rises toward the glass wall and catches the highlight.
     const surface = new THREE.Mesh(
-      cachedGeo('glassMeniscus', () => new THREE.CylinderGeometry(0.403, 0.403, 0.012, 22)),
-      Materials.wine(tone === 'white' ? 0xf2dfa0 : 0xa8183e),
+      cachedGeo('glassMeniscus', () => lathe(GLASS_MENISCUS_PROFILE.slice().reverse(), 32)),
+      Materials.wineSurface(tone === 'white' ? 0xf6e2a0 : 0xb01a44),
     );
-    surface.position.y = 0.433;
     group.add(surface);
   }
   group.userData.kind = `glass-${tone}`;
@@ -1201,7 +1566,7 @@ export function createGlass(kind = 'red', options = {}) {
 /** Golden flying cork (Grape Ninja special). */
 export function createCorkGold(options = {}) {
   const group = new THREE.Group();
-  const mesh = new THREE.Mesh(cachedGeo('cork', () => lathe(CORK_PROFILE, 20)), Materials.goldGlow());
+  const mesh = new THREE.Mesh(corkGeometry(), Materials.goldGlow());
   mesh.scale.setScalar(1.35);
   mesh.castShadow = true;
   group.add(mesh);
@@ -1220,33 +1585,112 @@ export function createCorkGold(options = {}) {
 /** Cheese wedge for the gastronomic universe. */
 export function createCheese() {
   const group = new THREE.Group();
-  const wedge = new THREE.Mesh(
-    cachedGeo('cheeseWedge', () => new THREE.CylinderGeometry(0.62, 0.62, 0.4, 20, 1, false, 0, Math.PI / 3.2)),
-    std('cheese', { color: PALETTE.queso, roughness: 0.48 }),
-  );
-  wedge.rotation.y = -0.5;
+  const HEIGHT = 0.4;
+  const RADIUS = 0.62;
+  const HALF_ANGLE = 0.52;
+  const YAW = 0.25;
+  const BEVEL = 0.012;
+  const faceNormal = new THREE.Vector3(-Math.sin(HALF_ANGLE), 0, Math.cos(HALF_ANGLE));
+  const faceDir = new THREE.Vector3(Math.cos(HALF_ANGLE), 0, Math.sin(HALF_ANGLE));
+  const up = new THREE.Vector3(0, 1, 0);
+  const radialHoles = [
+    [0.23, 0.07, 0.068],
+    [0.43, -0.055, 0.057],
+    [0.33, 0.125, 0.04],
+    [0.49, 0.095, 0.032],
+    [0.17, -0.09, 0.036],
+  ];
+  const topHoles = [
+    [0.27, 0.02, 0.06],
+    [0.45, -0.05, 0.048],
+    [0.20, -0.045, 0.034],
+    [0.36, 0.08, 0.03],
+  ];
+  const holeSpecs = [];
+  for (const [s, y, radius] of radialHoles) {
+    const surface = faceDir.clone().multiplyScalar(s);
+    surface.y = y;
+    // ExtrudeGeometry bevels offset the flat radial face outward by BEVEL.
+    surface.addScaledVector(faceNormal, BEVEL);
+    holeSpecs.push({ radius, normal: faceNormal, surface });
+  }
+  for (const [x, z, radius] of topHoles) {
+    holeSpecs.push({ radius, normal: up, surface: new THREE.Vector3(x, HEIGHT / 2, z) });
+  }
+  const bodyGeo = mergedGeo('cheeseWedge', () => {
+    const shape = new THREE.Shape();
+    shape.moveTo(0, 0);
+    shape.absarc(0, 0, RADIUS - BEVEL, -HALF_ANGLE, HALF_ANGLE, false);
+    shape.lineTo(0, 0);
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth: HEIGHT - BEVEL * 2,
+      bevelEnabled: true,
+      bevelThickness: BEVEL,
+      bevelSize: BEVEL,
+      bevelSegments: 2,
+      curveSegments: 28,
+      steps: 1,
+    });
+    geo.translate(0, 0, -(HEIGHT - BEVEL * 2) / 2);
+    geo.rotateX(-Math.PI / 2);
+    const parts = [geo];
+    // Raised cheese rim around each eye makes the dark cavity read recessed.
+    const zAxis = new THREE.Vector3(0, 0, 1);
+    for (const spec of holeSpecs) {
+      const ring = new THREE.TorusGeometry(spec.radius * 1.0, spec.radius * 0.11, 8, 20).toNonIndexed();
+      const pos = spec.surface.clone();
+      const quat = new THREE.Quaternion().setFromUnitVectors(zAxis, spec.normal);
+      ring.applyMatrix4(new THREE.Matrix4().compose(pos, quat, new THREE.Vector3(1, 1, 1)));
+      parts.push(ring);
+    }
+    for (const part of parts) part.rotateY(YAW);
+    return parts;
+  });
+  const wedge = new THREE.Mesh(bodyGeo, std('cheese', { color: PALETTE.queso, roughness: 0.48 }));
   wedge.castShadow = true;
   group.add(wedge);
+  // Curved rind band wrapping the back of the wedge with a visible lip.
+  const rindGeo = cachedGeo('cheeseRind', () => {
+    const shape = new THREE.Shape();
+    shape.absarc(0, 0, RADIUS + 0.02, -HALF_ANGLE, HALF_ANGLE, false);
+    shape.absarc(0, 0, RADIUS - 0.02, HALF_ANGLE, -HALF_ANGLE, true);
+    shape.closePath();
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth: HEIGHT + 0.02,
+      bevelEnabled: false,
+      curveSegments: 28,
+      steps: 1,
+    });
+    geo.translate(0, 0, -(HEIGHT + 0.02) / 2);
+    geo.rotateX(-Math.PI / 2);
+    geo.rotateY(YAW);
+    return geo;
+  });
   const rind = new THREE.Mesh(
-    cachedGeo('cheeseRind', () => new THREE.CylinderGeometry(0.635, 0.635, 0.42, 20, 1, true, 0, Math.PI / 3.2)),
-    std('cheeseRind', { color: 0xd99b38, roughness: 0.62, side: THREE.DoubleSide }),
+    rindGeo,
+    std('cheeseRind', { color: 0xc9862e, roughness: 0.62, side: THREE.DoubleSide }),
   );
-  rind.rotation.y = -0.5;
+  rind.castShadow = true;
   group.add(rind);
-  // Eyes of the cheese: several sizes so the wedge reads as aged, not a plain solid.
-  const holeMat = std('cheeseHole', { color: 0xc99a40, roughness: 0.82 });
+  // Embedded cheese eyes: shallow dark ellipsoids cut into the flat radial
+  // face and top face, all merged into a single detail draw call.
   const holes = new THREE.Mesh(
-    mergedGeo('cheeseHoles', () =>
-      [
-        [0.18, 0.16, 0.2, 0.07],
-        [-0.08, 0.12, 0.3, 0.05],
-        [0.28, 0.13, -0.06, 0.042],
-        [0.04, 0.19, 0.08, 0.034],
-      ].map(([x, y, z, radius]) =>
-        placed(cachedGeo(`cheeseHole:${radius}`, () => new THREE.SphereGeometry(radius, 10, 8)), { pos: [x, y, z] }),
-      ),
-    ),
-    holeMat,
+    mergedGeo('cheeseHoles', () => {
+      const parts = [];
+      const axis = new THREE.Vector3(0, 1, 0);
+      for (const spec of holeSpecs) {
+        const g = new THREE.SphereGeometry(spec.radius, 14, 10);
+        g.scale(1, 0.28, 1);
+        const squash = spec.radius * 0.28 - 0.003;
+        const pos = spec.surface.clone().addScaledVector(spec.normal, -squash);
+        const quat = new THREE.Quaternion().setFromUnitVectors(axis, spec.normal);
+        g.applyMatrix4(new THREE.Matrix4().compose(pos, quat, new THREE.Vector3(1, 1, 1)));
+        g.rotateY(YAW);
+        parts.push(g);
+      }
+      return parts;
+    }),
+    std('cheeseHole', { color: 0x9e6d26, roughness: 0.86 }),
   );
   group.add(holes);
   group.userData.kind = 'queso';
@@ -1256,35 +1700,75 @@ export function createCheese() {
 /** Chocolate bar. */
 export function createChocolate(options = {}) {
   const group = new THREE.Group();
-  const mat = std('chocolate', { color: PALETTE.chocolate, roughness: 0.42, metalness: 0.06 });
-  const square = cachedGeo('chocoSquare', () => new THREE.BoxGeometry(0.25, 0.08, 0.25));
+  const segGeo = cachedGeo('chocoSegment', () => new RoundedBoxGeometry(0.245, 0.085, 0.245, 2, 0.022));
+  const motifGeo = cachedGeo('chocoMotif', () => new RoundedBoxGeometry(0.075, 0.018, 0.075, 1, 0.012));
   const base = new THREE.Mesh(
     mergedGeo('chocoPieces', () => {
-      const parts = [placed(cachedGeo('chocoBase', () => new THREE.BoxGeometry(0.95, 0.14, 0.62)))];
+      const parts = [
+        placed(cachedGeo('chocoBase', () => new RoundedBoxGeometry(0.96, 0.115, 0.62, 2, 0.03)), {
+          pos: [0, 0, 0],
+        }),
+        placed(cachedGeo('chocoRim', () => new RoundedBoxGeometry(0.99, 0.032, 0.65, 1, 0.016)), {
+          pos: [0, -0.045, 0],
+        }),
+      ];
       for (let i = 0; i < 3; i++) {
         for (let j = 0; j < 2; j++) {
-          parts.push(placed(square, { pos: [-0.3 + i * 0.3, 0.1, -0.15 + j * 0.3] }));
+          const x = -0.3 + i * 0.3;
+          const z = -0.15 + j * 0.3;
+          parts.push(placed(segGeo, { pos: [x, 0.095, z] }));
+          parts.push(placed(motifGeo, { pos: [x, 0.139, z], rot: [0, Math.PI / 4, 0] }));
         }
       }
-      // Embossed base lip reads as a moulded chocolate bar edge.
-      parts.push(
-        placed(cachedGeo('chocoRim', () => new THREE.BoxGeometry(0.99, 0.05, 0.66)), {
-          pos: [0, -0.035, 0],
-        }),
-      );
       return parts;
     }),
-    mat,
+    chocoBarMaterial(),
   );
   base.castShadow = true;
   group.add(base);
-  // Foil wrapper + its raised brand band share one magenta wrapper mesh.
+  // Printed foil wrapper with crimped flaps and a raised label plaque, all in
+  // one mesh/material draw call.
+  const wrapperMain = cachedGeo('chocoWrapperMain', () => {
+    const g = new RoundedBoxGeometry(0.34, 0.175, 0.65, 2, 0.024);
+    const p = g.attributes.position;
+    const n = g.attributes.normal;
+    const uv = g.attributes.uv;
+    for (let i = 0; i < p.count; i++) {
+      if (n.getZ(i) > 0.35) {
+        uv.setXY(i, THREE.MathUtils.clamp((p.getX(i) + 0.17) / 0.34, 0, 1), THREE.MathUtils.clamp((p.getY(i) + 0.0875) / 0.175, 0, 1));
+      } else {
+        uv.setXY(i, 0.80 + THREE.MathUtils.clamp((p.getX(i) + 0.17) / 0.34, 0, 1) * 0.18, 0.04 + THREE.MathUtils.clamp((p.getY(i) + 0.0875) / 0.175, 0, 1) * 0.92);
+      }
+    }
+    uv.needsUpdate = true;
+    return g;
+  });
+  const flapGeo = cachedGeo('chocoFlap', () => {
+    const g = new RoundedBoxGeometry(0.032, 0.17, 0.11, 1, 0.008);
+    const uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.82 + uv.getX(i) * 0.14, 0.06 + uv.getY(i) * 0.88);
+    uv.needsUpdate = true;
+    return g;
+  });
+  const plaqueGeo = cachedGeo('chocoPlaque', () => new RoundedBoxGeometry(0.27, 0.125, 0.014, 1, 0.006));
   const wrapper = new THREE.Mesh(
-    mergedGeo('chocoWrapper', () => [
-      placed(cachedGeo('chocoFoil', () => new THREE.BoxGeometry(0.34, 0.17, 0.65)), { pos: [-0.62, 0, 0] }),
-      placed(cachedGeo('chocoBand', () => new THREE.BoxGeometry(0.06, 0.185, 0.67)), { pos: [-0.56, 0, 0] }),
-    ]),
-    std('chocoFoil', { color: PALETTE.magenta, roughness: 0.3, metalness: 0.65 }),
+    mergedGeo('chocoWrapper', () => {
+      const parts = [placed(wrapperMain, { pos: [-0.615, 0, 0] }), placed(plaqueGeo, { pos: [-0.615, 0, 0.333] })];
+      const zs = [-0.24, -0.08, 0.08, 0.24];
+      zs.forEach((z, i) => {
+        parts.push(
+          placed(flapGeo, {
+            pos: [-0.445, (i % 2 ? 0.004 : -0.003), z],
+            rot: [0, (i % 2 ? -0.16 : 0.18), (i % 2 ? 0.08 : -0.07)],
+          }),
+        );
+      });
+      for (const z of [-0.28, 0.28]) {
+        parts.push(placed(flapGeo, { pos: [-0.79, 0, z], rot: [0, Math.PI / 2, 0], scale: [0.85, 0.92, 1.25] }));
+      }
+      return parts;
+    }),
+    chocoWrapperMaterial(),
   );
   wrapper.castShadow = true;
   group.add(wrapper);
@@ -1292,51 +1776,104 @@ export function createChocolate(options = {}) {
   return group;
 }
 
-/** Cured meat slices (fiambre) fanned out. */
+/** Cured meat slices (fiambre) stacked and fanned out. */
 export function createFiambre() {
   const group = new THREE.Group();
-  const mat = std('fiambre', { color: PALETTE.jamon, roughness: 0.48, side: THREE.DoubleSide });
-  const sliceGeo = cachedGeo('fiambreSlice', () => new THREE.CylinderGeometry(0.42, 0.42, 0.035, 22, 1, false, 0, Math.PI * 1.55));
-  // Dark cured rind at the back of the fan.
-  const rind = new THREE.Mesh(sliceGeo, std('fiambreRind', { color: 0x9a3a2c, roughness: 0.62, side: THREE.DoubleSide }));
-  rind.scale.setScalar(1.04);
-  rind.rotation.set(0.06, 0.1, 0.14);
-  rind.position.set(-0.04, -0.02, -0.05);
-  group.add(rind);
+  const sliceGeo = cachedGeo('fiambreSlice', () => {
+    const g = lathe(
+      [
+        [0, -0.018],
+        [0.36, -0.018],
+        [0.4, -0.014],
+        [0.42, -0.005],
+        [0.42, 0.005],
+        [0.4, 0.014],
+        [0.36, 0.018],
+        [0, 0.018],
+      ],
+      36,
+    );
+    g.scale(1, 1, 0.82);
+    return g;
+  });
+  const placements = [
+    { pos: [-0.1, -0.052, 0.02], rot: [0.02, -0.46, 0.04] },
+    { pos: [-0.045, -0.027, -0.015], rot: [-0.015, -0.16, -0.025] },
+    { pos: [0.01, -0.002, 0.018], rot: [0.015, 0.14, 0.03] },
+    { pos: [0.065, 0.023, -0.012], rot: [-0.02, 0.42, -0.03] },
+    { pos: [0.12, 0.048, 0.022], rot: [0.015, 0.68, 0.025] },
+  ];
   const slices = new THREE.Mesh(
-    mergedGeo('fiambreSlices', () => {
-      const parts = [];
-      for (let i = 0; i < 4; i++) {
-        parts.push(
-          placed(sliceGeo, {
-            pos: [i * 0.08, i * 0.05, i * 0.07],
-            rot: [0.1 + i * 0.08, i * 0.6, 0.16],
-          }),
-        );
-      }
-      return parts;
-    }),
-    mat,
+    mergedGeo('fiambreSlices', () => placements.map((p) => placed(sliceGeo, p))),
+    std('fiambre', { color: PALETTE.jamon, roughness: 0.48 }),
   );
   slices.castShadow = true;
   group.add(slices);
-  // Marbling fat veins between the slices.
-  const fatMat = std('fiambreFat', { color: 0xf3d9c4, roughness: 0.55, side: THREE.DoubleSide });
+  const rindGeo = cachedGeo('fiambreRindRing', () => {
+    const g = new THREE.TorusGeometry(0.413, 0.018, 10, 36);
+    g.rotateX(Math.PI / 2);
+    g.scale(1, 1, 0.82);
+    return g;
+  });
+  const rind = new THREE.Mesh(
+    mergedGeo('fiambreRind', () => placements.map((p) => placed(rindGeo, p))),
+    std('fiambreRind', { color: 0x7d2a20, roughness: 0.62 }),
+  );
+  rind.castShadow = true;
+  group.add(rind);
+  // Marbling: thin curved fat veins and small flecks laid on each slice top.
+  const veinGeos = [
+    cachedGeo('fiambreVeinA', () => {
+      const g = new THREE.TorusGeometry(0.11, 0.0042, 5, 12, Math.PI * 0.9);
+      g.rotateX(Math.PI / 2);
+      g.scale(1, 1, 0.82);
+      return g;
+    }),
+    cachedGeo('fiambreVeinB', () => {
+      const g = new THREE.TorusGeometry(0.14, 0.0038, 5, 12, Math.PI * 0.75);
+      g.rotateX(Math.PI / 2);
+      g.scale(1, 1, 0.82);
+      return g;
+    }),
+    cachedGeo('fiambreVeinC', () => {
+      const g = new THREE.TorusGeometry(0.085, 0.0034, 5, 10, Math.PI * 0.8);
+      g.rotateX(Math.PI / 2);
+      g.scale(1, 1, 0.82);
+      return g;
+    }),
+  ];
+  const fleckGeo = cachedGeo('fiambreFleck', () => {
+    const g = new THREE.SphereGeometry(0.02, 8, 6);
+    g.scale(1.7, 0.14, 0.8);
+    return g;
+  });
   const fatMesh = new THREE.Mesh(
     mergedGeo('fiambreFat', () => {
       const parts = [];
-      for (let i = 0; i < 2; i++) {
-        parts.push(
-          placed(sliceGeo, {
-            pos: [0.01 + i * 0.06, 0.02 + i * 0.03, 0.03 + i * 0.03],
-            rot: [0.12 + i * 0.07, 0.6 + i * 0.5, 0.16],
-            scale: 0.82 - i * 0.16,
-          }),
-        );
-      }
+      const rnd = mulberry32(909);
+      placements.forEach((p, idx) => {
+        for (let v = 0; v < 3; v++) {
+          const ang = rnd() * Math.PI * 2;
+          const dist = 0.12 + rnd() * 0.16;
+          const local = placed(veinGeos[(idx + v) % 3], {
+            pos: [Math.cos(ang) * dist, 0.0192, Math.sin(ang) * dist * 0.72],
+            rot: [0, rnd() * Math.PI * 2, 0],
+          });
+          parts.push(placed(local, p));
+        }
+        for (let f = 0; f < 5; f++) {
+          const ang = rnd() * Math.PI * 2;
+          const dist = 0.05 + rnd() * 0.3;
+          const local = placed(fleckGeo, {
+            pos: [Math.cos(ang) * dist, 0.0188, Math.sin(ang) * dist * 0.74],
+            rot: [0, rnd() * Math.PI, 0],
+          });
+          parts.push(placed(local, p));
+        }
+      });
       return parts;
     }),
-    fatMat,
+    std('fiambreFat', { color: 0xe8c4ae, roughness: 0.55 }),
   );
   group.add(fatMesh);
   group.userData.kind = 'fiambre';
@@ -1346,44 +1883,91 @@ export function createFiambre() {
 /** Wooden tasting board (tabla). */
 export function createTabla(options = {}) {
   const group = new THREE.Group();
-  const board = new THREE.Mesh(cachedGeo('tabla', () => new THREE.BoxGeometry(1.25, 0.09, 0.72)), Materials.woodLight());
-  board.castShadow = true;
-  group.add(board);
-  // Darker plank seams, chamfered end caps, handle and leather loop merge into
-  // one dark-wood detail mesh.
-  const stripGeo = cachedGeo('tablaStrip', () => new THREE.BoxGeometry(1.2, 0.012, 0.026));
-  const capGeo = cachedGeo('tablaCap', () => new THREE.BoxGeometry(0.06, 0.1, 0.74));
-  const handleGeo = cachedGeo('tablaHandle', () => new THREE.CylinderGeometry(0.05, 0.05, 0.4, 10));
+  const handleGeo = cachedGeo('tablaHandle', () => {
+    const g = new THREE.CylinderGeometry(0.047, 0.056, 0.4, 20, 4, false);
+    const uv = g.attributes.uv;
+    // WoodLight grain runs along U; map U along the handle length and keep V
+    // inside one grain band so the handle never shows swirled/stretched grain.
+    for (let i = 0; i < uv.count; i++) {
+      const u = uv.getX(i);
+      const v = uv.getY(i);
+      uv.setXY(i, 0.04 + v * 0.9, 0.04 + u * 0.28);
+    }
+    uv.needsUpdate = true;
+    const out = g.toNonIndexed();
+    g.dispose();
+    return out;
+  });
+  const wood = new THREE.Mesh(
+    mergedGeo('tablaWood', () => {
+      const w = 1.25;
+      const d = 0.72;
+      const bevel = 0.012;
+      const depth = 0.066;
+      const shape = new THREE.Shape();
+      roundedRectPath(shape, -w / 2, -d / 2, w, d, 0.06);
+      const slot = new THREE.Path();
+      roundedRectPath(slot, 0.4 - 0.15, -0.0525, 0.3, 0.105, 0.03);
+      shape.holes.push(slot);
+      const board = new THREE.ExtrudeGeometry(shape, {
+        depth,
+        bevelEnabled: true,
+        bevelThickness: bevel,
+        bevelSize: bevel,
+        bevelSegments: 2,
+        curveSegments: 16,
+        steps: 1,
+      });
+      board.translate(0, 0, -depth / 2);
+      board.rotateX(-Math.PI / 2);
+      return [board, placed(handleGeo, { pos: [0.84, 0, 0], rot: [0, 0, Math.PI / 2] })];
+    }),
+    Materials.woodLight(),
+  );
+  wood.castShadow = true;
+  group.add(wood);
+  // Dark plank seams, chamfered end caps and a smooth collar in one draw call.
+  const stripGeo = cachedGeo('tablaStrip', () => new THREE.BoxGeometry(1.16, 0.01, 0.022));
+  const capGeo = cachedGeo('tablaCap', () => new THREE.BoxGeometry(0.05, 0.088, 0.71));
   const darkWood = new THREE.Mesh(
     mergedGeo('tablaDark', () => [
-      placed(stripGeo, { pos: [0, 0.051, -0.2] }),
-      placed(stripGeo, { pos: [0, 0.051, 0.2] }),
-      placed(capGeo, { pos: [-0.62, 0, 0] }),
-      placed(capGeo, { pos: [0.62, 0, 0] }),
-      placed(handleGeo, { pos: [0.8, 0, 0], rot: [0, 0, Math.PI / 2] }),
-      placed(cachedGeo('tablaStrap', () => new THREE.TorusGeometry(0.075, 0.018, 6, 18)), {
-        pos: [1.04, 0, 0],
+      placed(stripGeo, { pos: [0, 0.046, -0.2] }),
+      placed(stripGeo, { pos: [0, 0.046, 0.2] }),
+      placed(capGeo, { pos: [-0.615, 0, 0] }),
+      placed(capGeo, { pos: [0.615, 0, 0] }),
+      placed(cachedGeo('tablaCollar', () => new THREE.TorusGeometry(0.058, 0.014, 8, 24)), {
+        pos: [0.64, 0, 0],
         rot: [0, Math.PI / 2, 0],
       }),
     ]),
     Materials.woodDark(),
   );
   group.add(darkWood);
-  // Small gold brand plate inlaid on the top face.
-  const plate = new THREE.Mesh(cachedGeo('tablaPlate', () => new THREE.BoxGeometry(0.34, 0.008, 0.1)), Materials.gold());
-  plate.position.set(-0.42, 0.052, 0);
-  group.add(plate);
+  // Bright brass brand plate and smooth hanging ring share one gold draw call.
+  const gold = new THREE.Mesh(
+    mergedGeo('tablaGold', () => [
+      placed(cachedGeo('tablaPlate', () => new RoundedBoxGeometry(0.3, 0.012, 0.1, 1, 0.006)), {
+        pos: [-0.28, 0.051, 0],
+      }),
+      placed(
+        cachedGeo('tablaRing', () => new THREE.TorusGeometry(0.072, 0.016, 12, 36).rotateY(Math.PI / 2).toNonIndexed()),
+        { pos: [1.055, 0, 0] },
+      ),
+    ]),
+    Materials.goldGlow(),
+  );
+  group.add(gold);
   group.userData.kind = 'tabla';
   return group;
 }
 
-/** Aroma: small ceramic tasting cup with golden vapour swirls. */
+/** Aroma: small ceramic tasting cup with translucent rising vapour wisps. */
 export function createAroma(options = {}) {
   const group = new THREE.Group();
-  const cupGeo = cachedGeo('aromaCup', () => lathe([[0, 0], [0.26, 0], [0.3, 0.06], [0.42, 0.34], [0.46, 0.62], [0.4, 0.64], [0.34, 0.36], [0.22, 0.12], [0, 0.1]], 24));
-  const bandGeo = cachedGeo('aromaBand', () => new THREE.TorusGeometry(0.44, 0.035, 6, 22));
-  const lipGeo = cachedGeo('aromaLip', () => new THREE.TorusGeometry(0.405, 0.014, 6, 22));
-  const wineGeo = cachedGeo('aromaWine', () => new THREE.CircleGeometry(0.34, 22));
+  const cupGeo = cachedGeo('aromaCup', () => lathe([[0, 0], [0.26, 0], [0.3, 0.06], [0.42, 0.34], [0.46, 0.62], [0.4, 0.64], [0.34, 0.36], [0.22, 0.12], [0, 0.1]], 28));
+  const bandGeo = cachedGeo('aromaBand', () => new THREE.TorusGeometry(0.44, 0.035, 8, 30));
+  const lipGeo = cachedGeo('aromaLip', () => new THREE.TorusGeometry(0.405, 0.014, 8, 30));
+  const wineGeo = cachedGeo('aromaWine', () => new THREE.CircleGeometry(0.34, 28));
   // Cup, gold bands and wine surface are baked into one vertex-colored mesh.
   const ceramic = new THREE.Mesh(
     mergedGeo('aromaOpaque', () => [
@@ -1396,30 +1980,58 @@ export function createAroma(options = {}) {
   );
   ceramic.castShadow = true;
   group.add(ceramic);
-  const wisps = new THREE.Group();
-  const wispMat = std('aromaWisp', { color: 0xffe2a8, emissive: 0xd6ad62, emissiveIntensity: 0.55, transparent: true, opacity: 0.6, roughness: 0.4 });
+  const wispMat = std('aromaWisp', {
+    color: 0xfff1d2,
+    emissive: 0xf2d49a,
+    emissiveIntensity: 0.32,
+    transparent: true,
+    opacity: 0.32,
+    roughness: 0.95,
+    metalness: 0,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
   const wispMesh = new THREE.Mesh(
     mergedGeo('aromaWisps', () => {
       const parts = [];
+      const bases = [
+        [-0.15, 0.03],
+        [0.01, -0.075],
+        [0.16, 0.045],
+      ];
       for (let i = 0; i < 3; i++) {
-        const geo = cachedGeo(`aromaWisp${i}`, () => {
-          const pts = [];
-          for (let k = 0; k <= 10; k++) {
-            const t = k / 10;
-            pts.push(new THREE.Vector3(Math.sin(t * 5 + i * 2) * 0.14, t * 0.7, Math.cos(t * 4 + i) * 0.08));
-          }
-          return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.028, 5, false);
-        });
-        parts.push(placed(geo, { pos: [(i - 1) * 0.15, 0, 0] }));
+        const [bx, bz] = bases[i];
+        const height = 0.58 + (i % 2) * 0.12;
+        const sway = 0.022 + i * 0.006;
+        const phase = i * 1.7;
+        const pts = [];
+        for (let k = 0; k <= 9; k++) {
+          const t = k / 9;
+          const taper = Math.sin(t * Math.PI);
+          pts.push(
+            new THREE.Vector3(
+              bx + Math.sin(t * Math.PI * 1.35 + phase) * sway * taper,
+              t * height,
+              bz + Math.cos(t * Math.PI * 1.1 + phase) * 0.022 * taper,
+            ),
+          );
+        }
+        const curve = new THREE.CatmullRomCurve3(pts);
+        parts.push(
+          taperedTube(curve, {
+            tubularSegments: 14,
+            radialSegments: 6,
+            radius: (t) => 0.001 + 0.021 * Math.pow(Math.sin(Math.PI * t), 0.85),
+          }),
+        );
       }
       return parts;
     }),
     wispMat,
   );
-  wisps.add(wispMesh);
-  wisps.position.y = 0.36;
-  wisps.name = 'wisps';
-  group.add(wisps);
+  wispMesh.position.y = 0.3;
+  wispMesh.name = 'wisps';
+  group.add(wispMesh);
   group.userData.kind = 'aroma';
   return group;
 }
@@ -1428,10 +2040,10 @@ export function createBarrel(options = {}) {
   const opts = options && typeof options === 'object' ? options : {};
   const { withTop = false } = opts;
   const group = new THREE.Group();
-  const chimeGeo = cachedGeo('barrelChime', () => new THREE.TorusGeometry(0.52, 0.026, 6, 26));
+  const chimeGeo = cachedGeo('barrelChime', () => new THREE.TorusGeometry(0.512, 0.022, 12, 48));
   const body = new THREE.Mesh(
     mergedGeo('barrelBody', () => [
-      placed(cachedGeo('barrel', () => lathe(BARREL_PROFILE, 26)), { pos: [0, -0.8, 0] }),
+      placed(cachedGeo('barrel', () => lathe(BARREL_PROFILE, 48)), { pos: [0, -0.8, 0] }),
       placed(chimeGeo, { pos: [0, -0.79, 0], rot: [Math.PI / 2, 0, 0] }),
       placed(chimeGeo, { pos: [0, 0.79, 0], rot: [Math.PI / 2, 0, 0] }),
     ]),
@@ -1440,7 +2052,7 @@ export function createBarrel(options = {}) {
   body.castShadow = true;
   body.receiveShadow = true;
   group.add(body);
-  const hoopGeo = (r) => cachedGeo(`hoop:${r}`, () => new THREE.TorusGeometry(r, 0.035, 6, 26));
+  const hoopGeo = (r) => cachedGeo(`hoop:${r}`, () => new THREE.TorusGeometry(r, 0.035, 10, 48));
   const hoops = [
     [0.16, 0.665],
     [0.5, 0.742],
@@ -1453,38 +2065,70 @@ export function createBarrel(options = {}) {
     ),
     Materials.iron(),
   );
+  hoopsMesh.castShadow = true;
   group.add(hoopsMesh);
-  // Copper tap on the front face (spout + knob merged into one mesh).
+  // Copper spigot: flange, spout, tip ring and cross-key handle merged into one mesh.
   const tap = new THREE.Mesh(
     mergedGeo('barrelTapMesh', () => [
-      placed(cachedGeo('barrelTap', () => new THREE.CylinderGeometry(0.048, 0.04, 0.24, 12)), { pos: [0, -0.34, 0.72], rot: [Math.PI / 2, 0, 0] }),
-      placed(cachedGeo('barrelTapKnob', () => new THREE.SphereGeometry(0.062, 12, 10)), { pos: [0, -0.34, 0.84] }),
+      placed(cachedGeo('barrelTapFlange', () => new THREE.CylinderGeometry(0.072, 0.078, 0.06, 20)), {
+        pos: [0, -0.46, 0.69],
+        rot: [Math.PI / 2, 0, 0],
+      }),
+      placed(cachedGeo('barrelTapSpout', () => new THREE.CylinderGeometry(0.05, 0.056, 0.26, 20)), {
+        pos: [0, -0.46, 0.85],
+        rot: [Math.PI / 2, 0, 0],
+      }),
+      placed(cachedGeo('barrelTapTip', () => new THREE.TorusGeometry(0.052, 0.012, 8, 24)), {
+        pos: [0, -0.46, 0.98],
+      }),
+      placed(cachedGeo('barrelTapStem', () => new THREE.CylinderGeometry(0.022, 0.026, 0.12, 14)), {
+        pos: [0, -0.35, 0.84],
+      }),
+      placed(cachedGeo('barrelTapHandle', () => new THREE.CylinderGeometry(0.02, 0.02, 0.19, 14)), {
+        pos: [0, -0.295, 0.84],
+        rot: [0, 0, Math.PI / 2],
+      }),
+      placed(cachedGeo('barrelTapKnob', () => new THREE.SphereGeometry(0.028, 12, 9)), {
+        pos: [-0.1, -0.295, 0.84],
+      }),
+      placed(cachedGeo('barrelTapKnob', () => new THREE.SphereGeometry(0.028, 12, 9)), {
+        pos: [0.1, -0.295, 0.84],
+      }),
     ]),
     Materials.copper(),
   );
+  tap.castShadow = true;
   group.add(tap);
   if (withTop) {
-    // Real inset lid with its chime ring and a wooden bung, all in one mesh.
+    // Real inset lid with chime ring, recessed groove and wooden bung.
     const lid = new THREE.Mesh(
       mergedGeo('barrelLid', () => [
-        placed(cachedGeo('barrelLidDisc', () => new THREE.CylinderGeometry(0.5, 0.5, 0.04, 26)), { pos: [0, 0.777, 0] }),
-        placed(cachedGeo('barrelLidInset', () => new THREE.TorusGeometry(0.4, 0.016, 6, 26)), { pos: [0, 0.8, 0], rot: [Math.PI / 2, 0, 0] }),
-        placed(cachedGeo('barrelLidRim', () => new THREE.TorusGeometry(0.51, 0.02, 6, 26)), { pos: [0, 0.8, 0], rot: [Math.PI / 2, 0, 0] }),
-        placed(cachedGeo('bung', () => new THREE.CylinderGeometry(0.075, 0.085, 0.06, 14)), { pos: [0, 0.81, 0] }),
+        placed(cachedGeo('barrelLidDisc', () => new THREE.CylinderGeometry(0.465, 0.465, 0.05, 48)), { pos: [0, 0.765, 0] }),
+        placed(cachedGeo('barrelLidChime', () => new THREE.TorusGeometry(0.492, 0.026, 12, 48)), {
+          pos: [0, 0.785, 0],
+          rot: [Math.PI / 2, 0, 0],
+        }),
+        placed(cachedGeo('barrelLidInset', () => new THREE.TorusGeometry(0.36, 0.014, 8, 40)), {
+          pos: [0, 0.793, 0],
+          rot: [Math.PI / 2, 0, 0],
+        }),
+        placed(cachedGeo('bung', () => new THREE.CylinderGeometry(0.07, 0.082, 0.06, 18)), { pos: [0, 0.805, 0] }),
+        placed(cachedGeo('bungCap', () => new THREE.CylinderGeometry(0.06, 0.07, 0.018, 18)), { pos: [0, 0.835, 0] }),
       ]),
       Materials.woodDark(),
     );
     lid.castShadow = true;
     group.add(lid);
   } else {
-    // Open head: a dark interior lining sits just inside the rim.
+    // Open head: a lit oak interior wall + floor so the barrel reads hollow.
     const interior = new THREE.Mesh(
-      cachedGeo('barrelInterior', () => lathe(BARREL_INTERIOR_PROFILE, 24)),
+      cachedGeo('barrelInterior', () => lathe(BARREL_INTERIOR_PROFILE, 48)),
       std('barrelInterior', {
-        color: 0x2c190f,
-        roughness: 0.94,
+        color: 0xd2b08c,
+        map: tex('barrel'),
+        roughness: 0.86,
         side: THREE.DoubleSide,
-        ...relief('barrel', { normalScale: 0.5, aoIntensity: 0.9, bumpScale: 0.01 }),
+        ...relief('barrel', { normalScale: 0.55, aoIntensity: 0.9, bumpScale: 0.012 }),
       }),
     );
     interior.position.y = -0.8;
@@ -1494,23 +2138,53 @@ export function createBarrel(options = {}) {
   return group;
 }
 
+function corkGeometry() {
+  return cachedGeo('cork', () => {
+    const segments = 24;
+    // Side wall keeps cylindrical UVs while both chamfered caps get planar
+    // disc UVs, so the cork texture reads as end-grain pores instead of
+    // concentric wood rings.
+    const sideProfile = CORK_PROFILE.filter(([r]) => r > 0);
+    const side = lathe(sideProfile, segments);
+    const sidePos = side.attributes.position;
+    const sideUv = side.attributes.uv;
+    const yMin = -0.275;
+    const yMax = 0.275;
+    for (let i = 0; i < sidePos.count; i++) {
+      sideUv.setXY(i, sideUv.getX(i), (sidePos.getY(i) - yMin) / (yMax - yMin));
+    }
+    sideUv.needsUpdate = true;
+    const topCap = new THREE.CircleGeometry(0.18, segments);
+    topCap.rotateX(-Math.PI / 2);
+    topCap.translate(0, yMax, 0);
+    const bottomCap = new THREE.CircleGeometry(0.145, segments);
+    bottomCap.rotateX(Math.PI / 2);
+    bottomCap.translate(0, yMin, 0);
+    for (const cap of [topCap, bottomCap]) {
+      const p = cap.attributes.position;
+      const uv = cap.attributes.uv;
+      for (let i = 0; i < p.count; i++) {
+        // Cork texture repeats twice around the lathe; compensate on the cap
+        // so the pore cells stay square and round.
+        uv.setXY(i, 0.25 + p.getX(i) * 1.125, 0.5 + p.getZ(i) * 2.25);
+      }
+      uv.needsUpdate = true;
+    }
+    // Subtle pressed brand ring on the top face, sharing the cork material.
+    const stamp = new THREE.TorusGeometry(0.105, 0.006, 6, 24);
+    stamp.rotateX(Math.PI / 2);
+    stamp.translate(0, 0.272, 0);
+    const merged = mergeGeometries([side, topCap, bottomCap, stamp], false);
+    for (const part of [side, topCap, bottomCap, stamp]) part.dispose();
+    return merged || side;
+  });
+}
+
 export function createCork(options = {}) {
   const group = new THREE.Group();
-  const mesh = new THREE.Mesh(
-    cachedGeo('cork', () => lathe(CORK_PROFILE, 20)),
-    Materials.cork(),
-  );
+  const mesh = new THREE.Mesh(corkGeometry(), Materials.cork());
   mesh.castShadow = true;
   group.add(mesh);
-  // Branded top face ring + a thin base bevel share one bordo mesh.
-  const rings = new THREE.Mesh(
-    mergedGeo('corkRings', () => [
-      placed(cachedGeo('corkStamp', () => new THREE.TorusGeometry(0.165, 0.012, 6, 20)), { pos: [0, 0.272, 0], rot: [Math.PI / 2, 0, 0] }),
-      placed(cachedGeo('corkBaseRing', () => new THREE.TorusGeometry(0.155, 0.01, 6, 20)), { pos: [0, -0.272, 0], rot: [Math.PI / 2, 0, 0] }),
-    ]),
-    Materials.bordo(),
-  );
-  group.add(rings);
   group.userData.kind = 'cork';
   return group;
 }
@@ -1674,7 +2348,15 @@ export function createCrate(options = {}) {
 
 export function createLabel(options = {}) {
   const group = new THREE.Group();
-  // Paper card, gold foil backing and bordo wax seal tint into one mesh.
+  // Seal sits in the lower-right corner clear of the vintage row and carries
+  // its own embossed relief; its parts sample one clean paper patch so the
+  // wax never shows label typography smeared across its UVs.
+  const sealX = 0.35;
+  const sealY = -0.475;
+  const sealPaperU = 48 / 256;
+  const sealPaperV = 1 - 48 / 256;
+  const paperUv = (geo) => constantUv(geo, sealPaperU, sealPaperV);
+  // Paper card, gold foil backing and embossed wax seal tint into one mesh.
   const card = new THREE.Mesh(
     mergedGeo('labelCardMesh', () => [
       tinted(placed(cachedGeo('labelCard', () => new THREE.BoxGeometry(0.95, 1.2, 0.06))), 0xffffff),
@@ -1683,11 +2365,32 @@ export function createLabel(options = {}) {
         0xe0a93f,
       ),
       tinted(
-        placed(cachedGeo('labelSeal', () => new THREE.CylinderGeometry(0.085, 0.095, 0.03, 18)), {
-          pos: [0.32, -0.42, 0.038],
-          rot: [Math.PI / 2, 0, 0],
-        }),
-        0x690d24,
+        placed(
+          paperUv(cachedGeo('labelSeal', () => new THREE.CylinderGeometry(0.088, 0.094, 0.03, 22))),
+          { pos: [sealX, sealY, 0.043], rot: [Math.PI / 2, 0, 0] },
+        ),
+        0x5c0a1f,
+      ),
+      tinted(
+        placed(
+          paperUv(cachedGeo('labelSealRim', () => new THREE.TorusGeometry(0.076, 0.008, 6, 24))),
+          { pos: [sealX, sealY, 0.058] },
+        ),
+        0x8f1530,
+      ),
+      tinted(
+        placed(
+          paperUv(cachedGeo('labelSealInner', () => new THREE.TorusGeometry(0.046, 0.0055, 6, 20))),
+          { pos: [sealX, sealY, 0.059] },
+        ),
+        0xa82243,
+      ),
+      tinted(
+        placed(
+          paperUv(cachedGeo('labelSealEmblem', () => new THREE.BoxGeometry(0.036, 0.036, 0.014))),
+          { pos: [sealX, sealY, 0.061], rot: [0, 0, Math.PI / 4] },
+        ),
+        0xc44a64,
       ),
     ]),
     std('labelCard:labelReserva', { map: tex('labelReserva'), roughness: 0.52, vertexColors: true }),
@@ -2058,6 +2761,7 @@ export const WINE_OBJECT_KINDS = [
   'grapes-torrontes',
   'barrel',
   'cork',
+  'cork-gold',
   'label',
   'aroma',
   'queso',
@@ -2077,6 +2781,7 @@ export const WINE_OBJECT_LABELS = {
   'grapes-torrontes': 'Torrontés',
   'barrel': 'Barrica de roble',
   'cork': 'Corcho',
+  'cork-gold': 'Corcho dorado',
   'label': 'Etiqueta',
   'aroma': 'Aromas',
   'queso': 'Queso',
