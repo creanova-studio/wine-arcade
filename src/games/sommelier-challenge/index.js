@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { gsap } from 'gsap';
-import { createWineObject, createGlowSprite, tex, Materials } from '../../objects/models.js';
+import { createWineObject, createGlowSprite, tex } from '../../objects/models.js';
 import { ParticleSystem } from '../../effects/ParticleSystem.js';
 import { clamp, mulberry32 } from '../../core/utils.js';
 import {
@@ -26,10 +26,15 @@ const CARD_OBJECT_DEPTH = 0.16;
 const CARD_OBJECT_SCALE = 0.66;
 const HIT_TOLERANCE = 0.12;
 const BACKDROP_Z = -5;
+const FAR_BACKDROP_Z = -7.8;
+const DUSK_Z = -3.4;
 const TABLE_Z = -1.1;
 const BULB_Z = -2.4;
-const BULBS = 26;
-const DUST_COUNT = 40;
+const BULBS = 32;
+const WIRE_SEGMENTS = 20;
+const DUST_COUNT = 48;
+const BOKEH_COUNT = 12;
+const TABLE_PLANK_COUNT = 6;
 const MATCH_BURST = 22;
 const PARTICLE_COLORS = [0xf2d28e, 0xf7efe1, 0x90143b];
 const CELEBRATION_COLORS = [0xf2d28e, 0xf7efe1, 0xd6ad62, 0xa8325a, 0x90143b];
@@ -128,6 +133,19 @@ const STYLES = `
 }
 `;
 
+/** Small deterministic gradient canvas texture (tracked and disposed by the scene). */
+function gradientTexture(width, height, paint) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const g2d = canvas.getContext('2d');
+  if (g2d) paint(g2d, width, height);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.needsUpdate = true;
+  return texture;
+}
+
 export default {
   hud: { timer: 'countup', lives: 0, combo: false, extra: PICK_HINT, accent: '#B06A8E' },
 
@@ -175,7 +193,7 @@ export default {
     keyLight.shadow.bias = -0.002;
     scene.add(hemi, ambient, magentaLight, goldLight, keyLight, keyLight.target);
 
-    // ---- Backdrop: darkened vineyard poster at z = -5 --------------------
+    // ---- Backdrop: layered dusk feria behind the vineyard mural ----------
     const backdropGeo = new THREE.PlaneGeometry(1, 1);
     const backdropMat = new THREE.MeshBasicMaterial({
       map: tex('vineyard'),
@@ -183,16 +201,65 @@ export default {
       depthWrite: false,
       toneMapped: true,
     });
-    track(backdropGeo, backdropMat);
+    const farBackdropMat = new THREE.MeshBasicMaterial({
+      map: tex('feria'),
+      color: 0x7b5856,
+      depthWrite: false,
+      toneMapped: true,
+    });
+    track(backdropGeo, backdropMat, farBackdropMat);
     const backdrop = new THREE.Mesh(backdropGeo, backdropMat);
     backdrop.position.z = BACKDROP_Z;
     backdrop.renderOrder = -10;
-    scene.add(backdrop);
+    const farBackdrop = new THREE.Mesh(backdropGeo, farBackdropMat);
+    farBackdrop.position.z = FAR_BACKDROP_Z;
+    farBackdrop.renderOrder = -12;
+    scene.add(farBackdrop, backdrop);
 
-    // ---- Wood table plane behind the card grid ---------------------------
+    // Warm dusk haze band rising off the table edge, behind the bulbs.
+    const duskTex = gradientTexture(64, 256, (g2d, w, h) => {
+      const grad = g2d.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, 'rgba(58,18,44,0)');
+      grad.addColorStop(0.42, 'rgba(134,44,72,0.26)');
+      grad.addColorStop(0.74, 'rgba(198,104,66,0.46)');
+      grad.addColorStop(1, 'rgba(244,168,92,0.56)');
+      g2d.fillStyle = grad;
+      g2d.fillRect(0, 0, w, h);
+    });
+    const duskGeo = new THREE.PlaneGeometry(1, 1);
+    const duskMat = new THREE.MeshBasicMaterial({
+      map: duskTex,
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      toneMapped: false,
+      fog: false,
+    });
+    track(duskGeo, duskMat, duskTex);
+    const duskBand = new THREE.Mesh(duskGeo, duskMat);
+    duskBand.position.z = DUSK_Z;
+    duskBand.renderOrder = -8;
+    scene.add(duskBand);
+
+    // Atmospheric haze only touches the far backdrop planes (cards sit closer).
+    scene.fog = new THREE.Fog(0x3a1820, 18, 46);
+
+    // ---- Lit wood table plane behind the card grid -----------------------
     const tableGeo = new THREE.PlaneGeometry(1, 1);
-    track(tableGeo);
-    const table = new THREE.Mesh(tableGeo, Materials.woodDark());
+    const tableUv = tableGeo.attributes.uv;
+    for (let i = 0; i < tableUv.count; i++) {
+      tableUv.setXY(i, tableUv.getX(i) * 2.3, tableUv.getY(i) * 3.5);
+    }
+    tableUv.needsUpdate = true;
+    const tableMat = new THREE.MeshStandardMaterial({
+      map: tex('woodDark'),
+      color: 0xc89b76,
+      roughness: 0.56,
+      metalness: 0.08,
+    });
+    track(tableGeo, tableMat);
+    const table = new THREE.Mesh(tableGeo, tableMat);
     table.position.z = TABLE_Z;
     table.receiveShadow = shadowsOn;
     scene.add(table);
@@ -206,38 +273,119 @@ export default {
       metalness: 0.12,
     });
     const dressGoldMat = new THREE.MeshStandardMaterial({
-      color: 0xb88945,
-      emissive: 0x241407,
-      emissiveIntensity: 0.35,
-      roughness: 0.38,
-      metalness: 0.62,
+      color: 0xbd8f4c,
+      emissive: 0x2c1809,
+      emissiveIntensity: 0.42,
+      roughness: 0.36,
+      metalness: 0.64,
+    });
+    const plankMat = new THREE.MeshStandardMaterial({
+      color: 0x1e0b12,
+      roughness: 0.84,
+      metalness: 0.04,
     });
     const dressStudGeo = new THREE.SphereGeometry(0.5, 10, 8);
-    track(dressGeo, dressWoodMat, dressGoldMat, dressStudGeo);
+    track(dressGeo, dressWoodMat, dressGoldMat, plankMat, dressStudGeo);
     const tableRails = new THREE.InstancedMesh(dressGeo, dressWoodMat, 4);
-    const tableInlays = new THREE.InstancedMesh(dressGeo, dressGoldMat, 4);
+    const tableInlays = new THREE.InstancedMesh(dressGeo, dressGoldMat, 8);
     const tableStuds = new THREE.InstancedMesh(dressStudGeo, dressGoldMat, 4);
+    const tablePlanks = new THREE.InstancedMesh(dressGeo, plankMat, TABLE_PLANK_COUNT);
     tableRails.frustumCulled = false;
     tableInlays.frustumCulled = false;
     tableStuds.frustumCulled = false;
-    tableDress.add(tableRails, tableInlays, tableStuds);
+    tablePlanks.frustumCulled = false;
+    tableDress.add(tableRails, tableInlays, tableStuds, tablePlanks);
     scene.add(tableDress);
+
+    // Warm lamp wash under the string lights, spilling onto the top rail.
+    const lampTex = gradientTexture(128, 128, (g2d, w, h) => {
+      const grad = g2d.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, w / 2);
+      grad.addColorStop(0, 'rgba(255,214,150,0.85)');
+      grad.addColorStop(0.45, 'rgba(236,158,92,0.4)');
+      grad.addColorStop(1, 'rgba(180,80,60,0)');
+      g2d.fillStyle = grad;
+      g2d.fillRect(0, 0, w, h);
+    });
+    const lampGeo = new THREE.PlaneGeometry(1, 1);
+    const lampMat = new THREE.MeshBasicMaterial({
+      map: lampTex,
+      transparent: true,
+      opacity: 0.46,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      toneMapped: false,
+      fog: false,
+    });
+    track(lampGeo, lampMat, lampTex);
+    const tableLamp = new THREE.Mesh(lampGeo, lampMat);
+    tableLamp.position.z = TABLE_Z + 0.75;
+    tableLamp.renderOrder = -1;
+    scene.add(tableLamp);
+
+    // Soft dark scrim behind the grid so card faces stay clearly legible.
+    const scrimTex = gradientTexture(128, 128, (g2d, w, h) => {
+      const grad = g2d.createRadialGradient(w / 2, h / 2, w * 0.05, w / 2, h / 2, w * 0.5);
+      grad.addColorStop(0, 'rgba(12,6,14,0.72)');
+      grad.addColorStop(0.62, 'rgba(12,6,14,0.58)');
+      grad.addColorStop(1, 'rgba(12,6,14,0)');
+      g2d.fillStyle = grad;
+      g2d.fillRect(0, 0, w, h);
+    });
+    const scrimGeo = new THREE.PlaneGeometry(1, 1);
+    const scrimMat = new THREE.MeshBasicMaterial({
+      map: scrimTex,
+      transparent: true,
+      opacity: 0.44,
+      depthWrite: false,
+      toneMapped: false,
+      fog: false,
+    });
+    track(scrimGeo, scrimMat, scrimTex);
+    const gridScrim = new THREE.Mesh(scrimGeo, scrimMat);
+    gridScrim.position.z = TABLE_Z + 0.56;
+    gridScrim.renderOrder = -2;
+    scene.add(gridScrim);
 
     // ---- String lights along two sagging rows near the top --------------
     const bulbGeo = new THREE.SphereGeometry(0.075, 8, 6);
     const bulbMat = new THREE.MeshStandardMaterial({
-      color: 0xffe6b0,
-      emissive: 0xd6ad62,
+      color: 0xffe8bc,
+      emissive: 0xffc873,
       emissiveIntensity: 1.35,
       roughness: 0.4,
       metalness: 0.1,
     });
-    track(bulbGeo, bulbMat);
+    const haloPositions = new Float32Array(BULBS * 3);
+    const bulbHaloGeo = new THREE.BufferGeometry();
+    bulbHaloGeo.setAttribute('position', new THREE.BufferAttribute(haloPositions, 3));
+    const bulbHaloMat = new THREE.PointsMaterial({
+      size: 0.82,
+      map: tex('glow'),
+      color: 0xffd58f,
+      transparent: true,
+      opacity: 0.36,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      sizeAttenuation: true,
+      toneMapped: false,
+      fog: false,
+    });
+    const wireGeo = new THREE.BufferGeometry();
+    wireGeo.setAttribute(
+      'position',
+      new THREE.BufferAttribute(new Float32Array(WIRE_SEGMENTS * 4 * 3), 3),
+    );
+    const wireMat = new THREE.LineBasicMaterial({ color: 0x35161c, transparent: true, opacity: 0.72 });
+    track(bulbGeo, bulbMat, bulbHaloGeo, bulbHaloMat, wireGeo, wireMat);
     const bulbs = new THREE.InstancedMesh(bulbGeo, bulbMat, BULBS);
     bulbs.frustumCulled = false;
-    scene.add(bulbs);
+    const bulbHalos = new THREE.Points(bulbHaloGeo, bulbHaloMat);
+    bulbHalos.frustumCulled = false;
+    const wireLines = new THREE.LineSegments(wireGeo, wireMat);
+    wireLines.frustumCulled = false;
+    scene.add(bulbs, bulbHalos, wireLines);
 
-    // ---- Floating dust motes --------------------------------------------
+    // ---- Floating dust motes and out-of-focus bokeh ---------------------
     const dustCount = DUST_COUNT;
     const dustPositions = new Float32Array(dustCount * 3);
     const dustBase = new Float32Array(dustCount * 3);
@@ -245,11 +393,11 @@ export default {
     const dustGeo = new THREE.BufferGeometry();
     dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
     const dustMat = new THREE.PointsMaterial({
-      size: 0.11,
+      size: 0.13,
       map: tex('glow'),
       color: 0xffe0b0,
       transparent: true,
-      opacity: 0.55,
+      opacity: 0.58,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       sizeAttenuation: true,
@@ -260,6 +408,54 @@ export default {
     dust.frustumCulled = false;
     scene.add(dust);
     for (let i = 0; i < dustCount; i++) dustPhase[i] = i * 1.37;
+
+    const bokehCount = BOKEH_COUNT;
+    const bokehPositions = new Float32Array(bokehCount * 3);
+    const bokehBase = new Float32Array(bokehCount * 3);
+    const bokehPhase = new Float32Array(bokehCount);
+    const bokehGeo = new THREE.BufferGeometry();
+    bokehGeo.setAttribute('position', new THREE.BufferAttribute(bokehPositions, 3));
+    const bokehMat = new THREE.PointsMaterial({
+      size: 1.15,
+      map: tex('glow'),
+      color: 0xffc17a,
+      transparent: true,
+      opacity: 0.16,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      sizeAttenuation: true,
+      toneMapped: false,
+      fog: false,
+    });
+    track(bokehGeo, bokehMat);
+    const bokeh = new THREE.Points(bokehGeo, bokehMat);
+    bokeh.frustumCulled = false;
+    scene.add(bokeh);
+    for (let i = 0; i < bokehCount; i++) bokehPhase[i] = i * 2.11;
+
+    // ---- Screen vignette focuses the grid and deepens the corners --------
+    const vignetteTex = gradientTexture(128, 128, (g2d, w, h) => {
+      const grad = g2d.createRadialGradient(w / 2, h / 2, w * 0.26, w / 2, h / 2, w * 0.72);
+      grad.addColorStop(0, 'rgba(14,7,16,0)');
+      grad.addColorStop(0.66, 'rgba(14,7,16,0.16)');
+      grad.addColorStop(1, 'rgba(14,7,16,0.72)');
+      g2d.fillStyle = grad;
+      g2d.fillRect(0, 0, w, h);
+    });
+    const vignetteGeo = new THREE.PlaneGeometry(1, 1);
+    const vignetteMat = new THREE.MeshBasicMaterial({
+      map: vignetteTex,
+      transparent: true,
+      depthWrite: false,
+      depthTest: false,
+      toneMapped: false,
+      fog: false,
+    });
+    track(vignetteGeo, vignetteMat, vignetteTex);
+    const vignette = new THREE.Mesh(vignetteGeo, vignetteMat);
+    vignette.position.z = 6;
+    vignette.renderOrder = 20;
+    scene.add(vignette);
 
     // ---- Particles -------------------------------------------------------
     const particles = new ParticleSystem({
@@ -367,22 +563,44 @@ export default {
     function layoutBulbs(bounds) {
       const rows = 2;
       const perRow = Math.ceil(BULBS / rows);
+      const rowDefs = [
+        { baseY: bounds.top - 0.4, sag: 0.32, z: BULB_Z },
+        { baseY: bounds.top - 0.88, sag: 0.4, z: BULB_Z + 0.2 },
+      ];
+      const wireArr = wireGeo.attributes.position.array;
+      let w = 0;
       let idx = 0;
       for (let r = 0; r < rows; r++) {
-        const baseY = bounds.top - 0.5 - r * 0.55;
-        const sag = 0.4 + r * 0.14;
+        const def = rowDefs[r];
         for (let i = 0; i < perRow && idx < BULBS; i++, idx++) {
           const t = perRow > 1 ? i / (perRow - 1) : 0.5;
           const x = bounds.left + 0.3 + t * (bounds.width - 0.6);
-          const y = baseY - Math.sin(t * Math.PI) * sag;
-          _dummy.position.set(x, y, BULB_Z + r * 0.2);
+          const y = def.baseY - Math.sin(t * Math.PI) * def.sag;
+          _dummy.position.set(x, y, def.z);
           _dummy.rotation.set(0, 0, 0);
-          _dummy.scale.setScalar(1);
+          _dummy.scale.setScalar(0.86 + ((idx * 5) % 7) * 0.035);
           _dummy.updateMatrix();
           bulbs.setMatrixAt(idx, _dummy.matrix);
+          const h = idx * 3;
+          haloPositions[h] = x;
+          haloPositions[h + 1] = y;
+          haloPositions[h + 2] = def.z + 0.06;
+        }
+        // Catenary wire sits just above the bulbs of its row.
+        for (let s = 0; s < WIRE_SEGMENTS; s++) {
+          for (let k = 0; k < 2; k++) {
+            const t = (s + k) / WIRE_SEGMENTS;
+            const x = bounds.left + 0.08 + t * (bounds.width - 0.16);
+            const y = def.baseY - Math.sin(t * Math.PI) * def.sag + 0.075;
+            wireArr[w++] = x;
+            wireArr[w++] = y;
+            wireArr[w++] = def.z + 0.02;
+          }
         }
       }
       bulbs.instanceMatrix.needsUpdate = true;
+      bulbHaloGeo.attributes.position.needsUpdate = true;
+      wireGeo.attributes.position.needsUpdate = true;
     }
 
     function layoutDust(bounds) {
@@ -397,6 +615,20 @@ export default {
         dustPositions[p + 2] = dustBase[p + 2];
       }
       dustGeo.attributes.position.needsUpdate = true;
+    }
+
+    function layoutBokeh(bounds) {
+      const seed = mulberry32(9021);
+      for (let i = 0; i < bokehCount; i++) {
+        const p = i * 3;
+        bokehBase[p] = bounds.left + seed() * bounds.width;
+        bokehBase[p + 1] = bounds.bottom + seed() * bounds.height;
+        bokehBase[p + 2] = TABLE_Z + 0.12 + seed() * 0.72;
+        bokehPositions[p] = bokehBase[p];
+        bokehPositions[p + 1] = bokehBase[p + 1];
+        bokehPositions[p + 2] = bokehBase[p + 2];
+      }
+      bokehGeo.attributes.position.needsUpdate = true;
     }
 
     function layoutTableDress() {
@@ -426,6 +658,32 @@ export default {
       setPart(tableInlays, 2, 0, -height / 2 + rail * 0.72, width - rail * 2, inlay, goldDepth, goldOffset);
       setPart(tableInlays, 3, 0, height / 2 - rail * 0.72, width - rail * 2, inlay, goldDepth, goldOffset);
 
+      // Outer brass trim hugging the timber rail edge.
+      const trim = Math.max(0.012, rail * 0.1);
+      const trimPos = rail * 0.28;
+      setPart(tableInlays, 4, -width / 2 + trimPos, 0, trim, height - trimPos * 2, goldDepth, goldOffset);
+      setPart(tableInlays, 5, width / 2 - trimPos, 0, trim, height - trimPos * 2, goldDepth, goldOffset);
+      setPart(tableInlays, 6, 0, -height / 2 + trimPos, width - trimPos * 2, trim, goldDepth, goldOffset);
+      setPart(tableInlays, 7, 0, height / 2 - trimPos, width - trimPos * 2, trim, goldDepth, goldOffset);
+
+      // Timber plank seams reading across the lit tabletop.
+      const seamInset = rail * 1.7;
+      const seamSpan = height - seamInset * 2;
+      const seamThickness = Math.max(0.024, rail * 0.16);
+      for (let i = 0; i < TABLE_PLANK_COUNT; i++) {
+        const t = (i + 1) / (TABLE_PLANK_COUNT + 1);
+        setPart(
+          tablePlanks,
+          i,
+          0,
+          -height / 2 + seamInset + seamSpan * t,
+          width - rail * 2.8,
+          seamThickness,
+          0.02,
+          0.02,
+        );
+      }
+
       const studOffsetX = width / 2 - rail / 2;
       const studOffsetY = height / 2 - rail / 2;
       const studSize = rail * 0.55;
@@ -441,19 +699,45 @@ export default {
       tableRails.instanceMatrix.needsUpdate = true;
       tableInlays.instanceMatrix.needsUpdate = true;
       tableStuds.instanceMatrix.needsUpdate = true;
+      tablePlanks.instanceMatrix.needsUpdate = true;
     }
 
     function applyLayout() {
       const bounds = ctx.bounds(CARD_Z);
 
-      // Backdrop covers the full frustum at its depth.
+      // Backdrop layers cover the frustum at their own depths.
+      const tanHalf = Math.tan((camera.fov * Math.PI) / 360);
       const dist = camera.position.z - BACKDROP_Z;
-      const visH = 2 * dist * Math.tan((camera.fov * Math.PI) / 360);
+      const visH = 2 * dist * tanHalf;
       const visW = visH * camera.aspect;
-      backdrop.scale.set(visW * 1.08, visH * 1.08, 1);
+      backdrop.scale.set(visW * 0.95, visH * 0.95, 1);
+      const farDist = camera.position.z - FAR_BACKDROP_Z;
+      const farH = 2 * farDist * tanHalf;
+      const farW = farH * camera.aspect;
+      farBackdrop.scale.set(farW * 1.06, farH * 1.06, 1);
+      const duskVisW = 2 * (camera.position.z - DUSK_Z) * tanHalf * camera.aspect;
 
       table.position.set(bounds.cx, bounds.cy - 0.25, TABLE_Z);
       table.scale.set(bounds.width * 0.92, bounds.height * 0.82, 1);
+      const tableTop = table.position.y + table.scale.y / 2;
+
+      // Dusk haze band floating above the table edge, behind the bulb rows.
+      const duskH = Math.max(1.6, (bounds.top - tableTop) * 2.1);
+      duskBand.position.set(bounds.cx, tableTop + duskH * 0.42, DUSK_Z);
+      duskBand.scale.set(duskVisW * 1.1, duskH, 1);
+
+      // Warm lamp pool spilling from the string lights onto the top rail.
+      tableLamp.position.set(bounds.cx, tableTop - 0.38, TABLE_Z + 0.75);
+      tableLamp.scale.set(table.scale.x * 0.98, Math.max(1.6, table.scale.y * 0.2), 1);
+
+      // Dark scrim centred on the playfield keeps the card grid legible.
+      gridScrim.position.set(bounds.cx, bounds.cy - 0.25, TABLE_Z + 0.56);
+      gridScrim.scale.set(bounds.width * 1.36, bounds.height * 1.06, 1);
+
+      const vigDist = camera.position.z - 6;
+      const vigH = 2 * vigDist * tanHalf;
+      vignette.scale.set(vigH * camera.aspect * 1.02, vigH * 1.02, 1);
+
       layoutTableDress();
 
       magentaLight.position.set(bounds.left + 0.5, bounds.top - 3.4, 6.5);
@@ -461,6 +745,7 @@ export default {
 
       layoutBulbs(bounds);
       layoutDust(bounds);
+      layoutBokeh(bounds);
 
       if (!level || !cards.length) return;
       layout = gridLayout(bounds, level.cols, level.rows, GRID_INSETS);
@@ -813,8 +1098,11 @@ export default {
 
       updateCards(step, elapsed);
 
-      // Bulbs flicker softly, dust drifts without wrapping or allocating.
+      // Bulbs flicker softly, dust and bokeh drift without wrapping or allocating.
       bulbMat.emissiveIntensity = 1.28 + Math.sin(elapsed * 1.5) * 0.22;
+      bulbHaloMat.opacity = 0.36 + Math.sin(elapsed * 1.5) * 0.06;
+      lampMat.opacity = 0.46 + Math.sin(elapsed * 0.9) * 0.05;
+      duskMat.opacity = 0.55 + Math.sin(elapsed * 0.42) * 0.05;
       for (let i = 0; i < dustCount; i++) {
         const p = i * 3;
         const ph = dustPhase[i];
@@ -823,6 +1111,13 @@ export default {
         dustPositions[p + 2] = dustBase[p + 2] + Math.sin(elapsed * 0.18 + ph * 0.6) * 0.25;
       }
       dustGeo.attributes.position.needsUpdate = true;
+      for (let i = 0; i < bokehCount; i++) {
+        const p = i * 3;
+        const ph = bokehPhase[i];
+        bokehPositions[p] = bokehBase[p] + Math.sin(elapsed * 0.16 + ph) * 0.3;
+        bokehPositions[p + 1] = bokehBase[p + 1] + Math.sin(elapsed * 0.11 + ph * 1.4) * 0.42;
+      }
+      bokehGeo.attributes.position.needsUpdate = true;
 
       particles.update(step);
     }
@@ -842,6 +1137,7 @@ export default {
       }
       if (settings && Number.isFinite(settings.particles)) particles.qualityScale = settings.particles;
       dust.visible = (settings?.particles ?? 1) > 0.4;
+      bokeh.visible = dust.visible;
     }
 
     function dispose() {
