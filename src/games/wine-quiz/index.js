@@ -6,6 +6,7 @@ import {
   createWineObject,
   createBottle,
   createGlowSprite,
+  createLantern,
 } from '../../objects/models.js';
 import { ParticleSystem } from '../../effects/ParticleSystem.js';
 import { clamp, rand, mulberry32 } from '../../core/utils.js';
@@ -45,6 +46,9 @@ const ANSWER_LETTERS = ['A', 'B', 'C', 'D'];
 const EMBLEM_Y = 4.35;
 const SHOWCASE_Y = 3.0;
 const SHOWCASE_FIT = 2.4;
+const SHOWCASE_RADIUS_FIT = 1.26;
+const SHOWCASE_SURFACE_Y = -1.15;
+const SHOWCASE_SEAT_Y = SHOWCASE_SURFACE_Y + 0.012;
 
 const HUD_SPEC = { timer: 'countdown', lives: 0, combo: true, extra: 'Racha 0', accent: '#E0A458' };
 
@@ -129,7 +133,8 @@ export default {
     // Scene, camera, lights: warm bodega / festival backdrop
     // -----------------------------------------------------------------------
     const scene = new THREE.Scene();
-    scene.fog = new THREE.Fog(0x1c0710, 18, 42);
+    scene.background = new THREE.Color(0x16060f);
+    scene.fog = new THREE.Fog(0x280b17, 15, 44);
 
     const camera = new THREE.PerspectiveCamera(
       45,
@@ -148,41 +153,205 @@ export default {
       return res;
     };
 
-    // Darkened festival backdrop plane (shared procedural texture).
-    const bgGeo = own(new THREE.PlaneGeometry(26, 42));
+    // -----------------------------------------------------------------------
+    // Layered feria / bodega backdrop: twilight sky, fairground strip, haze
+    // -----------------------------------------------------------------------
+    const bgGeo = own(new THREE.PlaneGeometry(50, 50));
     const bgMat = own(
       new THREE.MeshBasicMaterial({
         map: tex('feria'),
-        color: 0x7a4152,
+        color: 0x7a3a52,
         depthWrite: false,
-        fog: false,
+        fog: true,
       }),
     );
     const backdrop = new THREE.Mesh(bgGeo, bgMat);
-    backdrop.position.set(0, 0, -6);
-    backdrop.renderOrder = -10;
+    backdrop.position.set(0, -5.5, -10.5);
+    backdrop.renderOrder = -12;
     scene.add(backdrop);
 
-    // Wooden bodega floor.
-    const floorGeo = own(new THREE.PlaneGeometry(26, 28));
+    // Mid-layer feria panorama: transparent alpha strip over the far twilight.
+    const feriaTex = tex('menuFeria');
+    const feriaAspect =
+      feriaTex?.image?.width && feriaTex?.image?.height
+        ? feriaTex.image.width / feriaTex.image.height
+        : 2048 / 768;
+    const feriaW = 26;
+    const feriaGeo = own(new THREE.PlaneGeometry(feriaW, feriaW / feriaAspect));
+    const feriaMat = own(
+      new THREE.MeshBasicMaterial({
+        map: feriaTex,
+        color: 0xd8aab8,
+        transparent: true,
+        opacity: 0.92,
+        depthWrite: false,
+        fog: true,
+      }),
+    );
+    const feriaStrip = new THREE.Mesh(feriaGeo, feriaMat);
+    feriaStrip.position.set(0, -2.45, -7.8);
+    feriaStrip.renderOrder = -11;
+    scene.add(feriaStrip);
+
+    // Warm atmospheric glow sprites layered between backdrop and set.
+    function addGlow(color, size, x, y, z, opacity) {
+      const sprite = createGlowSprite(color, size);
+      sprite.position.set(x, y, z);
+      sprite.material.opacity = opacity;
+      own(sprite.material);
+      scene.add(sprite);
+      return sprite;
+    }
+    const canopyGlow = addGlow(0xff8a4c, 15, 0, 4.8, -8.4, 0.15);
+    addGlow(0xffb060, 7, -3.1, 3.3, -5.4, 0.16);
+    addGlow(0xffc070, 7, 3.1, 3.3, -5.4, 0.14);
+    addGlow(0xff7a45, 14, 0, -3.6, -7.2, 0.1);
+
+    // Dark oak bodega frame: side posts and a lintel framing the HUD.
+    const unitBoxGeo = own(new THREE.BoxGeometry(1, 1, 1));
+    const frameMat = own(
+      new THREE.MeshStandardMaterial({
+        map: tex('woodDark'),
+        color: 0xb88268,
+        roughness: 0.58,
+        metalness: 0.1,
+      }),
+    );
+    const goldMat = own(
+      new THREE.MeshStandardMaterial({
+        color: 0xe6b455,
+        roughness: 0.26,
+        metalness: 0.86,
+        emissive: 0x6a3a0e,
+        emissiveIntensity: 0.36,
+        envMapIntensity: 1.3,
+        side: THREE.DoubleSide,
+      }),
+    );
+    function addBox(mat, sx, sy, sz, x, y, z) {
+      const mesh = new THREE.Mesh(unitBoxGeo, mat);
+      mesh.scale.set(sx, sy, sz);
+      mesh.position.set(x, y, z);
+      scene.add(mesh);
+      return mesh;
+    }
+    addBox(frameMat, 0.34, 13.4, 0.36, -3.95, 0.1, -2.9);
+    addBox(frameMat, 0.34, 13.4, 0.36, 3.95, 0.1, -2.9);
+    addBox(frameMat, 8.6, 0.4, 0.44, 0, 5.55, -2.9);
+    addBox(goldMat, 8.0, 0.045, 0.05, 0, 5.33, -2.66);
+
+    // Sagging feria bulb string under the lintel.
+    const stringPts = [];
+    for (let i = 0; i <= 24; i++) {
+      const t = i / 24;
+      stringPts.push(
+        new THREE.Vector3(-3.45 + 6.9 * t, 5.36 - Math.sin(Math.PI * t) * 0.38, -2.62),
+      );
+    }
+    const wireGeo = own(new THREE.BufferGeometry().setFromPoints(stringPts));
+    const wireMat = own(
+      new THREE.LineBasicMaterial({ color: 0x1b0810, transparent: true, opacity: 0.85 }),
+    );
+    scene.add(new THREE.Line(wireGeo, wireMat));
+
+    const bulbCount = 7;
+    const bulbGeo = own(new THREE.SphereGeometry(0.055, 10, 8));
+    const bulbMat = own(new THREE.MeshBasicMaterial({ color: 0xffe2a6, toneMapped: false }));
+    const bulbs = new THREE.InstancedMesh(bulbGeo, bulbMat, bulbCount);
+    const bulbGlows = [];
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < bulbCount; i++) {
+      const t = (i + 1) / (bulbCount + 1);
+      const bx = -3.45 + 6.9 * t;
+      const by = 5.32 - Math.sin(Math.PI * t) * 0.38;
+      dummy.position.set(bx, by, -2.58);
+      dummy.updateMatrix();
+      bulbs.setMatrixAt(i, dummy.matrix);
+      const glow = createGlowSprite(i % 2 === 0 ? 0xffd27a : 0xffb45e, 0.72 + (i % 3) * 0.08);
+      glow.position.set(bx, by - 0.02, -2.6);
+      glow.material.opacity = 0.48;
+      own(glow.material);
+      scene.add(glow);
+      bulbGlows.push(glow);
+    }
+    bulbs.instanceMatrix.needsUpdate = true;
+    scene.add(bulbs);
+
+    // Paired warm lanterns flanking the showcase window (shared model).
+    const lanternHalos = [];
+    for (const side of [-1, 1]) {
+      const lx = side * 2.62;
+      const lantern = createLantern();
+      lantern.scale.setScalar(1.2);
+      lantern.position.set(lx, 4.58, -2.55);
+      scene.add(lantern);
+      addBox(frameMat, 0.035, 0.18, 0.035, lx, 5.34, -2.55);
+      const halo = createGlowSprite(0xffc06a, 2.0);
+      halo.position.set(lx, 4.58, -2.65);
+      halo.material.opacity = 0.5;
+      own(halo.material);
+      scene.add(halo);
+      lanternHalos.push(halo);
+    }
+
+    // Polished bodega floor with a bordeaux-and-gold runner and warm light pool.
+    const floorTex = own(tex('wood').clone());
+    floorTex.wrapS = THREE.RepeatWrapping;
+    floorTex.wrapT = THREE.RepeatWrapping;
+    floorTex.repeat.set(4, 4);
+    floorTex.needsUpdate = true;
+    const floorGeo = own(new THREE.PlaneGeometry(34, 34));
     const floorMat = own(
       new THREE.MeshStandardMaterial({
-        map: tex('wood'),
-        color: 0x8a6148,
-        roughness: 0.78,
-        metalness: 0.04,
+        map: floorTex,
+        color: 0x946349,
+        roughness: 0.44,
+        metalness: 0.12,
+        envMapIntensity: 1.15,
       }),
     );
     const floor = new THREE.Mesh(floorGeo, floorMat);
     floor.rotation.x = -Math.PI / 2;
-    floor.position.set(0, -6.35, -1);
+    floor.position.set(0, -6.35, -2);
     floor.receiveShadow = true;
     scene.add(floor);
 
-    const hemi = new THREE.HemisphereLight(0xffd9b0, 0x1c0710, 0.62);
+    const runnerMat = own(
+      new THREE.MeshStandardMaterial({ color: 0x5a1128, roughness: 0.74, metalness: 0.06 }),
+    );
+    const runner = new THREE.Mesh(own(new THREE.PlaneGeometry(4.2, 26)), runnerMat);
+    runner.rotation.x = -Math.PI / 2;
+    runner.position.set(0, -6.33, -2);
+    runner.receiveShadow = true;
+    scene.add(runner);
+    const runnerEdgeGeo = own(new THREE.PlaneGeometry(0.085, 26));
+    for (const side of [-1, 1]) {
+      const edge = new THREE.Mesh(runnerEdgeGeo, goldMat);
+      edge.rotation.x = -Math.PI / 2;
+      edge.position.set(side * 2.14, -6.325, -2);
+      scene.add(edge);
+    }
+    const floorGlowMat = own(
+      new THREE.MeshBasicMaterial({
+        map: tex('glow'),
+        color: 0xff9650,
+        transparent: true,
+        opacity: 0.2,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+    );
+    const floorGlow = new THREE.Mesh(own(new THREE.PlaneGeometry(13, 13)), floorGlowMat);
+    floorGlow.rotation.x = -Math.PI / 2;
+    floorGlow.position.set(0, -6.3, -2.2);
+    scene.add(floorGlow);
+
+    // Lighting: warm key, gold + magenta rims and a showcase pool.
+    const hemi = new THREE.HemisphereLight(0xffd9b0, 0x210a15, 0.58);
     scene.add(hemi);
 
-    const keyLight = new THREE.DirectionalLight(0xffd2a0, 1.35);
+    const keyLight = new THREE.DirectionalLight(0xffd6a6, 1.45);
     keyLight.position.set(4.5, 9, 10);
     keyLight.target.position.set(0, 1, 0);
     const initialShadowSize = initialSettings.shadowSize || 1024;
@@ -199,17 +368,21 @@ export default {
     scene.add(keyLight);
     scene.add(keyLight.target);
 
-    const goldRim = new THREE.DirectionalLight(0xd6ad62, 0.85);
+    const goldRim = new THREE.DirectionalLight(0xd9b165, 0.9);
     goldRim.position.set(-5, 5, -4);
     scene.add(goldRim);
 
-    const magentaRim = new THREE.PointLight(0xb3123f, 12, 32, 2);
-    magentaRim.position.set(0, -1.5, -3);
+    const magentaRim = new THREE.PointLight(0xb3123f, 11, 32, 2);
+    magentaRim.position.set(-2.4, 0.5, -3.2);
     scene.add(magentaRim);
 
-    const warmFill = new THREE.PointLight(0xffc98a, 5.5, 26, 2);
-    warmFill.position.set(2.8, 4.5, 3.5);
+    const warmFill = new THREE.PointLight(0xffc98a, 6.5, 26, 2);
+    warmFill.position.set(2.4, 4.6, 3.8);
     scene.add(warmFill);
+
+    const showcaseKey = new THREE.PointLight(0xffcf8a, 12, 15, 2);
+    showcaseKey.position.set(0, 5.2, 2.6);
+    scene.add(showcaseKey);
 
     // -----------------------------------------------------------------------
     // Hero emblem behind the panel: golden bottle + corkscrew + glow sprites
@@ -226,9 +399,11 @@ export default {
     emblem.add(emblemCorkscrew);
     const emblemGlow = createGlowSprite(0xffd88a, 4.4);
     emblemGlow.position.set(0, -0.1, -0.6);
+    own(emblemGlow.material);
     emblem.add(emblemGlow);
     const emblemGlowWarm = createGlowSprite(0xffb46a, 2.4);
     emblemGlowWarm.position.set(0.2, -0.4, -0.4);
+    own(emblemGlowWarm.material);
     emblem.add(emblemGlowWarm);
     emblem.position.set(-2.35, EMBLEM_Y, -3.1);
     scene.add(emblem);
@@ -240,17 +415,28 @@ export default {
     showcaseAnchor.position.set(0, SHOWCASE_Y, -0.9);
     scene.add(showcaseAnchor);
 
-    const showcaseGlow = createGlowSprite(0xffd88a, 3.4);
+    const showcaseGlow = createGlowSprite(0xffd88a, 3.6);
     showcaseGlow.position.set(0, 0.05, -0.5);
+    showcaseGlow.material.opacity = 0.62;
+    own(showcaseGlow.material);
     showcaseGlow.visible = false;
     showcaseAnchor.add(showcaseGlow);
 
-    const plinthFootGeo = own(new THREE.CylinderGeometry(1.22, 1.28, 0.12, 48));
+    const plinthPoolGlow = createGlowSprite(0xffb45e, 3.0);
+    plinthPoolGlow.position.set(0, -1.1, -0.28);
+    plinthPoolGlow.material.opacity = 0.32;
+    own(plinthPoolGlow.material);
+    plinthPoolGlow.visible = false;
+    showcaseAnchor.add(plinthPoolGlow);
+
+    const PLINTH_R = 1.34;
+    const plinthFootGeo = own(new THREE.CylinderGeometry(1.36, 1.42, 0.12, 56));
     const plinthFootMat = own(
       new THREE.MeshStandardMaterial({
-        color: 0x4a1027,
-        roughness: 0.48,
-        metalness: 0.38,
+        color: 0x3a0b1c,
+        roughness: 0.42,
+        metalness: 0.42,
+        envMapIntensity: 1.1,
       }),
     );
     const plinthFoot = new THREE.Mesh(plinthFootGeo, plinthFootMat);
@@ -258,12 +444,13 @@ export default {
     plinthFoot.visible = false;
     showcaseAnchor.add(plinthFoot);
 
-    const plinthBodyGeo = own(new THREE.CylinderGeometry(1.16, 1.22, 0.28, 48));
+    const plinthBodyGeo = own(new THREE.CylinderGeometry(1.3, 1.36, 0.28, 56));
     const plinthBodyMat = own(
       new THREE.MeshStandardMaterial({
-        color: 0x6a2b35,
-        roughness: 0.58,
-        metalness: 0.12,
+        color: 0x4a1027,
+        roughness: 0.34,
+        metalness: 0.32,
+        envMapIntensity: 1.15,
       }),
     );
     const plinthBody = new THREE.Mesh(plinthBodyGeo, plinthBodyMat);
@@ -271,12 +458,13 @@ export default {
     plinthBody.visible = false;
     showcaseAnchor.add(plinthBody);
 
-    const plinthTopGeo = own(new THREE.CylinderGeometry(1.2, 1.16, 0.08, 48));
+    const plinthTopGeo = own(new THREE.CylinderGeometry(PLINTH_R, 1.3, 0.08, 56));
     const plinthTopMat = own(
       new THREE.MeshStandardMaterial({
-        color: 0x4a2035,
-        roughness: 0.38,
-        metalness: 0.24,
+        color: 0x3d0918,
+        roughness: 0.3,
+        metalness: 0.34,
+        envMapIntensity: 1.2,
       }),
     );
     const plinthTop = new THREE.Mesh(plinthTopGeo, plinthTopMat);
@@ -284,12 +472,36 @@ export default {
     plinthTop.visible = false;
     showcaseAnchor.add(plinthTop);
 
-    const pedestalGeo = own(new THREE.RingGeometry(0.88, 1.2, 48));
+    const plinthGoldTop = new THREE.Mesh(
+      own(new THREE.RingGeometry(1.11, PLINTH_R - 0.01, 64)),
+      goldMat,
+    );
+    plinthGoldTop.rotation.x = -Math.PI / 2;
+    plinthGoldTop.position.set(0, -1.146, 0);
+    plinthGoldTop.visible = false;
+    showcaseAnchor.add(plinthGoldTop);
+
+    const plinthGoldBand = new THREE.Mesh(
+      own(new THREE.TorusGeometry(PLINTH_R - 0.02, 0.032, 12, 64)),
+      goldMat,
+    );
+    plinthGoldBand.rotation.x = Math.PI / 2;
+    plinthGoldBand.position.set(0, -1.16, 0);
+    plinthGoldBand.visible = false;
+    showcaseAnchor.add(plinthGoldBand);
+
+    const plinthGoldBase = new THREE.Mesh(own(new THREE.TorusGeometry(1.4, 0.03, 10, 64)), goldMat);
+    plinthGoldBase.rotation.x = Math.PI / 2;
+    plinthGoldBase.position.set(0, -1.55, 0);
+    plinthGoldBase.visible = false;
+    showcaseAnchor.add(plinthGoldBase);
+
+    const pedestalGeo = own(new THREE.RingGeometry(1.16, 1.54, 64));
     const pedestalMat = own(
       new THREE.MeshBasicMaterial({
-        color: 0xe7c887,
+        color: 0xf6d27c,
         transparent: true,
-        opacity: 0.62,
+        opacity: 0.64,
         side: THREE.DoubleSide,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
@@ -298,7 +510,7 @@ export default {
     );
     const pedestal = new THREE.Mesh(pedestalGeo, pedestalMat);
     pedestal.rotation.x = -Math.PI / 2;
-    pedestal.position.set(0, -1.145, 0);
+    pedestal.position.set(0, -1.148, 0);
     pedestal.visible = false;
     showcaseAnchor.add(pedestal);
 
@@ -313,13 +525,41 @@ export default {
       let entry = showcasePool.get(kind);
       if (!entry) {
         const group = createWineObject(kind);
+        group.updateMatrixWorld(true);
         _box.setFromObject(group);
         _box.getSize(_size);
         const maxDim = Math.max(_size.x, _size.y, _size.z) || 1;
-        const baseScale = SHOWCASE_FIT / maxDim;
+        // Keep the spinning prop footprint inside the plinth rim.
+        let maxRadial = 0;
+        let hasInstanced = false;
+        const vert = new THREE.Vector3();
+        group.traverse((child) => {
+          if (!child.isMesh || !child.geometry) return;
+          if (child.isInstancedMesh) {
+            hasInstanced = true;
+            return;
+          }
+          const posAttr = child.geometry.attributes?.position;
+          if (!posAttr) return;
+          child.updateMatrixWorld(true);
+          for (let i = 0; i < posAttr.count; i++) {
+            vert.set(posAttr.getX(i), 0, posAttr.getZ(i)).applyMatrix4(child.matrixWorld);
+            const r = Math.hypot(vert.x, vert.z);
+            if (r > maxRadial) maxRadial = r;
+          }
+        });
+        const maxAbsX = Math.max(Math.abs(_box.min.x), Math.abs(_box.max.x));
+        const maxAbsZ = Math.max(Math.abs(_box.min.z), Math.abs(_box.max.z));
+        if (hasInstanced || !(maxRadial > 0)) {
+          maxRadial = Math.max(maxRadial, Math.hypot(maxAbsX, maxAbsZ));
+        }
+        const baseScale = Math.min(
+          SHOWCASE_FIT / maxDim,
+          SHOWCASE_RADIUS_FIT / Math.max(maxRadial, 0.001),
+        );
         group.scale.setScalar(baseScale);
         // Seat every pooled prop on the display surface regardless of its pivot.
-        group.position.y = -1.12 - _box.min.y * baseScale;
+        group.position.set(0, SHOWCASE_SEAT_Y - _box.min.y * baseScale, 0);
         group.visible = false;
         showcaseAnchor.add(group);
         entry = { group, baseScale };
@@ -329,9 +569,13 @@ export default {
       activeShowcase = entry;
       entry.group.visible = true;
       showcaseGlow.visible = true;
+      plinthPoolGlow.visible = true;
       plinthFoot.visible = true;
       plinthBody.visible = true;
       plinthTop.visible = true;
+      plinthGoldTop.visible = true;
+      plinthGoldBand.visible = true;
+      plinthGoldBase.visible = true;
       pedestal.visible = true;
       layer.classList.add('wq-has-visual');
     }
@@ -340,9 +584,13 @@ export default {
       if (activeShowcase) activeShowcase.group.visible = false;
       activeShowcase = null;
       showcaseGlow.visible = false;
+      plinthPoolGlow.visible = false;
       plinthFoot.visible = false;
       plinthBody.visible = false;
       plinthTop.visible = false;
+      plinthGoldTop.visible = false;
+      plinthGoldBand.visible = false;
+      plinthGoldBase.visible = false;
       pedestal.visible = false;
       layer.classList.remove('wq-has-visual');
     }
@@ -612,8 +860,16 @@ export default {
       }
       if (showcaseGlow.visible) {
         const pulse = 0.9 + 0.1 * Math.sin(time * 2.4);
-        showcaseGlow.scale.setScalar(3.4 * pulse);
-        pedestalMat.opacity = 0.38 + 0.16 * Math.sin(time * 2.0);
+        showcaseGlow.scale.setScalar(3.6 * pulse);
+        plinthPoolGlow.scale.setScalar(3.0 * (0.94 + 0.06 * Math.sin(time * 1.8)));
+        pedestalMat.opacity = 0.5 + 0.14 * Math.sin(time * 2.0);
+      }
+      canopyGlow.material.opacity = 0.15 + 0.025 * Math.sin(time * 1.1);
+      for (let i = 0; i < bulbGlows.length; i++) {
+        bulbGlows[i].material.opacity = 0.48 + 0.08 * Math.sin(time * 1.7 + i * 1.3);
+      }
+      for (let i = 0; i < lanternHalos.length; i++) {
+        lanternHalos[i].material.opacity = 0.5 + 0.08 * Math.sin(time * 2.1 + i * 1.6);
       }
       ambientTimer -= step;
       if (ambientTimer <= 0) {

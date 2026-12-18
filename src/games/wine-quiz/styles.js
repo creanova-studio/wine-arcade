@@ -19,8 +19,21 @@ export const QUIZ_CSS = `
   gap: calc(22 * var(--u));
   pointer-events: none;
   z-index: 4;
+  isolation: isolate;
   box-sizing: border-box;
   font-family: Georgia, "Times New Roman", serif;
+}
+/* Subtle warm scrim behind the quiz panel: keeps the showcase window clear
+   while the questions, answers and HUD stay high-contrast over the scene. */
+.wq-layer::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 58% at 50% 30%, rgba(22, 7, 16, 0) 46%, rgba(22, 7, 16, 0.2) 78%, rgba(22, 7, 16, 0.38) 100%),
+    linear-gradient(180deg, rgba(22, 7, 16, 0) 40%, rgba(22, 7, 16, 0.18) 68%, rgba(22, 7, 16, 0.32) 100%);
 }
 .wq-layer.is-hidden { display: none; }
 .wq-layer .pe { pointer-events: auto; }
@@ -38,7 +51,7 @@ export const QUIZ_CSS = `
   letter-spacing: calc(2 * var(--u));
   text-transform: uppercase;
   color: #F7EFE1;
-  text-shadow: 0 calc(2 * var(--u)) calc(8 * var(--u)) rgba(16, 10, 16, 0.85);
+  text-shadow: 0 calc(2 * var(--u)) calc(10 * var(--u)) rgba(12, 5, 10, 0.92);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -48,9 +61,11 @@ export const QUIZ_CSS = `
   height: calc(16 * var(--u));
   border-radius: calc(10 * var(--u));
   background: rgba(247, 239, 225, 0.22);
-  border: calc(2 * var(--u)) solid rgba(214, 183, 122, 0.65);
+  border: calc(2 * var(--u)) solid rgba(224, 169, 63, 0.78);
   overflow: hidden;
-  box-shadow: 0 calc(2 * var(--u)) calc(10 * var(--u)) rgba(16, 10, 16, 0.5);
+  box-shadow:
+    0 calc(2 * var(--u)) calc(10 * var(--u)) rgba(16, 10, 16, 0.55),
+    0 0 calc(12 * var(--u)) rgba(224, 169, 63, 0.16);
 }
 .wq-timer > i {
   display: block;
@@ -74,14 +89,15 @@ export const QUIZ_CSS = `
   position: relative;
   padding: calc(32 * var(--u)) calc(34 * var(--u));
   border-radius: calc(28 * var(--u));
-  border: calc(3 * var(--u)) solid #90143B;
+  border: calc(3 * var(--u)) solid #A8133C;
   background:
     radial-gradient(circle at 18% 12%, rgba(255, 255, 255, 0.65), rgba(255, 255, 255, 0) 48%),
-    radial-gradient(circle at 86% 90%, rgba(214, 183, 122, 0.28), rgba(214, 183, 122, 0) 55%),
+    radial-gradient(circle at 86% 90%, rgba(224, 169, 63, 0.3), rgba(224, 169, 63, 0) 55%),
     #F7EFE1;
   box-shadow:
-    0 calc(10 * var(--u)) calc(26 * var(--u)) rgba(16, 10, 16, 0.55),
-    inset 0 0 0 calc(1 * var(--u)) rgba(214, 183, 122, 0.65);
+    0 calc(10 * var(--u)) calc(26 * var(--u)) rgba(16, 10, 16, 0.58),
+    0 0 calc(24 * var(--u)) rgba(224, 169, 63, 0.2),
+    inset 0 0 0 calc(1 * var(--u)) rgba(224, 169, 63, 0.72);
   color: #90143B;
   transform-origin: 50% 50%;
 }
@@ -109,10 +125,11 @@ export const QUIZ_CSS = `
   min-height: calc(124 * var(--u));
   padding: calc(16 * var(--u)) calc(24 * var(--u));
   border-radius: calc(24 * var(--u));
-  border: calc(3 * var(--u)) solid rgba(144, 20, 59, 0.35);
+  border: calc(3 * var(--u)) solid rgba(144, 20, 59, 0.42);
   background: linear-gradient(180deg, #FBF5EA, #F1E4CF);
   box-shadow:
-    0 calc(8 * var(--u)) calc(18 * var(--u)) rgba(16, 10, 16, 0.42),
+    0 calc(8 * var(--u)) calc(18 * var(--u)) rgba(16, 10, 16, 0.46),
+    0 0 calc(14 * var(--u)) rgba(224, 169, 63, 0.14),
     inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.9);
   color: #4A1027;
   font-family: "Segoe UI", system-ui, sans-serif;
