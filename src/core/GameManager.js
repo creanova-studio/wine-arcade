@@ -593,6 +593,13 @@ export class GameManager {
       this.input.ping();
       return;
     }
+    // S1: never show the attract screen ("protector de pantalla") during an
+    // active game. Keep the idle clock fresh while playing, counting down or
+    // reading the tutorial so the results/menu still get a full idle window.
+    if (this.state === 'playing' || this.state === 'countdown' || this.state === 'tutorial') {
+      this.input.ping();
+      return;
+    }
     const idle = this.input.idleSeconds();
     if (idle < IDLE_LIMIT_SECONDS) return;
     if (this.state === 'menu') {
@@ -608,7 +615,7 @@ export class GameManager {
       this.input.ping();
       return;
     }
-    if (this.state === 'playing' || this.state === 'results' || this.state === 'tutorial' || this.state === 'countdown') {
+    if (this.state === 'results') {
       this.toMenu({ attract: true }).catch((err) => this._reportError(err));
     }
   }
