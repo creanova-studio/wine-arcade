@@ -6,19 +6,14 @@ import {
   tex,
   createWineObject,
   createBottle,
-  createGlass,
   createCork,
   createCorkscrew,
   createBarrel,
   createCrate,
   createLeaf,
   createVinePost,
-  createGlowSprite,
   createTarget,
   createBasket,
-  createCheese,
-  createChocolate,
-  createTabla,
   createLantern,
   createWineCart,
 } from '../objects/models.js';
@@ -62,6 +57,20 @@ const FERIA_GROUND_FRAC = 556 / 768;
 const FERIA_GROUND_Y = -3.6;
 const STAR_MAX_COUNT = 420;
 const STAR_MIN_COUNT = 60;
+// Menu ambient sparkle burst options reused by update() to avoid allocations.
+const SPARKLE_BURST = {
+  count: 1,
+  colors: [0xffd88a, 0xf0d9a4, 0xffe8c0, 0xff9fbf, 0xd6ee9a],
+  speedMin: 0.06,
+  speedMax: 0.3,
+  lifeMin: 2.4,
+  lifeMax: 4.8,
+  gravity: 0.16,
+  drag: 0.12,
+  spread: 0.7,
+  intensity: 0.95,
+  upward: 1,
+};
 
 // ---------------------------------------------------------------------------
 // Small DOM / canvas helpers (no DOM work at module import time).
@@ -2530,19 +2539,7 @@ export function createMenuScene(ctx, handlers = {}) {
       const r2 = sparkleRng();
       const r3 = sparkleRng();
       sparkleOrigin.set(-4.2 + r1 * 8.4, -5.2 + r2 * 9.2, -3.4 + r3 * 3.8);
-      particles.burst(sparkleOrigin, {
-        count: 1,
-        colors: [0xffd88a, 0xf0d9a4, 0xffe8c0, 0xff9fbf, 0xd6ee9a],
-        speedMin: 0.06,
-        speedMax: 0.3,
-        lifeMin: 2.4,
-        lifeMax: 4.8,
-        gravity: 0.16,
-        drag: 0.12,
-        spread: 0.7,
-        intensity: 0.95,
-        upward: 1,
-      });
+      particles.burst(sparkleOrigin, SPARKLE_BURST);
     }
     particles.update(dt);
 

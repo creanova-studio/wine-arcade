@@ -620,6 +620,8 @@ export default {
     let ambientTimer = 0;
     let lastBarPct = -1;
     let lastUrgent = false;
+    const hudValues = { score: 0, time: 0, timeMax: RUN_SECONDS, combo: 0, extra: 'Racha 0' };
+    let hudStreak = -1;
 
     function disableAnswers() {
       for (let i = 0; i < 4; i++) {
@@ -659,13 +661,14 @@ export default {
       if (!round) return;
       const mult = streakMultiplier(round.streak);
       const combo = mult >= 2 ? mult : 0;
-      ctx.ui.setHud({
-        score: round.score,
-        time: round.runLeft,
-        timeMax: RUN_SECONDS,
-        combo,
-        extra: `Racha ${round.streak}`,
-      });
+      if (round.streak !== hudStreak) {
+        hudStreak = round.streak;
+        hudValues.extra = `Racha ${round.streak}`;
+      }
+      hudValues.score = round.score;
+      hudValues.time = round.runLeft;
+      hudValues.combo = combo;
+      ctx.ui.setHud(hudValues);
     }
 
     function renderQuestion(q) {

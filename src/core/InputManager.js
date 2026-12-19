@@ -22,6 +22,7 @@ export class InputManager {
     this.gestureSeen = false;
     this._raycaster = new THREE.Raycaster();
     this._ndc = new THREE.Vector2();
+    this._planeNdc = { x: 0, y: 0 };
     this._planePoint = new THREE.Vector3();
     this._listeners = [];
 
@@ -214,7 +215,9 @@ export class InputManager {
 
   /** World point on the plane z = planeZ under the pointer. */
   toPlane(camera, pointer, planeZ = 0, out = this._planePoint) {
-    return pointerToPlane(camera, { x: pointer.nx, y: pointer.ny }, planeZ, out);
+    this._planeNdc.x = pointer.nx;
+    this._planeNdc.y = pointer.ny;
+    return pointerToPlane(camera, this._planeNdc, planeZ, out);
   }
 
   /** True while at least one pointer is down. */

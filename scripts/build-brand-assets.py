@@ -1,17 +1,24 @@
 #!/usr/bin/env python
-"""Build Vino a Rodriguez brand PNG assets from the official references.
+"""Legacy generator for the Vino a Rodriguez brand PNG assets.
+
+WARNING: build_logo() reproduces the OLD pink/beige poster crop and would
+overwrite the final high-contrast public/assets/brand/logo-vino-a-rodriguez.png.
+An existing logo is protected: it is only overwritten when --force is passed.
+The final high-contrast logo is maintained manually as a production asset;
+do not regenerate it from the old poster.
 
 Sources (odd/references/):
   - feria-6ta-poster.jpg  -> script lockup "Vino A Rodriguez" + circular seal
   - ig-profile-150.jpg    -> VR monogram (upscaled 4x, background removed)
 
 Outputs (public/assets/brand/):
-  - logo-vino-a-rodriguez.png  (transparent, ~488x180)
+  - logo-vino-a-rodriguez.png  (protected; legacy crop ~488x180)
   - sello-feria.png            (transparent line-art seal, ~250x250)
   - logo-vr.png                (transparent monogram, 600x600)
 
-Run: python scripts/build-brand-assets.py
+Run: python scripts/build-brand-assets.py [--force]
 """
+import sys
 from pathlib import Path
 from PIL import Image
 
@@ -44,11 +51,18 @@ def chroma_key(img, bg, lo=14.0, hi=78.0, feather=0.35):
 
 def build_logo():
     poster = Image.open(REF / "feria-6ta-poster.jpg").convert("RGB")
-    # lockup rows measured at y 31..186, keep margin and exclude "Sexta Edicion" (y>=214)
-    lockup = poster.crop((26, 22, 520, 200))
-    logo = chroma_key(lockup, (247, 241, 229), lo=16.0, hi=76.0)
-    logo.save(OUT / "logo-vino-a-rodriguez.png")
-    print("logo-vino-a-rodriguez.png", logo.size)
+    logo_out = OUT / "logo-vino-a-rodriguez.png"
+    if logo_out.exists() and "--force" not in sys.argv:
+        print(
+            "logo-vino-a-rodriguez.png protected: keeping the final high-contrast asset "
+            "(pass --force to overwrite it with the legacy poster crop)"
+        )
+    else:
+        # lockup rows measured at y 31..186, keep margin and exclude "Sexta Edicion" (y>=214)
+        lockup = poster.crop((26, 22, 520, 200))
+        logo = chroma_key(lockup, (247, 241, 229), lo=16.0, hi=76.0)
+        logo.save(logo_out)
+        print("logo-vino-a-rodriguez.png", logo.size)
 
     # circular seal (bbox measured 147..387 x 294..534)
     seal = poster.crop((141, 288, 393, 540))
@@ -65,26 +79,7 @@ def build_monogram():
     print("logo-vr.png", mono.size)
 
 
-def build_wordmark_plain():
-    """Transparent lockup plus a cream-paper badge (medallion) version."""
-    logo = Image.open(OUT / "logo-vino-a-rodriguez.png").convert("RGBA")
-    # badge: rounded-ish cream disc with soft shadow behind the logo
-    from PIL import ImageDraw
-
-    pad = 34
-    w = logo.width + pad * 2
-    h = logo.height + pad * 2
-    badge = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    d = ImageDraw.Draw(badge)
-    d.rounded_rectangle((6, 8, w - 6, h - 6), radius=int(min(w, h) * 0.16), fill=(247, 241, 229, 255), outline=(214, 183, 122, 255), width=4)
-    d.rounded_rectangle((18, 20, w - 18, h - 18), radius=int(min(w, h) * 0.12), outline=(144, 20, 59, 90), width=2)
-    badge.alpha_composite(logo, (pad, pad))
-    badge.save(OUT / "logo-badge.png")
-    print("logo-badge.png", badge.size)
-
-
 if __name__ == "__main__":
     build_logo()
     build_monogram()
-    build_wordmark_plain()
     print("Brand assets written to", OUT)

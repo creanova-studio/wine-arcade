@@ -80,7 +80,6 @@ const _origin = new THREE.Vector3();
 const _motion = { x: 0, y: 0 };
 const _matrix = new THREE.Matrix4();
 const _position = new THREE.Vector3();
-const _quat = new THREE.Quaternion();
 const _scale = new THREE.Vector3(1, 1, 1);
 const _rot = new THREE.Quaternion();
 const _zAxis = new THREE.Vector3(0, 0, 1);

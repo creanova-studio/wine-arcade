@@ -493,6 +493,7 @@ export default {
     let ended = false;
     let disposed = false;
     let finished = false;
+    const frameHud = { score: 0, time: 0 };
 
     // ---- DOM picker ------------------------------------------------------
     let styleEl = null;
@@ -1093,7 +1094,9 @@ export default {
             secondCard = null;
           }
         }
-        ctx.ui.setHud({ score: ctx.score.current, time: runTime });
+        frameHud.score = ctx.score.current;
+        frameHud.time = runTime;
+        ctx.ui.setHud(frameHud);
       }
 
       updateCards(step, elapsed);

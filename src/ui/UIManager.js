@@ -182,6 +182,8 @@ export class UIManager {
       comboEl,
       best,
       player,
+      lastPct: null,
+      lastUrgent: null,
     };
   }
 
@@ -206,9 +208,15 @@ export class UIManager {
         const max = values.timeMax ?? v.timeMax ?? 60;
         if (values.timeMax !== undefined) v.timeMax = values.timeMax;
         const pct = Math.max(0, Math.min(1, time / (max || 1)));
-        h.timerFill.style.transform = `scaleX(${pct})`;
+        if (h.lastPct !== pct) {
+          h.lastPct = pct;
+          h.timerFill.style.transform = `scaleX(${pct})`;
+        }
         const urgent = h.spec.timer === 'countdown' && time <= 10.5;
-        h.timerFill.classList.toggle('urgent', urgent);
+        if (h.lastUrgent !== urgent) {
+          h.lastUrgent = urgent;
+          h.timerFill.classList.toggle('urgent', urgent);
+        }
         if (urgent && before !== null && Math.ceil(before) !== Math.ceil(time) && time > 0) {
           this.audio?.sfx('tick', { volume: 0.8 });
         }

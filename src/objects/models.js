@@ -2944,7 +2944,7 @@ export function createWineCart(options = {}) {
 }
 
 // Unified wine-world objects (Sommelier pairs, harvest specials, decorations).
-// 16 kinds adapted to the Vino a Rodriguez universe.
+// 17 kinds adapted to the Vino a Rodriguez universe.
 export const WINE_OBJECT_KINDS = [
   'bottle-tinto',
   'bottle-blanco',

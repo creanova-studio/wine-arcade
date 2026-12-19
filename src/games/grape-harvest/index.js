@@ -367,6 +367,7 @@ export default {
     const spawnRng = mulberry32(((Math.random() * 0xffffffff) ^ 0x9e3779b9) >>> 0);
     const pools = new Map();
     const active = [];
+    const hudTime = { time: 0 };
 
     // ---------------------------------------------------------------------
     // World registration (once). Layout is built right after so ctx.bounds()
@@ -1199,15 +1200,18 @@ export default {
       // Round clock + spawning (only while the run is live).
       if (running) {
         runTime += step;
-        ctx.ui.setHud({ time: timeLeft(runTime) });
+        hudTime.time = timeLeft(runTime);
+        ctx.ui.setHud(hudTime);
         if (isRoundOver(runTime)) {
           endRound();
         } else {
-          const plan = spawnPlan(runTime);
           spawnTimer = Math.max(0, spawnTimer - step);
-          if (spawnTimer <= 0 && active.length < plan.maxAlive) {
-            spawnTimer = plan.interval;
-            spawnObject(plan);
+          if (spawnTimer <= 0) {
+            const plan = spawnPlan(runTime);
+            if (active.length < plan.maxAlive) {
+              spawnTimer = plan.interval;
+              spawnObject(plan);
+            }
           }
         }
       }

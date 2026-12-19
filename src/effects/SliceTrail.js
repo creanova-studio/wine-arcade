@@ -51,6 +51,7 @@ export class SliceTrail {
   }
 
   push(x, y, z = 0) {
+    if (this.maxPoints <= 0) return;
     const pts = this.points;
     if (pts.length) {
       const last = pts[0];
@@ -61,8 +62,13 @@ export class SliceTrail {
         return;
       }
     }
-    pts.unshift({ x, y, z, age: 0 });
-    if (pts.length > this.maxPoints) pts.pop();
+    // Reuse the oldest point when the trail is full to avoid a per-move allocation.
+    const point = pts.length >= this.maxPoints ? pts.pop() : { x: 0, y: 0, z: 0, age: 0 };
+    point.x = x;
+    point.y = y;
+    point.z = z;
+    point.age = 0;
+    pts.unshift(point);
   }
 
   update(dt) {
