@@ -111,6 +111,220 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
+// Painted oak cask that matches the shared 3D createBarrel() profile: bulged
+// straight staves, chamfered chime rims, warm oak browns and three dark iron
+// hoops (top / mid / bottom thirds) so every mural barrel reads as one prop.
+function paintMuralBarrel(ctx, x, y, w, h, opts = {}) {
+  const { seed = 17, outline = '#120609' } = opts;
+  const rr = rng(seed);
+  const mid = x + w * 0.5;
+  const caskPath = () => {
+    ctx.beginPath();
+    ctx.moveTo(x + w * 0.16, y);
+    ctx.lineTo(x + w * 0.84, y);
+    ctx.quadraticCurveTo(x + w * 1.02, y + h * 0.18, x + w, y + h * 0.5);
+    ctx.quadraticCurveTo(x + w * 1.02, y + h * 0.82, x + w * 0.84, y + h);
+    ctx.lineTo(x + w * 0.16, y + h);
+    ctx.quadraticCurveTo(x - w * 0.02, y + h * 0.82, x, y + h * 0.5);
+    ctx.quadraticCurveTo(x - w * 0.02, y + h * 0.18, x + w * 0.16, y);
+    ctx.closePath();
+  };
+  const body = ctx.createLinearGradient(x, 0, x + w, 0);
+  body.addColorStop(0, '#2a1209');
+  body.addColorStop(0.16, '#4e2a12');
+  body.addColorStop(0.38, '#7b5028');
+  body.addColorStop(0.52, '#8f5f33');
+  body.addColorStop(0.72, '#5c3418');
+  body.addColorStop(1, '#241007');
+  caskPath();
+  ctx.fillStyle = body;
+  ctx.fill();
+  ctx.save();
+  caskPath();
+  ctx.clip();
+  // Vertical staves with compressed edge spacing, bevel seams and seeded grain.
+  const staves = Math.max(5, Math.round(w / 12));
+  for (let i = 0; i < staves; i++) {
+    const u0 = (i / staves) * 2 - 1;
+    const sx = mid + Math.sin(u0 * Math.PI * 0.5) * (w * 0.5);
+    ctx.fillStyle = i % 2 ? 'rgba(255,214,152,0.06)' : 'rgba(22,10,5,0.09)';
+    ctx.fillRect(sx, y, w / staves + 1, h);
+  }
+  for (let i = 1; i < staves; i++) {
+    const u = (i / staves) * 2 - 1;
+    const sx = mid + Math.sin(u * Math.PI * 0.5) * (w * 0.5);
+    ctx.strokeStyle = 'rgba(28,12,6,0.62)';
+    ctx.lineWidth = Math.max(0.8, w * 0.013);
+    ctx.beginPath();
+    ctx.moveTo(sx, y);
+    ctx.lineTo(sx, y + h);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,224,170,0.2)';
+    ctx.lineWidth = Math.max(0.5, w * 0.008);
+    ctx.beginPath();
+    ctx.moveTo(sx + Math.max(0.8, w * 0.012), y);
+    ctx.lineTo(sx + Math.max(0.8, w * 0.012), y + h);
+    ctx.stroke();
+    for (let k = 0; k < 2; k++) {
+      const gx = sx + w * 0.02 + rr() * (w / staves) * 0.72;
+      const g0 = y + rr() * h * 0.6;
+      const gl = h * (0.16 + rr() * 0.24);
+      ctx.strokeStyle = rr() > 0.45 ? 'rgba(30,14,6,0.22)' : 'rgba(255,218,158,0.14)';
+      ctx.lineWidth = Math.max(0.5, w * 0.008);
+      ctx.beginPath();
+      ctx.moveTo(gx, g0);
+      ctx.lineTo(gx + (rr() - 0.5) * w * 0.02, g0 + gl);
+      ctx.stroke();
+    }
+  }
+  // Chamfered chime rims: lighter oak caps with a shadowed inner lip.
+  const rimH = Math.max(2.5, h * 0.06);
+  ctx.fillStyle = 'rgba(206,158,98,0.42)';
+  ctx.fillRect(x, y, w, rimH);
+  ctx.fillRect(x, y + h - rimH, w, rimH);
+  const rimShade = ctx.createLinearGradient(0, y + rimH, 0, y + rimH + rimH * 1.4);
+  rimShade.addColorStop(0, 'rgba(16,7,4,0.45)');
+  rimShade.addColorStop(1, 'rgba(16,7,4,0)');
+  ctx.fillStyle = rimShade;
+  ctx.fillRect(x, y + rimH, w, rimH * 1.4);
+  ctx.fillStyle = 'rgba(255,230,176,0.26)';
+  ctx.fillRect(x, y + 1, w, Math.max(0.8, rimH * 0.28));
+  // Warm side sheen on the lit left flank.
+  const sheen = ctx.createLinearGradient(x, 0, x + w * 0.44, 0);
+  sheen.addColorStop(0, 'rgba(255,224,168,0)');
+  sheen.addColorStop(0.55, 'rgba(255,224,168,0.16)');
+  sheen.addColorStop(1, 'rgba(255,224,168,0)');
+  ctx.fillStyle = sheen;
+  ctx.fillRect(x, y, w * 0.44, h);
+  // Three dark iron hoops (top / mid / bottom thirds) bowed like the 3D hoop rings.
+  const hoopH = Math.max(3, h * 0.058);
+  for (const fy of [0.2, 0.5, 0.8]) {
+    const hy = y + h * fy - hoopH / 2;
+    const bow = hoopH * 0.32;
+    ctx.beginPath();
+    ctx.moveTo(x - 2, hy);
+    ctx.quadraticCurveTo(mid, hy + bow, x + w + 2, hy);
+    ctx.lineTo(x + w + 2, hy + hoopH);
+    ctx.quadraticCurveTo(mid, hy + hoopH + bow, x - 2, hy + hoopH);
+    ctx.closePath();
+    const iron = ctx.createLinearGradient(x, 0, x + w, 0);
+    iron.addColorStop(0, '#170d11');
+    iron.addColorStop(0.3, '#3a282f');
+    iron.addColorStop(0.52, '#4a353d');
+    iron.addColorStop(0.78, '#2c1c22');
+    iron.addColorStop(1, '#120a0d');
+    ctx.fillStyle = iron;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(8,4,6,0.82)';
+    ctx.lineWidth = Math.max(1, hoopH * 0.22);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(214,180,164,0.32)';
+    ctx.lineWidth = Math.max(0.6, hoopH * 0.16);
+    ctx.beginPath();
+    ctx.moveTo(x + w * 0.08, hy + hoopH * 0.32);
+    ctx.quadraticCurveTo(mid, hy + hoopH * 0.32 + bow, x + w * 0.92, hy + hoopH * 0.32);
+    ctx.stroke();
+  }
+  ctx.restore();
+  caskPath();
+  ctx.strokeStyle = outline;
+  ctx.lineWidth = Math.max(2, w * 0.045);
+  ctx.stroke();
+}
+
+// Painted garland shared by the backdrop murals: sagging dark cable with a warm
+// rim, short hanger cords, dark socket caps, warm varied bulb cores (pale gold /
+// cream / amber), tight glow falloff and occasional tiny star glints.
+function paintGarland(ctx, y0, sag, xa, xb, seed, opts = {}) {
+  const { spacing = 0, bulbs = 22, scale = 1, cableWidth = 1.6 } = opts;
+  const rr = rng(seed);
+  const span = xb - xa;
+  const count = spacing > 0 ? Math.max(2, Math.round(span / spacing)) : bulbs;
+  const pointAt = (t) => [xa + span * t, y0 + Math.sin(Math.PI * t) * sag];
+  const drawCable = (oy, color, width) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    for (let i = 0; i <= 32; i++) {
+      const [x, y] = pointAt(i / 32);
+      if (i === 0) ctx.moveTo(x, y + oy);
+      else ctx.lineTo(x, y + oy);
+    }
+    ctx.stroke();
+  };
+  drawCable(2.2 * scale, 'rgba(10,4,8,0.3)', cableWidth + 1.6 * scale);
+  drawCable(0, 'rgba(24,10,16,0.92)', cableWidth);
+  drawCable(-0.5 * scale, 'rgba(255,214,158,0.18)', Math.max(0.5, cableWidth * 0.4));
+  for (let i = 0; i < count; i++) {
+    const t = (i + 0.5) / count;
+    if (t <= 0.02 || t >= 0.98) continue;
+    const [cx, cy] = pointAt(t);
+    const size = (2.1 + rr() * 0.9) * scale;
+    const by = cy + (2 + rr() * 2.5) * scale + 4.5 * scale;
+    // Hanger cord from the cable down to the socket.
+    ctx.strokeStyle = 'rgba(22,8,14,0.85)';
+    ctx.lineWidth = Math.max(0.7, 1.1 * scale);
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx, by - size * 1.75);
+    ctx.stroke();
+    // Dark socket cap with a thin brass highlight.
+    ctx.fillStyle = '#22111a';
+    roundRect(ctx, cx - size * 0.62, by - size * 1.95, size * 1.24, size * 0.75, size * 0.3);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(196,150,96,0.35)';
+    ctx.fillRect(cx - size * 0.55, by - size * 1.78, size * 1.1, Math.max(0.5, size * 0.18));
+    // Warm halo with short falloff.
+    const warmRoll = rr();
+    const warm = warmRoll > 0.66 ? '255,176,96' : warmRoll > 0.33 ? '255,214,132' : '255,240,196';
+    const haloR = size * (4.2 + rr() * 1.4);
+    const halo = ctx.createRadialGradient(cx, by, 0, cx, by, haloR);
+    halo.addColorStop(0, `rgba(${warm},0.8)`);
+    halo.addColorStop(0.28, `rgba(${warm},0.34)`);
+    halo.addColorStop(0.62, `rgba(${warm},0.09)`);
+    halo.addColorStop(1, `rgba(${warm},0)`);
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(cx, by, haloR, 0, Math.PI * 2);
+    ctx.fill();
+    // Glass bulb core: hot centre, tinted body and a soft edge shade.
+    const stops =
+      warm === '255,176,96'
+        ? ['#fff6dc', '#ffd27d', '#e8893a']
+        : warm === '255,214,132'
+          ? ['#fffbe8', '#ffe4a4', '#f0a84e']
+          : ['#ffffff', '#fff2c8', '#f6bd6a'];
+    const core = ctx.createRadialGradient(cx - size * 0.28, by - size * 0.34, size * 0.1, cx, by, size * 1.12);
+    core.addColorStop(0, stops[0]);
+    core.addColorStop(0.55, stops[1]);
+    core.addColorStop(1, stops[2]);
+    ctx.fillStyle = core;
+    ctx.beginPath();
+    ctx.ellipse(cx, by, size, size * 1.18, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(96,40,16,0.45)';
+    ctx.lineWidth = Math.max(0.4, 0.55 * scale);
+    ctx.stroke();
+    // Tiny specular spark.
+    ctx.fillStyle = 'rgba(255,255,240,0.9)';
+    ctx.beginPath();
+    ctx.arc(cx - size * 0.3, by - size * 0.42, size * 0.26, 0, Math.PI * 2);
+    ctx.fill();
+    // Occasional tiny star glint.
+    if (rr() > 0.74) {
+      const gr = size * (1.7 + rr() * 1.1);
+      ctx.strokeStyle = 'rgba(255,244,206,0.62)';
+      ctx.lineWidth = Math.max(0.35, 0.5 * scale);
+      ctx.beginPath();
+      ctx.moveTo(cx - gr, by);
+      ctx.lineTo(cx + gr, by);
+      ctx.moveTo(cx, by - gr * 0.95);
+      ctx.lineTo(cx, by + gr * 0.95);
+      ctx.stroke();
+    }
+  }
+}
+
 function paintWoodTile(ctx, base, grain, plank = 0) {
   const r = rng(11 + grain);
   ctx.fillStyle = base;
@@ -1118,29 +1332,37 @@ function labelTexture({ title, subtitle, year, accent = '#b3123f', bg = '#f4e8d2
 }
 
 function cardBackTexture() {
-  const [c, ctx] = makeCanvas(256, 256);
-  const g = ctx.createRadialGradient(128, 100, 14, 128, 128, 190);
-  g.addColorStop(0, '#d01c52');
+  const [c, ctx] = makeCanvas(512, 512);
+  const g = ctx.createRadialGradient(256, 200, 28, 256, 256, 380);
+  g.addColorStop(0, '#c81a4c');
   g.addColorStop(0.45, '#a8133c');
   g.addColorStop(0.82, '#690d24');
   g.addColorStop(1, '#3d0918');
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 256, 256);
+  ctx.fillRect(0, 0, 512, 512);
+  // Ornaments are laid out in the original 256-space and scaled 2x for crisp
+  // half-pixel hairlines on the 512 canvas; strokes are thinned for sharpness.
+  ctx.save();
+  ctx.scale(2, 2);
   // gold double border + cream inner line
   ctx.strokeStyle = '#e0a93f';
-  ctx.lineWidth = 5.5;
+  ctx.lineWidth = 3;
   roundRect(ctx, 11, 11, 234, 234, 22);
   ctx.stroke();
-  ctx.strokeStyle = 'rgba(244,233,212,0.6)';
-  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = 'rgba(255,240,208,0.32)';
+  ctx.lineWidth = 0.7;
+  roundRect(ctx, 12.9, 12.9, 230.2, 230.2, 20.8);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(244,233,212,0.7)';
+  ctx.lineWidth = 0.9;
   roundRect(ctx, 21, 21, 214, 214, 16);
   ctx.stroke();
   // dot lattice (festival flyer feel)
-  ctx.fillStyle = 'rgba(224,169,63,0.26)';
+  ctx.fillStyle = 'rgba(224,169,63,0.24)';
   for (let y = 36; y < 226; y += 19) {
     for (let x = 36 + ((y / 19) % 2) * 9.5; x < 226; x += 19) {
       ctx.beginPath();
-      ctx.arc(x, y, 1.5, 0, Math.PI * 2);
+      ctx.arc(x, y, 0.95, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -1150,9 +1372,14 @@ function cardBackTexture() {
   ctx.arc(128, 116, 62, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = '#e0a93f';
-  ctx.lineWidth = 4.5;
+  ctx.lineWidth = 2.6;
   ctx.beginPath();
   ctx.arc(128, 116, 58, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(179,18,63,0.35)';
+  ctx.lineWidth = 0.6;
+  ctx.beginPath();
+  ctx.arc(128, 116, 60.8, 0, Math.PI * 2);
   ctx.stroke();
   ctx.textAlign = 'center';
   ctx.font = 'bold 62px Georgia, "Times New Roman", serif';
@@ -1162,7 +1389,7 @@ function cardBackTexture() {
   ctx.fillText('R', 152, 138);
   // swoosh over the monogram
   ctx.strokeStyle = '#a8133c';
-  ctx.lineWidth = 5;
+  ctx.lineWidth = 3.2;
   ctx.lineCap = 'round';
   ctx.beginPath();
   ctx.moveTo(98, 128);
@@ -1175,40 +1402,60 @@ function cardBackTexture() {
   ctx.fillStyle = '#e0a93f';
   ctx.font = 'italic 14px Georgia, "Times New Roman", serif';
   ctx.fillText('La Feria de la Cultura del Vino', 128, 219, 214);
-  // soft gloss across the upper-left corner
-  const gloss = ctx.createLinearGradient(0, 16, 190, 140);
-  gloss.addColorStop(0, 'rgba(255,238,214,0.22)');
+  ctx.restore();
+  // Very subtle sheen across the upper-left corner (no heavy gloss strip).
+  const gloss = ctx.createLinearGradient(0, 32, 380, 280);
+  gloss.addColorStop(0, 'rgba(255,238,214,0.05)');
   gloss.addColorStop(1, 'rgba(255,238,214,0)');
   ctx.save();
+  ctx.scale(2, 2);
   roundRect(ctx, 11, 11, 234, 234, 22);
+  ctx.restore();
   ctx.clip();
   ctx.fillStyle = gloss;
-  ctx.fillRect(0, 0, 256, 140);
+  ctx.fillRect(0, 0, 512, 280);
   ctx.restore();
   return texFromCanvas(c);
 }
 
 function cardFaceTexture() {
-  const [c, ctx] = makeCanvas(256, 256);
-  const paper = ctx.createRadialGradient(128, 100, 16, 128, 128, 190);
-  paper.addColorStop(0, '#fbf4e5');
-  paper.addColorStop(0.62, '#f4e8d2');
-  paper.addColorStop(1, '#e3cfa9');
+  const [c, ctx] = makeCanvas(512, 512);
+  const paper = ctx.createRadialGradient(256, 200, 32, 256, 256, 380);
+  paper.addColorStop(0, '#f8f0df');
+  paper.addColorStop(0.62, '#f0e3ca');
+  paper.addColorStop(1, '#dfc9a1');
   ctx.fillStyle = paper;
-  ctx.fillRect(0, 0, 256, 256);
-  speckle(ctx, 256, 256, 17, 190, 0.12);
-  const g = ctx.createRadialGradient(128, 104, 10, 128, 128, 180);
-  g.addColorStop(0, 'rgba(255,252,242,0.8)');
+  ctx.fillRect(0, 0, 512, 512);
+  // Finer paper speckle at 512 resolution.
+  const sp = rng(17);
+  for (let i = 0; i < 640; i++) {
+    const x = sp() * 512;
+    const y = sp() * 512;
+    const s = 0.35 + sp() * 0.6;
+    ctx.fillStyle = sp() > 0.5 ? `rgba(144,20,59,${0.05 + sp() * 0.07})` : `rgba(201,164,92,${0.05 + sp() * 0.07})`;
+    ctx.beginPath();
+    ctx.arc(x, y, s, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Soft gold edge wash only — the bright centre bloom is removed.
+  const g = ctx.createRadialGradient(256, 208, 20, 256, 256, 368);
+  g.addColorStop(0, 'rgba(255,252,242,0.18)');
   g.addColorStop(0.7, 'rgba(244,232,210,0)');
-  g.addColorStop(1, 'rgba(224,169,63,0.34)');
+  g.addColorStop(1, 'rgba(224,169,63,0.26)');
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 256, 256);
+  ctx.fillRect(0, 0, 512, 512);
+  ctx.save();
+  ctx.scale(2, 2);
   ctx.strokeStyle = '#e0a93f';
-  ctx.lineWidth = 6;
+  ctx.lineWidth = 3.2;
   roundRect(ctx, 10, 10, 236, 236, 22);
   ctx.stroke();
-  ctx.strokeStyle = 'rgba(179,18,63,0.6)';
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(255,240,208,0.35)';
+  ctx.lineWidth = 0.7;
+  roundRect(ctx, 11.8, 11.8, 232.4, 232.4, 20.8);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(179,18,63,0.65)';
+  ctx.lineWidth = 1.1;
   roundRect(ctx, 22, 22, 212, 212, 14);
   ctx.stroke();
   // corner diamonds
@@ -1217,16 +1464,17 @@ function cardFaceTexture() {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(Math.PI / 4);
-    ctx.fillRect(-5, -5, 10, 10);
+    ctx.fillRect(-4.6, -4.6, 9.2, 9.2);
     ctx.restore();
   }
-  ctx.strokeStyle = 'rgba(179,18,63,0.14)';
-  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = 'rgba(179,18,63,0.18)';
+  ctx.lineWidth = 0.9;
   for (let i = 0; i < 5; i++) {
     ctx.beginPath();
     ctx.arc(128, 252, 30 + i * 20, Math.PI * 1.08, Math.PI * 1.92);
     ctx.stroke();
   }
+  ctx.restore();
   return texFromCanvas(c);
 }
 
@@ -1335,37 +1583,7 @@ function vineyardTexture() {
   }
   // festival string lights (guirnaldas) across the sky
   const drawGarland = (y0, sag, xa, xb, seed) => {
-    const rr = rng(seed);
-    ctx.strokeStyle = 'rgba(30,10,20,0.85)';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    const N = 26;
-    for (let i = 0; i <= N; i++) {
-      const t = i / N;
-      const x = xa + (xb - xa) * t;
-      const y = y0 + Math.sin(Math.PI * t) * sag;
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    ctx.stroke();
-    for (let i = 1; i < N; i++) {
-      const t = i / N;
-      const x = xa + (xb - xa) * t;
-      const y = y0 + Math.sin(Math.PI * t) * sag + 5;
-      const rad = 12 + rr() * 10;
-      const g2 = ctx.createRadialGradient(x, y, 0, x, y, rad);
-      g2.addColorStop(0, 'rgba(255,236,180,0.95)');
-      g2.addColorStop(0.28, 'rgba(255,205,120,0.55)');
-      g2.addColorStop(1, 'rgba(255,190,100,0)');
-      ctx.fillStyle = g2;
-      ctx.beginPath();
-      ctx.arc(x, y, rad, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#fff3cf';
-      ctx.beginPath();
-      ctx.arc(x, y, 2.6, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    paintGarland(ctx, y0, sag, xa, xb, seed, { bulbs: 25, scale: 1.15, cableWidth: 1.4 });
   };
   drawGarland(120, 70, -30, 542, 11);
   drawGarland(210, 60, -60, 580, 23);
@@ -1471,36 +1689,7 @@ function feriaTexture() {
   }
   // string lights
   for (const [y0, sag, xa, xb, seed] of [[70, 46, -20, 532, 4], [130, 40, 20, 492, 9], [186, 34, 40, 470, 14]]) {
-    const rr = rng(seed);
-    ctx.strokeStyle = 'rgba(20,8,14,0.9)';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    for (let i = 0; i <= 30; i++) {
-      const t = i / 30;
-      const x = xa + (xb - xa) * t;
-      const y = y0 + Math.sin(Math.PI * t) * sag;
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    ctx.stroke();
-    for (let i = 1; i < 30; i++) {
-      const t = i / 30;
-      const x = xa + (xb - xa) * t;
-      const y = y0 + Math.sin(Math.PI * t) * sag + 4;
-      const rad = 9 + rr() * 8;
-      const g2 = ctx.createRadialGradient(x, y, 0, x, y, rad);
-      g2.addColorStop(0, 'rgba(255,242,196,1)');
-      g2.addColorStop(0.35, 'rgba(255,210,120,0.6)');
-      g2.addColorStop(1, 'rgba(255,180,90,0)');
-      ctx.fillStyle = g2;
-      ctx.beginPath();
-      ctx.arc(x, y, rad, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#fff8e2';
-      ctx.beginPath();
-      ctx.arc(x, y, 2.2, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    paintGarland(ctx, y0, sag, xa, xb, seed, { bulbs: 28, scale: 0.9, cableWidth: 1.2 });
   }
   // stands / tents
   const tent = (x, w, h, color, accent) => {
@@ -2254,16 +2443,32 @@ function menuFeriaTexture() {
 
   const bulbDot = (x, y, size, color = '255,214,140') => {
     const g = ctx.createRadialGradient(x, y, 0, x, y, size * 3.2);
-    g.addColorStop(0, `rgba(${color},0.95)`);
-    g.addColorStop(0.4, `rgba(${color},0.45)`);
+    g.addColorStop(0, `rgba(${color},0.92)`);
+    g.addColorStop(0.32, `rgba(${color},0.42)`);
+    g.addColorStop(0.68, `rgba(${color},0.1)`);
     g.addColorStop(1, `rgba(${color},0)`);
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(x, y, size * 3.2, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#fff6da';
+    if (size >= 2.4) {
+      // Dark socket cap with a thin brass edge for the larger hanging bulbs.
+      ctx.fillStyle = '#22111a';
+      ctx.fillRect(x - size * 0.62, y - size * 1.95, size * 1.24, size * 0.72);
+      ctx.fillStyle = 'rgba(200,158,104,0.34)';
+      ctx.fillRect(x - size * 0.5, y - size * 1.82, size, Math.max(0.4, size * 0.16));
+    }
+    const core = ctx.createRadialGradient(x - size * 0.3, y - size * 0.35, size * 0.1, x, y, size * 1.15);
+    core.addColorStop(0, '#fffdf0');
+    core.addColorStop(0.55, `rgb(${color})`);
+    core.addColorStop(1, `rgba(${color},0.78)`);
+    ctx.fillStyle = core;
     ctx.beginPath();
     ctx.arc(x, y, size, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,242,0.85)';
+    ctx.beginPath();
+    ctx.arc(x - size * 0.28, y - size * 0.34, size * 0.26, 0, Math.PI * 2);
     ctx.fill();
   };
 
@@ -2563,18 +2768,13 @@ function menuFeriaTexture() {
       ctx.fill();
     }
 
-    // Eave bulb string with a visible cord and two warm practical lamps give
-    // the stall face its own local light source.
-    ctx.strokeStyle = 'rgba(28,8,16,0.8)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(x0 + 8, aBottom + 2);
-    ctx.quadraticCurveTo(x + w / 2, aBottom + 13, x1 - 8, aBottom + 2);
-    ctx.stroke();
-    for (let bx = x0 + 18; bx < x1 - 8; bx += 38) {
-      const bulbWarm = Math.round((bx - x0) / 38) % 3 === 0 ? '255,194,126' : '255,224,164';
-      bulbDot(bx, aBottom + 6, 3.4, bulbWarm);
-    }
+    // Eave bulb string with a visible cord, socket caps and two warm practical
+    // lamps give the stall face its own local light source.
+    paintGarland(ctx, aBottom + 2, 7.5, x0 + 8, x1 - 8, Math.round(x) + 13, {
+      spacing: 34,
+      scale: 0.8,
+      cableWidth: 2,
+    });
     bulbDot(x + 12, topY + 36, 4.2, '255,194,112');
     bulbDot(x + w - 12, topY + 36, 4.2, '255,194,112');
     // Warm pool on the plaza in front of the counter.
@@ -2718,13 +2918,8 @@ function menuFeriaTexture() {
     ctx.strokeStyle = 'rgba(255,240,196,0.55)';
     ctx.lineWidth = 1.5;
     ctx.strokeRect(wx + 4, wy + 4, ww - 8, wh - 8);
-    // Stage props: big barrel and bottle silhouettes.
-    ctx.fillStyle = 'rgba(74,18,34,0.85)';
-    roundRect(ctx, cx - 64, wy + wh - 128, 100, 116, 26);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(255,214,130,0.25)';
-    ctx.fillRect(cx - 54, wy + wh - 100, 80, 8);
-    ctx.fillRect(cx - 54, wy + wh - 52, 80, 8);
+    // Stage props: big oak barrel and bottle silhouettes.
+    paintMuralBarrel(ctx, cx - 64, wy + wh - 128, 100, 116, { seed: 211 });
     ctx.fillStyle = 'rgba(52,12,30,0.86)';
     for (const bx of [cx + 48, cx + 80]) {
       ctx.fillRect(bx, wy + wh - 104, 18, 92);
@@ -2905,24 +3100,7 @@ function menuFeriaTexture() {
   bunting(1190, 312, 2010, 322, 40, 16, ['#c9184e', '#e0a93f', '#f6ead2']);
 
   // Foreground fair details: barrels, crates, potted vines and warm lanterns.
-  const barrel = (x, y, w, h, fill = '#2a0c1c', hoop = '#d99a3c') => {
-    const g = ctx.createLinearGradient(x, 0, x + w, 0);
-    g.addColorStop(0, '#160611');
-    g.addColorStop(0.35, '#5a2c18');
-    g.addColorStop(0.65, '#3a1a12');
-    g.addColorStop(1, '#12050e');
-    ctx.fillStyle = g;
-    roundRect(ctx, x, y, w, h, w * 0.24);
-    ctx.fill();
-    ctx.strokeStyle = '#10040c';
-    ctx.lineWidth = 5;
-    ctx.stroke();
-    ctx.fillStyle = hoop;
-    ctx.fillRect(x + 2, y + h * 0.22, w - 4, 9);
-    ctx.fillRect(x + 2, y + h * 0.68, w - 4, 9);
-    ctx.fillStyle = 'rgba(255,230,170,0.22)';
-    ctx.fillRect(x + w * 0.22, y + 6, w * 0.16, h - 12);
-  };
+  const barrel = (x, y, w, h) => paintMuralBarrel(ctx, x, y, w, h, { seed: 71 + Math.round(x) });
   const crate = (x, y, w, h) => {
     ctx.fillStyle = '#3a1c12';
     ctx.fillRect(x, y, w, h);
