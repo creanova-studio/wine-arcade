@@ -842,46 +842,43 @@ export class UIManager {
   // -------------------------------------------------------------------------
   // Records panel (menu)
   // -------------------------------------------------------------------------
-  showRecords({ games = [], bests = {}, totalBest = 0, stats = null, history = [], players = [] } = {}) {
+  showRecords({ games = [], boards = {}, bests = {}, totalBest = 0, stats = null, history = [], players = [] } = {}) {
     const titles = Object.fromEntries(games.map((g) => [g.id, g.title]));
+    const bestValues = Object.values(bests || {})
+      .map((v) => Number(v))
+      .filter((v) => Number.isFinite(v));
+    const bestRun = bestValues.length ? Math.max(...bestValues) : Number(totalBest) || 0;
     const entry = this._openModal(
       (overlay, close) => {
         overlay.classList.add('records-backdrop');
 
-        // 1. Accumulated player ranking (primary block)
-        const playerList = Array.isArray(players) ? players : [];
-        const playerRows = playerList.map((p, i) =>
-          el(
-            'div',
-            { class: 'record-row player-row', style: { '--accent': i === 0 ? '#C68E2C' : '#B3123F' } },
-            [
-              el('span', { class: 'record-pos', text: `${i + 1}` }),
-              el('span', { class: 'record-name', text: String(p?.name ?? DEFAULT_NAME) }),
-              el('span', {
-                class: 'record-meta',
-                text: `${Number(p?.runs) || 0} ${Number(p?.runs) === 1 ? 'partida' : 'partidas'}`,
-              }),
-              el('b', { class: 'record-score', text: formatScore(p?.total || 0) }),
-            ],
-          ),
-        );
-        const playersBlock = playerRows.length
-          ? el('div', { class: 'records-list players-list' }, playerRows)
-          : el('div', { class: 'records-empty', text: 'Todavía no hay jugadores. ¡Jugá tu primera partida!' });
-
-        // 2. Per-station bests
-        const stationRows = games
-          .slice()
-          .sort((a, b) => (bests[b.id] || 0) - (bests[a.id] || 0))
-          .map((g, i) =>
-            el('div', { class: 'record-row station-row', style: { '--accent': g.accent || '#D6AD62' } }, [
-              el('span', { class: 'record-pos', text: `${i + 1}` }),
-              el('span', { class: 'record-name', text: g.title }),
-              el('b', { class: 'record-score', text: formatScore(bests[g.id] || 0) }),
-            ]),
+        // 1. One per-game ranking block per station, in GAMES order.
+        const boardMap = boards && typeof boards === 'object' ? boards : {};
+        const gameBlocks = games.map((game) => {
+          const board = Array.isArray(boardMap[game.id]) ? boardMap[game.id] : [];
+          const rows = board.map((row, i) =>
+            el(
+              'div',
+              {
+                class: 'record-row player-row',
+                style: { '--accent': i === 0 ? '#C68E2C' : game.accent || '#B3123F' },
+              },
+              [
+                el('span', { class: 'record-pos', text: `${i + 1}` }),
+                el('span', { class: 'record-name', text: String(row?.player ?? row?.name ?? DEFAULT_NAME) }),
+                el('b', { class: 'record-score', text: formatScore(row?.score ?? row?.total ?? 0) }),
+              ],
+            ),
           );
+          return el('div', { class: 'records-game-block' }, [
+            el('div', { class: 'records-sub', text: game.title || game.id }),
+            rows.length
+              ? el('div', { class: 'records-list players-list' }, rows)
+              : el('div', { class: 'records-empty', text: 'Sin marcas todavía' }),
+          ]);
+        });
 
-        // 3. Recent runs with player names
+        // 2. Recent runs with player names
         const recent = history.slice(0, 8).map((h) =>
           el('div', { class: 'history-row' }, [
             el('span', { class: 'history-player', text: String(h.player || DEFAULT_NAME) }),
@@ -903,16 +900,13 @@ export class UIManager {
             el('h2', { class: 'records-title', text: 'RÉCORDS' }),
           ]),
           el('div', { class: 'records-total', id: 'records-total' }, [
-            el('span', { text: 'MEJOR PUNTAJE GENERAL' }),
-            el('b', { text: formatScore(totalBest) }),
+            el('span', { text: 'MEJOR PUNTAJE EN UNA PARTIDA' }),
+            el('b', { text: formatScore(bestRun) }),
             el('small', {
               text: stats ? `${stats.runsPlayed} partidas jugadas · ${stats.players || 0} jugadores` : '',
             }),
           ]),
-          el('div', { class: 'records-sub', text: 'RANKING ACUMULADO DE JUGADORES' }),
-          playersBlock,
-          el('div', { class: 'records-sub', text: 'MEJORES POR ESTACIÓN' }),
-          el('div', { class: 'records-list station-list' }, stationRows),
+          ...gameBlocks,
           recent.length ? el('div', { class: 'records-sub', text: 'ÚLTIMAS PARTIDAS' }) : null,
           recent.length ? el('div', { class: 'history-list' }, recent) : null,
           el('button', {

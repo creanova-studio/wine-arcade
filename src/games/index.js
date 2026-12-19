@@ -9,6 +9,7 @@ export const GAMES = [
   {
     id: 'grape-ninja',
     title: 'Grape Ninja',
+    shortTitle: 'Grape Ninja',
     subtitle: 'Desafío de la Vendimia',
     fullTitle: 'Grape Ninja — Desafío de la Vendimia',
     tagline: 'Cortá al vuelo',
@@ -26,6 +27,7 @@ export const GAMES = [
   {
     id: 'grape-harvest',
     title: 'La Cosecha Perfecta',
+    shortTitle: 'La Cosecha',
     subtitle: 'Vendimia Challenge',
     fullTitle: 'La Cosecha Perfecta — Vendimia Challenge',
     tagline: 'Atrapá lo mejor',
@@ -43,6 +45,7 @@ export const GAMES = [
   {
     id: 'wine-target',
     title: 'Wine Target',
+    shortTitle: 'Wine Target',
     subtitle: 'Puntería de Bodega',
     fullTitle: 'Wine Target — Puntería de Bodega',
     tagline: 'Puntería de bodega',
@@ -60,6 +63,7 @@ export const GAMES = [
   {
     id: 'sommelier-challenge',
     title: 'Sommelier Challenge',
+    shortTitle: 'Sommelier',
     subtitle: 'Memoria del Vino',
     fullTitle: 'Sommelier Challenge — Memoria del Vino',
     tagline: 'Memoria y elegancia',
@@ -77,6 +81,7 @@ export const GAMES = [
   {
     id: 'wine-quiz',
     title: 'El Gran Enólogo',
+    shortTitle: 'El Gran Enólogo',
     subtitle: 'Trivia Vino a Rodríguez',
     fullTitle: 'El Gran Enólogo — Trivia Vino a Rodríguez',
     tagline: 'Desafío de sabores',

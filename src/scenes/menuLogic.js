@@ -240,11 +240,24 @@ export function rankingRows(leaderboard, limit = MENU_RANKING_LIMIT) {
     if (!entry || typeof entry !== 'object') continue;
     if (rows.length >= max) break;
     const name = String(entry.name ?? entry.player ?? '').trim() || 'Jugador';
-    const rawTotal = Number(entry.total);
+    const rawTotal = Number(entry.total ?? entry.score);
     const total = Number.isFinite(rawTotal) ? Math.max(0, Math.round(rawTotal)) : 0;
     rows.push({ pos: rows.length + 1, name, total });
   }
   return rows;
+}
+
+/**
+ * Resolve the ranking game selection against the available games list:
+ * keep `gameId` when it exists, otherwise the first game's id, or `null` when
+ * there are no games.
+ */
+export function resolveRankingGame(games, gameId) {
+  const list = Array.isArray(games) ? games : [];
+  if (!list.length) return null;
+  const match = list.find((g) => g?.id === gameId);
+  if (match) return match.id;
+  return list[0]?.id ?? null;
 }
 
 /**

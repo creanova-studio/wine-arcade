@@ -35,6 +35,7 @@ import {
   backdropCoverScale,
   heroLogoFit,
   rankingRows,
+  resolveRankingGame,
   progressLabel,
   playedScoreLabel,
 } from './menuLogic.js';
@@ -651,7 +652,29 @@ export function createMenuScene(ctx, handlers = {}) {
   const heroActionsEl = domEl('div', { class: 'menu-hero-actions' }, [playBtn]);
   const actionsEl = domEl('div', { class: 'menu-actions' }, [recordsBtn, soundBtn]);
   const footerEl = domEl('div', { class: 'menu-footer' }, [playerChip, actionsEl]);
-  // Hero start-screen ranking: accumulated player leaderboard (S10).
+  // Hero start-screen ranking: per-game leaderboard with station tabs (S1).
+  let selectedGameId = resolveRankingGame(GAMES, DEFAULT_GAME_ID);
+  const rankingTabButtons = [];
+  const rankingTabsEl = domEl('div', {
+    class: 'menu-ranking-tabs',
+    role: 'tablist',
+    'aria-label': 'Elegí una estación para ver su ranking',
+  });
+  for (const game of GAMES) {
+    const tab = domEl('button', {
+      class: 'menu-ranking-tab',
+      type: 'button',
+      'data-game-id': game.id,
+      'aria-pressed': 'false',
+      text: game.shortTitle || game.title || game.id,
+      onclick: () => {
+        ctx?.audio?.sfx?.('button');
+        selectRankingGame(game.id);
+      },
+    });
+    rankingTabButtons.push({ gameId: game.id, node: tab });
+    rankingTabsEl.append(tab);
+  }
   const heroRankingEl = domEl('div', {
     class: 'hero-ranking',
     role: 'list',
@@ -659,8 +682,10 @@ export function createMenuScene(ctx, handlers = {}) {
   });
   const rankingEl = domEl('div', { class: 'menu-ranking' }, [
     domEl('div', { class: 'menu-ranking-title', text: 'RANKING' }),
+    rankingTabsEl,
     heroRankingEl,
   ]);
+  syncRankingTabs();
 
   layer.classList.add('view-hero');
   layer.dataset.view = 'hero';
@@ -2593,21 +2618,39 @@ export function createMenuScene(ctx, handlers = {}) {
     playerProgressLabelEl.textContent = complete ? 'COMPLETO' : 'JUGADAS';
   }
 
+  function syncRankingTabs() {
+    for (const tab of rankingTabButtons) {
+      const active = tab.gameId === selectedGameId;
+      tab.node.classList.toggle('is-selected', active);
+      tab.node.setAttribute('aria-pressed', active ? 'true' : 'false');
+    }
+  }
+
+  function selectRankingGame(gameId) {
+    selectedGameId = resolveRankingGame(GAMES, gameId);
+    syncRankingTabs();
+    updateRanking();
+  }
+
   function updateRanking() {
     const score = ctx?.score;
     let rows = [];
     try {
       const board =
-        typeof score?.getPlayerLeaderboard === 'function' ? score.getPlayerLeaderboard(8) : [];
+        selectedGameId && typeof score?.getGameLeaderboard === 'function'
+          ? score.getGameLeaderboard(selectedGameId, 8)
+          : [];
       rows = rankingRows(board, 8);
     } catch {
       rows = [];
     }
     if (!rows.length) {
+      const activeGame = GAMES.find((g) => g.id === selectedGameId) || GAMES[0] || null;
+      const shortTitle = activeGame?.shortTitle || activeGame?.title || 'tu estación';
       heroRankingEl.replaceChildren(
         domEl('div', { class: 'hero-ranking-empty' }, [
           domEl('b', { text: 'Todavía no hay marcas' }),
-          domEl('span', { text: '¡Jugá tu primera estación y entrá al ranking!' }),
+          domEl('span', { text: `¡Jugá ${shortTitle} y entrá al ranking!` }),
         ]),
       );
       return;

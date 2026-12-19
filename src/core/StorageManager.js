@@ -448,6 +448,21 @@ export class StorageManager {
       .slice(0, max);
   }
 
+  /**
+   * Player's position and score on the per-game ranking (same board order as
+   * getGameLeaderboard): `{ position, players, score }`. Unknown/unranked
+   * players get `{ position: 0, players: board.length, score: 0 }`.
+   */
+  getGameRank(gameId, playerName, limit = 50) {
+    const board = this.getGameLeaderboard(gameId, limit);
+    const key = playerKey(playerName);
+    const index = board.findIndex(
+      (e) => String(e.player || '').toLocaleLowerCase('es') === key,
+    );
+    if (index < 0) return { position: 0, players: board.length, score: 0 };
+    return { position: index + 1, players: board.length, score: board[index].score };
+  }
+
   /** Top individual runs (all games) — kept for compatibility. */
   getGlobalLeaderboard(limit = 10) {
     return this._sortedByScore(this.records).slice(0, limit);

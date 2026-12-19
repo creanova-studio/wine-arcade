@@ -14,6 +14,7 @@ import {
   heroLogoFit,
   HERO_LOGO_ASPECT,
   rankingRows,
+  resolveRankingGame,
   progressLabel,
   playedScoreLabel,
 } from './menuLogic.js';
@@ -365,6 +366,52 @@ test('rankingRows: sanitises the player leaderboard into positioned rows with a 
   const many = Array.from({ length: 12 }, (_, i) => ({ name: `P${i}`, total: 12 - i }));
   assert.equal(rankingRows(many, NaN).length, 8);
   assert.equal(rankingRows(many).length, 8);
+});
+
+test('rankingRows: accepts per-game score entries and mixed total/score boards', () => {
+  assert.deepEqual(
+    rankingRows([
+      { player: 'Ana', score: 120 },
+      { player: 'Beto', score: 60 },
+      { player: 'Ciro', score: '40.6' },
+    ]),
+    [
+      { pos: 1, name: 'Ana', total: 120 },
+      { pos: 2, name: 'Beto', total: 60 },
+      { pos: 3, name: 'Ciro', total: 41 },
+    ],
+  );
+  assert.deepEqual(
+    rankingRows(
+      [
+        { name: 'ANA', total: 707 },
+        { name: 'BETO', score: 60 },
+        { name: 'CERO', total: 0, score: 50 },
+        { name: 'NULO', total: null, score: 25 },
+        { name: 'NADA' },
+      ],
+      8,
+    ),
+    [
+      { pos: 1, name: 'ANA', total: 707 },
+      { pos: 2, name: 'BETO', total: 60 },
+      { pos: 3, name: 'CERO', total: 0 },
+      { pos: 4, name: 'NULO', total: 25 },
+      { pos: 5, name: 'NADA', total: 0 },
+    ],
+  );
+});
+
+test('resolveRankingGame: keeps a valid selection, falls back to the first game, null on empty', () => {
+  const games = [{ id: 'grape-ninja' }, { id: 'wine-quiz' }, { id: 'wine-target' }];
+  assert.equal(resolveRankingGame(games, 'wine-quiz'), 'wine-quiz');
+  assert.equal(resolveRankingGame(games, 'grape-ninja'), 'grape-ninja');
+  assert.equal(resolveRankingGame(games, 'missing'), 'grape-ninja');
+  assert.equal(resolveRankingGame(games, undefined), 'grape-ninja');
+  assert.equal(resolveRankingGame(games, null), 'grape-ninja');
+  assert.equal(resolveRankingGame([], 'wine-quiz'), null);
+  assert.equal(resolveRankingGame(null, 'wine-quiz'), null);
+  assert.equal(resolveRankingGame(undefined, 'wine-quiz'), null);
 });
 
 test('progressLabel: formats played/total progress and clamps invalid counts', () => {

@@ -212,6 +212,17 @@ export class ScoreManager {
     return this.storage.getGameLeaderboard(gameId, limit);
   }
 
+  /**
+   * Active player's position/score on the per-game ranking. Without a bound
+   * player this reports an unranked result over the game's board size.
+   */
+  getGameRank(gameId, limit = 50) {
+    if (!this.player) {
+      return { position: 0, players: this.getGameLeaderboard(gameId, limit).length, score: 0 };
+    }
+    return this.storage.getGameRank(gameId, this.player, limit);
+  }
+
   getGlobalLeaderboard(limit = 10) {
     return this.storage.getGlobalLeaderboard(limit);
   }

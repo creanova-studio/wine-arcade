@@ -98,6 +98,69 @@ test('getGameLeaderboard: one row per player with their best score at that stati
   assert.equal(storage.getPlayerSummary('Ana').bests['grape-ninja'], 180);
 });
 
+test('getGameLeaderboard: per-game isolation and best-score ordering per player', async () => {
+  const storage = memoryStorage();
+  await storage.init();
+  await storage.addScore('grape-ninja', 120, 20, {}, 'Ana');
+  await storage.addScore('grape-ninja', 60, 20, {}, 'Beto');
+  await storage.addScore('grape-ninja', 90, 20, {}, 'Ciro');
+  await storage.addScore('wine-quiz', 500, 20, {}, 'Beto');
+  await storage.addScore('wine-quiz', 100, 20, {}, 'Ana');
+
+  const ninja = storage.getGameLeaderboard('grape-ninja', 10);
+  assert.deepEqual(
+    ninja.map((e) => [e.player, e.gameId, e.score]),
+    [
+      ['Ana', 'grape-ninja', 120],
+      ['Ciro', 'grape-ninja', 90],
+      ['Beto', 'grape-ninja', 60],
+    ],
+  );
+  const quiz = storage.getGameLeaderboard('wine-quiz', 10);
+  assert.deepEqual(
+    quiz.map((e) => [e.player, e.gameId, e.score]),
+    [
+      ['Beto', 'wine-quiz', 500],
+      ['Ana', 'wine-quiz', 100],
+    ],
+  );
+  assert.deepEqual(storage.getGameLeaderboard('wine-target', 10), []);
+  assert.equal(storage.getGameLeaderboard('grape-ninja', 2).length, 2);
+});
+
+test('getGameRank: 1-based station position, board size and score; unranked is 0/0', async () => {
+  const storage = memoryStorage();
+  await storage.init();
+  await storage.addScore('grape-ninja', 120, 20, {}, 'Ana');
+  await storage.addScore('grape-ninja', 60, 20, {}, 'Beto');
+  await storage.addScore('grape-ninja', 90, 20, {}, 'Ciro');
+  await storage.addScore('wine-quiz', 500, 20, {}, 'Beto');
+
+  assert.deepEqual(storage.getGameRank('grape-ninja', 'Ana'), { position: 1, players: 3, score: 120 });
+  assert.deepEqual(storage.getGameRank('grape-ninja', 'ciro'), { position: 2, players: 3, score: 90 });
+  assert.deepEqual(storage.getGameRank('grape-ninja', 'Beto'), { position: 3, players: 3, score: 60 });
+  // A player with runs only at another station is unranked on this board.
+  assert.deepEqual(storage.getGameRank('wine-quiz', 'Ana'), { position: 0, players: 1, score: 0 });
+  assert.deepEqual(storage.getGameRank('grape-ninja', 'Nadie'), { position: 0, players: 3, score: 0 });
+  assert.deepEqual(storage.getGameRank('wine-target', 'Ana'), { position: 0, players: 0, score: 0 });
+  // Limit bounds the board used for position/players.
+  assert.deepEqual(storage.getGameRank('grape-ninja', 'Ana', 1), { position: 1, players: 1, score: 120 });
+});
+
+test('ScoreManager.getGameRank delegates for the active player and reports 0/board for no player', async () => {
+  const storage = memoryStorage();
+  await storage.init();
+  const score = new ScoreManager(storage, { gameIds: ['grape-ninja', 'wine-quiz'] });
+  await score.init();
+  await storage.addScore('grape-ninja', 120, 20, {}, 'Ana');
+  await storage.addScore('grape-ninja', 60, 20, {}, 'Beto');
+  assert.deepEqual(score.getGameRank('grape-ninja'), { position: 0, players: 2, score: 0 });
+  score.setPlayer('ana');
+  assert.deepEqual(score.getGameRank('grape-ninja'), { position: 1, players: 2, score: 120 });
+  score.setPlayer('Ciro');
+  assert.deepEqual(score.getGameRank('grape-ninja'), { position: 0, players: 2, score: 0 });
+});
+
 test('addScore returns station position, station players, accumulated position and totals', async () => {
   const storage = memoryStorage();
   await storage.init();

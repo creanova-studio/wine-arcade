@@ -228,6 +228,9 @@ export class GameManager {
       onRecords: () => {
         this.ui.showRecords({
           games: GAMES,
+          boards: Object.fromEntries(
+            GAMES.map((g) => [g.id, this.score.getGameLeaderboard(g.id, 5)]),
+          ),
           bests: this.score.bests,
           totalBest: this.score.getTotalBest(),
           stats: this.score.getStats(),
