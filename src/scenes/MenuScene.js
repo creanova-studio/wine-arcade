@@ -465,6 +465,40 @@ function createShadowTexture() {
   return canvasTexture(c);
 }
 
+function createGarlandGlintTexture() {
+  const [c, ctx] = makeCanvas(64, 64);
+  ctx.clearRect(0, 0, 64, 64);
+  ctx.translate(32, 32);
+  const core = ctx.createRadialGradient(0, 0, 0, 0, 0, 16);
+  core.addColorStop(0, 'rgba(255,251,234,1)');
+  core.addColorStop(0.32, 'rgba(255,226,154,0.62)');
+  core.addColorStop(1, 'rgba(255,196,104,0)');
+  ctx.fillStyle = core;
+  ctx.beginPath();
+  ctx.arc(0, 0, 16, 0, Math.PI * 2);
+  ctx.fill();
+  const drawSpikes = (len, width, alpha) => {
+    for (let i = 0; i < 4; i++) {
+      ctx.save();
+      ctx.rotate((i * Math.PI) / 2);
+      const grad = ctx.createLinearGradient(0, 0, len, 0);
+      grad.addColorStop(0, `rgba(255,248,224,${alpha})`);
+      grad.addColorStop(1, 'rgba(255,220,150,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(0, -width);
+      ctx.lineTo(len, 0);
+      ctx.lineTo(0, width);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+  };
+  drawSpikes(30, 1.6, 0.95);
+  drawSpikes(17, 2.5, 0.5);
+  return canvasTexture(c);
+}
+
 function createFallbackSealTexture() {
   const [c, ctx] = makeCanvas(256, 256);
   ctx.clearRect(0, 0, 256, 256);
@@ -1201,34 +1235,39 @@ export function createMenuScene(ctx, handlers = {}) {
   }
 
   // Bulb garlands: two catenaries across the sky/feria + bulbs along the arch.
+  // Sockets/glints mirror the feria mural: dark iron caps over warm cream/gold/
+  // amber bulbs on sagging cables, with a few additive star glints.
   const bulbPositions = [];
   const bulbColorList = [];
+  const bulbScales = [];
   const wireMat = reg(new THREE.LineBasicMaterial({ color: 0x2a0e20, transparent: true, opacity: 0.85 }));
   const warmPalette = [
-    [1.0, 0.88, 0.63],
-    [1.0, 0.95, 0.82],
-    [1.0, 0.7, 0.28],
-    [1.0, 0.49, 0.62],
-    [1.0, 0.82, 0.48],
+    [1.0, 0.94, 0.78],
+    [1.0, 0.88, 0.62],
+    [1.0, 0.81, 0.46],
+    [1.0, 0.68, 0.34],
+    [1.0, 0.6, 0.26],
   ];
   const garlandRng = mulberry32(4040);
   const garlandRows = [
     { x0: -5.4, x1: 5.4, y0: 4.45, sag: 1.0, z: -5.6, bulbs: 21 },
     { x0: -5.0, x1: 5.0, y0: 0.95, sag: 0.62, z: -5.85, bulbs: 18 },
   ];
-  for (const row of garlandRows) {
-    const pts = [];
-    for (let i = 0; i <= 28; i++) {
-      const t = i / 28;
-      pts.push(
-        new THREE.Vector3(
-          row.x0 + (row.x1 - row.x0) * t,
-          row.y0 - Math.sin(Math.PI * t) * row.sag,
-          row.z,
-        ),
-      );
+  const garlandWireVertices = [];
+  const addGarlandWire = (pointAt, samples = 30) => {
+    let prev = pointAt(0);
+    for (let i = 1; i <= samples; i++) {
+      const cur = pointAt(i / samples);
+      garlandWireVertices.push(prev[0], prev[1], prev[2], cur[0], cur[1], cur[2]);
+      prev = cur;
     }
-    archLayer.add(new THREE.Line(reg(new THREE.BufferGeometry().setFromPoints(pts)), wireMat));
+  };
+  for (const row of garlandRows) {
+    addGarlandWire((t) => [
+      row.x0 + (row.x1 - row.x0) * t,
+      row.y0 - Math.sin(Math.PI * t) * row.sag,
+      row.z,
+    ]);
     for (let i = 0; i < row.bulbs; i++) {
       const t = (i + 0.5) / row.bulbs;
       bulbPositions.push(
@@ -1238,15 +1277,25 @@ export function createMenuScene(ctx, handlers = {}) {
       );
       const c = warmPalette[Math.floor(garlandRng() * warmPalette.length)];
       bulbColorList.push(c[0], c[1], c[2]);
+      bulbScales.push(0.94 + garlandRng() * 0.16);
     }
   }
+  addGarlandWire((t) => {
+    const p = archCurve.getPoint(t);
+    return [p.x, p.y - 0.095, archZ + 0.12];
+  });
   for (let i = 0; i < 12; i++) {
     const t = (i + 0.5) / 12;
     const p = archCurve.getPoint(t);
     bulbPositions.push(p.x, p.y - 0.17, archZ + 0.12);
     const c = warmPalette[Math.floor(garlandRng() * warmPalette.length)];
     bulbColorList.push(c[0], c[1], c[2]);
+    bulbScales.push(0.94 + garlandRng() * 0.16);
   }
+  const garlandWireGeo = reg(new THREE.BufferGeometry());
+  garlandWireGeo.setAttribute('position', new THREE.Float32BufferAttribute(garlandWireVertices, 3));
+  archLayer.add(new THREE.LineSegments(garlandWireGeo, wireMat));
+
   const bulbCount = bulbPositions.length / 3;
   const bulbGeo = reg(new THREE.SphereGeometry(0.075, 8, 6));
   const bulbMat = reg(new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, fog: false }));
@@ -1254,7 +1303,9 @@ export function createMenuScene(ctx, handlers = {}) {
   const bulbMatrix = new THREE.Matrix4();
   const bulbColor = new THREE.Color();
   for (let i = 0; i < bulbCount; i++) {
-    bulbMatrix.makeTranslation(bulbPositions[i * 3], bulbPositions[i * 3 + 1], bulbPositions[i * 3 + 2]);
+    const s = bulbScales[i];
+    bulbMatrix.makeScale(s, s, s);
+    bulbMatrix.setPosition(bulbPositions[i * 3], bulbPositions[i * 3 + 1], bulbPositions[i * 3 + 2]);
     bulbMesh.setMatrixAt(i, bulbMatrix);
     bulbColor.setRGB(
       bulbColorList[i * 3] * 1.25,
@@ -1266,16 +1317,31 @@ export function createMenuScene(ctx, handlers = {}) {
   bulbMesh.instanceMatrix.needsUpdate = true;
   if (bulbMesh.instanceColor) bulbMesh.instanceColor.needsUpdate = true;
 
+  // Dark iron cap/socket with a top neck: one extra instanced draw call.
   const socketMat = reg(
     new THREE.MeshStandardMaterial({
-      color: 0x795b3b,
-      metalness: 0.58,
-      roughness: 0.42,
-      emissive: 0x140b05,
-      emissiveIntensity: 0.1,
+      color: 0x24141b,
+      metalness: 0.62,
+      roughness: 0.36,
+      emissive: 0x0d0609,
+      emissiveIntensity: 0.22,
     }),
   );
-  const socketGeo = reg(new THREE.CylinderGeometry(0.038, 0.052, 0.055, 8));
+  const socketGeo = reg(
+    new THREE.LatheGeometry(
+      [
+        new THREE.Vector2(0.0, -0.028),
+        new THREE.Vector2(0.028, -0.028),
+        new THREE.Vector2(0.046, -0.024),
+        new THREE.Vector2(0.052, -0.006),
+        new THREE.Vector2(0.038, 0.012),
+        new THREE.Vector2(0.022, 0.022),
+        new THREE.Vector2(0.016, 0.036),
+        new THREE.Vector2(0.0, 0.038),
+      ],
+      8,
+    ),
+  );
   const bulbSockets = new THREE.InstancedMesh(socketGeo, socketMat, bulbCount);
   const socketMatrix = new THREE.Matrix4();
   const socketPosition = new THREE.Vector3();
@@ -1283,11 +1349,55 @@ export function createMenuScene(ctx, handlers = {}) {
   const socketScale = new THREE.Vector3(1, 1, 1);
   for (let i = 0; i < bulbCount; i++) {
     socketPosition.set(bulbPositions[i * 3], bulbPositions[i * 3 + 1] + 0.075, bulbPositions[i * 3 + 2]);
+    socketScale.setScalar(bulbScales[i]);
     socketMatrix.compose(socketPosition, socketQuaternion, socketScale);
     bulbSockets.setMatrixAt(i, socketMatrix);
   }
   bulbSockets.instanceMatrix.needsUpdate = true;
   archLayer.add(bulbSockets, bulbMesh);
+
+  // A few tiny additive star glints selected from the bulb row.
+  const glintIndices = [];
+  const glintStep = Math.max(3, Math.floor(bulbCount / 9));
+  for (let i = 2; i < bulbCount; i += glintStep) glintIndices.push(i);
+  const glintPositions = [];
+  const glintColors = [];
+  const glintRng = mulberry32(5151);
+  for (const i of glintIndices) {
+    glintPositions.push(
+      bulbPositions[i * 3] + (glintRng() - 0.5) * 0.05,
+      bulbPositions[i * 3 + 1] + 0.015 + (glintRng() - 0.5) * 0.05,
+      bulbPositions[i * 3 + 2] + 0.06,
+    );
+    glintColors.push(
+      Math.min(1.4, bulbColorList[i * 3] * 1.25 + 0.1),
+      Math.min(1.4, bulbColorList[i * 3 + 1] * 1.25 + 0.08),
+      Math.min(1.4, bulbColorList[i * 3 + 2] * 1.25 + 0.06),
+    );
+  }
+  const glintCount = glintIndices.length;
+  const glintGeo = reg(new THREE.BufferGeometry());
+  glintGeo.setAttribute('position', new THREE.Float32BufferAttribute(glintPositions, 3));
+  glintGeo.setAttribute('color', new THREE.Float32BufferAttribute(glintColors, 3));
+  const glintMat = reg(
+    new THREE.PointsMaterial({
+      map: reg(createGarlandGlintTexture()),
+      color: 0xffffff,
+      vertexColors: true,
+      size: 0.34,
+      transparent: true,
+      opacity: 0.78,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      sizeAttenuation: true,
+      fog: false,
+      toneMapped: false,
+    }),
+  );
+  const bulbGlints = new THREE.Points(glintGeo, glintMat);
+  bulbGlints.frustumCulled = false;
+  bulbGlints.renderOrder = 3;
+  archLayer.add(bulbGlints);
 
   const bulbGlowGeo = reg(new THREE.BufferGeometry());
   bulbGlowGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(bulbPositions), 3));
@@ -2511,6 +2621,7 @@ export function createMenuScene(ctx, handlers = {}) {
       ray.mat.opacity = ray.baseOpacity * (0.82 + Math.sin(elapsed * 0.5 + ray.phase) * 0.18);
     }
     bulbGlowMat.opacity = 0.56 + Math.sin(elapsed * 1.4) * 0.12;
+    glintMat.opacity = 0.62 + Math.sin(elapsed * 1.9 + 0.6) * 0.2;
     for (const l of archLanterns) {
       l.glow.material.opacity = 0.48 + Math.sin(elapsed * 1.9 + l.phase) * 0.1;
       l.lantern.rotation.z = Math.sin(elapsed * 0.8 + l.phase) * 0.05;
@@ -2589,8 +2700,10 @@ export function createMenuScene(ctx, handlers = {}) {
       // ~294/36, low ~189/23, minimal ~126/15.
       starGeo.setDrawRange(0, Math.max(STAR_MIN_COUNT, Math.round(STAR_MAX_COUNT * q)));
       bulbGlowGeo.setDrawRange(0, Math.max(12, Math.round((bulbPositions.length / 3) * q)));
+      glintGeo.setDrawRange(0, Math.max(2, Math.round(glintCount * q)));
       starMat.size = 0.1 + 0.04 * q;
       bulbGlowMat.size = 0.9 + 0.2 * q;
+      glintMat.size = 0.24 + 0.1 * q;
       if (ctx?.renderer?.shadowMap) ctx.renderer.shadowMap.needsUpdate = true;
     },
   };
