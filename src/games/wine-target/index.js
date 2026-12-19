@@ -597,18 +597,28 @@ export default {
     trellis.position.set(0, 0, BACKDROP_Z_NEAR - 0.85);
     addBackdrop('trellis', trellis);
 
-    // Two sagging festoon strands of warm bulbs with additive halos, pushed
-    // back into the backdrop band so they frame the hall without blooming
-    // over the targets.
+    // Two sagging festoon strands of warm bulbs with additive halos, dark
+    // socket caps, a sagging cable and a few glints, pushed back into the
+    // backdrop band so they frame the hall without blooming over the targets.
     const BULB_COUNT = 26;
+    const BULB_GLINT_INDICES = [2, 5, 8, 12, 17, 22];
     const bulbGeo = own(new THREE.SphereGeometry(0.095, 8, 6));
-    const bulbMat = own(new THREE.MeshBasicMaterial({ color: 0xffc66e, toneMapped: true }));
+    const bulbMat = own(new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: true }));
     const bulbs = new THREE.InstancedMesh(bulbGeo, bulbMat, BULB_COUNT);
     bulbs.frustumCulled = false;
+    // Shared winery garland palette: cream / gold / amber cores and halos.
+    const bulbTints = [0xfff2d2, 0xffd88a, 0xffbe6a, 0xffcf86, 0xffe4b0].map(
+      (hex) => new THREE.Color(hex),
+    );
+    const bulbGlowTints = [0xffc27c, 0xffb45c, 0xffd27a, 0xffa95a].map((hex) => new THREE.Color(hex));
+    const socketGeo = own(new THREE.CylinderGeometry(0.075, 0.06, 0.095, 8));
+    const socketMat = own(new THREE.MeshBasicMaterial({ color: 0x2a1416 }));
+    const bulbSockets = new THREE.InstancedMesh(socketGeo, socketMat, BULB_COUNT);
+    bulbSockets.frustumCulled = false;
     const bulbGlowMat = own(
       new THREE.MeshBasicMaterial({
         map: tex('glow'),
-        color: 0xffb45c,
+        color: 0xffffff,
         transparent: true,
         opacity: 0.32,
         depthWrite: false,
@@ -620,25 +630,82 @@ export default {
     const bulbGlows = new THREE.InstancedMesh(own(new THREE.PlaneGeometry(1, 1)), bulbGlowMat, BULB_COUNT);
     bulbGlows.frustumCulled = false;
     bulbGlows.renderOrder = -3;
+    const bulbGlintMat = own(
+      new THREE.MeshBasicMaterial({
+        map: tex('glow'),
+        color: 0xfff4d8,
+        transparent: true,
+        opacity: 0.85,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        toneMapped: false,
+      }),
+    );
+    const bulbGlints = new THREE.InstancedMesh(
+      own(new THREE.PlaneGeometry(1, 1)),
+      bulbGlintMat,
+      BULB_GLINT_INDICES.length,
+    );
+    bulbGlints.frustumCulled = false;
+    bulbGlints.renderOrder = -2;
     const strands = [
       { xa: -5.6, xb: 5.6, y: B.top - 0.35, sag: 1.05, z: BULB_Z, count: 15 },
       { xa: -4.8, xb: 4.8, y: B.top - 2.15, sag: 0.8, z: BULB_Z + 0.12, count: 11 },
     ];
+    // One dark cable per strand, both strands in a single LineSegments draw.
+    const cablePositions = [];
+    const cableSegments = 18;
+    for (const strand of strands) {
+      for (let i = 0; i < cableSegments; i++) {
+        for (const ct of [i / cableSegments, (i + 1) / cableSegments]) {
+          cablePositions.push(
+            strand.xa + (strand.xb - strand.xa) * ct,
+            strand.y - Math.sin(ct * Math.PI) * strand.sag,
+            strand.z - 0.008,
+          );
+        }
+      }
+    }
+    const cableGeo = own(new THREE.BufferGeometry());
+    cableGeo.setAttribute('position', new THREE.Float32BufferAttribute(cablePositions, 3));
+    const cableMat = own(
+      new THREE.LineBasicMaterial({ color: 0x2a1416, transparent: true, opacity: 0.85 }),
+    );
+    const cables = new THREE.LineSegments(cableGeo, cableMat);
+    cables.frustumCulled = false;
+    addBackdrop('bulb', cables);
     let bulbIndex = 0;
+    let glintIndex = 0;
     for (const strand of strands) {
       for (let i = 0; i < strand.count; i++) {
         const t = strand.count > 1 ? i / (strand.count - 1) : 0;
         const x = strand.xa + (strand.xb - strand.xa) * t;
         const y = strand.y - Math.sin(t * Math.PI) * strand.sag;
-        setInstance(bulbs, bulbIndex, x, y, strand.z, 1, 1, 1);
+        const s = 0.86 + 0.28 * (((i * 3 + bulbIndex) % 5) / 4);
+        setInstance(bulbs, bulbIndex, x, y, strand.z, s, s, s);
+        bulbs.setColorAt(bulbIndex, bulbTints[(bulbIndex * 5 + 2) % bulbTints.length]);
+        setInstance(bulbSockets, bulbIndex, x, y + 0.098 * s, strand.z, s, s, s);
         setInstance(bulbGlows, bulbIndex, x, y, strand.z + 0.03, 0.95, 0.95, 1);
+        bulbGlows.setColorAt(bulbIndex, bulbGlowTints[bulbIndex % bulbGlowTints.length]);
+        if (glintIndex < BULB_GLINT_INDICES.length && BULB_GLINT_INDICES[glintIndex] === bulbIndex) {
+          const gs = 0.22 + 0.06 * (glintIndex % 3);
+          setInstance(bulbGlints, glintIndex, x + 0.03, y + 0.035, strand.z + 0.06, gs, gs, 1);
+          glintIndex += 1;
+        }
         bulbIndex += 1;
       }
     }
     bulbs.instanceMatrix.needsUpdate = true;
+    if (bulbs.instanceColor) bulbs.instanceColor.needsUpdate = true;
+    bulbSockets.instanceMatrix.needsUpdate = true;
     bulbGlows.instanceMatrix.needsUpdate = true;
+    if (bulbGlows.instanceColor) bulbGlows.instanceColor.needsUpdate = true;
+    bulbGlints.instanceMatrix.needsUpdate = true;
     addBackdrop('bulb', bulbs);
+    addBackdrop('bulb', bulbSockets);
     addBackdrop('bulb', bulbGlows);
+    addBackdrop('bulb', bulbGlints);
 
     // Subtle dust, confined to the backdrop band (never in front of the
     // playfield where it would read as floating objects).
@@ -1523,6 +1590,7 @@ export default {
       archWashA.intensity = 7.2 + 0.8 * Math.sin(time * 1.05 + 0.4);
       archWashB.intensity = 7.2 + 0.8 * Math.sin(time * 1.15 + 2.1);
       bulbGlowMat.opacity = 0.3 + 0.05 * Math.sin(time * 1.35);
+      bulbGlintMat.opacity = 0.68 + 0.22 * Math.sin(time * 2.1 + 0.7);
       hazeMat.opacity = 0.15 + 0.022 * Math.sin(time * 0.45 + 0.3);
 
       for (let i = 0; i < DUST_COUNT; i++) {

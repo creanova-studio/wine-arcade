@@ -156,6 +156,10 @@ const GARLAND_HALOS = [
   { g: 1, t: 0.8, base: 0.2 },
 ];
 const GARLAND_BULB_COUNT = GARLAND_DEFS.reduce((sum, def) => sum + def.count, 0);
+// Shared winery garland palette: cream / gold / amber cores.
+const GARLAND_TINTS = [0xfff2d2, 0xffe4b0, 0xffd88a, 0xffcf86, 0xffbe6a, 0xffe9b8];
+const GARLAND_GLINT_INDICES = [1, 5, 9, 13, 16, 18];
+const GARLAND_GLINT_COUNT = GARLAND_GLINT_INDICES.length;
 
 /** Build a normalized rolling-ridge silhouette (x -0.5..0.5, y 0..profile). */
 function buildRidgeGeometry(profile, topColor, bottomColor, segments = 48) {
@@ -347,6 +351,9 @@ export default {
     let postR = null;
     let garlandLights = [];
     let garlandBulbs = null;
+    let garlandSockets = null;
+    let garlandGlints = null;
+    let garlandGlintMat = null;
     let garlandWires = [];
     let dust = null;
     let basket = null;
@@ -540,15 +547,40 @@ export default {
     const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false });
     garlandBulbs = new THREE.InstancedMesh(bulbGeo, bulbMat, GARLAND_BULB_COUNT);
     garlandBulbs.frustumCulled = false;
-    const bulbTints = [0xffe4b0, 0xffcf86, 0xfff2d2, 0xffd79a].map(
-      (hex) => new THREE.Color(hex),
-    );
+    const bulbTints = GARLAND_TINTS.map((hex) => new THREE.Color(hex));
     for (let i = 0; i < GARLAND_BULB_COUNT; i += 1) {
-      garlandBulbs.setColorAt(i, bulbTints[i % bulbTints.length]);
+      garlandBulbs.setColorAt(i, bulbTints[(i * 5 + 2) % bulbTints.length]);
     }
     if (garlandBulbs.instanceColor) garlandBulbs.instanceColor.needsUpdate = true;
     scene.add(garlandBulbs);
     register(bulbGeo, bulbMat);
+
+    // Dark socket caps seated on top of every bulb (same transforms, one draw
+    // call) so the garland reads as real festoon hardware, matching the menu.
+    const socketGeo = new THREE.CylinderGeometry(0.046, 0.036, 0.062, 8);
+    const socketMat = new THREE.MeshBasicMaterial({ color: 0x2a1416, fog: false });
+    garlandSockets = new THREE.InstancedMesh(socketGeo, socketMat, GARLAND_BULB_COUNT);
+    garlandSockets.frustumCulled = false;
+    scene.add(garlandSockets);
+    register(socketGeo, socketMat);
+
+    // A few tiny warm glints (single additive instanced draw call).
+    const glintGeo = new THREE.PlaneGeometry(0.18, 0.18);
+    garlandGlintMat = new THREE.MeshBasicMaterial({
+      map: tex('glow'),
+      color: 0xfff4d8,
+      transparent: true,
+      opacity: 0.8,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+      toneMapped: false,
+    });
+    garlandGlints = new THREE.InstancedMesh(glintGeo, garlandGlintMat, GARLAND_GLINT_COUNT);
+    garlandGlints.frustumCulled = false;
+    garlandGlints.renderOrder = 2;
+    scene.add(garlandGlints);
+    register(glintGeo, garlandGlintMat);
 
     const dustRng = mulberry32(1337);
     const dustPositions = new Float32Array(DUST_COUNT * 3);
@@ -786,6 +818,7 @@ export default {
       }
 
       let bulbIndex = 0;
+      let glintIndex = 0;
       for (let gi = 0; gi < GARLAND_DEFS.length; gi += 1) {
         const def = GARLAND_DEFS[gi];
         for (let i = 0; i < def.count; i += 1) {
@@ -797,10 +830,24 @@ export default {
           _layoutScale.set(s, s, s);
           _layoutMatrix.compose(_layoutPos, _layoutQ, _layoutScale);
           garlandBulbs.setMatrixAt(bulbIndex, _layoutMatrix);
+          // Socket cap rides on the bulb transform, seated just above its top.
+          _layoutPos.set(x, y + 0.058 * s, def.z);
+          _layoutMatrix.compose(_layoutPos, _layoutQ, _layoutScale);
+          garlandSockets.setMatrixAt(bulbIndex, _layoutMatrix);
+          if (glintIndex < GARLAND_GLINT_COUNT && GARLAND_GLINT_INDICES[glintIndex] === bulbIndex) {
+            const gs = 0.8 + 0.35 * ((glintIndex % 3) / 2);
+            _layoutPos.set(x + 0.016 * s, y + 0.018 * s, def.z + 0.06);
+            _layoutScale.set(gs, gs, gs);
+            _layoutMatrix.compose(_layoutPos, _layoutQ, _layoutScale);
+            garlandGlints.setMatrixAt(glintIndex, _layoutMatrix);
+            glintIndex += 1;
+          }
           bulbIndex += 1;
         }
       }
       garlandBulbs.instanceMatrix.needsUpdate = true;
+      garlandSockets.instanceMatrix.needsUpdate = true;
+      garlandGlints.instanceMatrix.needsUpdate = true;
 
       for (let i = 0; i < garlandLights.length; i += 1) {
         const sprite = garlandLights[i];
@@ -1289,6 +1336,7 @@ export default {
         const flicker = 0.9 + 0.1 * Math.sin(tNow * (1.1 + i * 0.23) + i * 1.7);
         sprite.scale.set(base * flicker, base * flicker, 1);
       }
+      garlandGlintMat.opacity = 0.68 + 0.22 * Math.sin(tNow * 2.1 + 0.7);
       dust.rotation.z += step * 0.012;
       dust.position.y = bounds.cy + Math.sin(tNow * 0.3) * 0.22;
       particles.update(step);

@@ -255,10 +255,39 @@ export default {
 
     const bulbCount = 7;
     const bulbGeo = own(new THREE.SphereGeometry(0.055, 10, 8));
-    const bulbMat = own(new THREE.MeshBasicMaterial({ color: 0xffe2a6, toneMapped: false }));
+    const bulbMat = own(new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }));
     const bulbs = new THREE.InstancedMesh(bulbGeo, bulbMat, bulbCount);
+    // Shared winery garland palette: cream / gold / amber cores.
+    const bulbTints = [0xfff2d2, 0xffe4b0, 0xffd88a, 0xffcf86, 0xffbe6a].map(
+      (hex) => new THREE.Color(hex),
+    );
+    const socketGeo = own(new THREE.CylinderGeometry(0.046, 0.036, 0.062, 8));
+    const socketMat = own(new THREE.MeshBasicMaterial({ color: 0x2a1416, toneMapped: false }));
+    const bulbSockets = new THREE.InstancedMesh(socketGeo, socketMat, bulbCount);
+    bulbSockets.frustumCulled = false;
+    const bulbGlintMat = own(
+      new THREE.MeshBasicMaterial({
+        map: tex('glow'),
+        color: 0xfff4d8,
+        transparent: true,
+        opacity: 0.78,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        toneMapped: false,
+      }),
+    );
+    const glintIndices = [1, 3, 5];
+    const bulbGlints = new THREE.InstancedMesh(
+      own(new THREE.PlaneGeometry(0.26, 0.26)),
+      bulbGlintMat,
+      glintIndices.length,
+    );
+    bulbGlints.frustumCulled = false;
+    bulbGlints.renderOrder = 1;
     const bulbGlows = [];
     const dummy = new THREE.Object3D();
+    let glintSlot = 0;
     for (let i = 0; i < bulbCount; i++) {
       const t = (i + 1) / (bulbCount + 1);
       const bx = -3.45 + 6.9 * t;
@@ -266,6 +295,19 @@ export default {
       dummy.position.set(bx, by, -2.58);
       dummy.updateMatrix();
       bulbs.setMatrixAt(i, dummy.matrix);
+      bulbs.setColorAt(i, bulbTints[(i * 5 + 2) % bulbTints.length]);
+      dummy.position.set(bx, by + 0.058, -2.58);
+      dummy.updateMatrix();
+      bulbSockets.setMatrixAt(i, dummy.matrix);
+      if (glintSlot < glintIndices.length && glintIndices[glintSlot] === i) {
+        const gs = 0.78 + 0.2 * (glintSlot % 2);
+        dummy.position.set(bx + 0.012, by + 0.016, -2.54);
+        dummy.scale.set(gs, gs, 1);
+        dummy.updateMatrix();
+        bulbGlints.setMatrixAt(glintSlot, dummy.matrix);
+        dummy.scale.set(1, 1, 1);
+        glintSlot += 1;
+      }
       const glow = createGlowSprite(i % 2 === 0 ? 0xffd27a : 0xffb45e, 0.72 + (i % 3) * 0.08);
       glow.position.set(bx, by - 0.02, -2.6);
       glow.material.opacity = 0.48;
@@ -274,7 +316,10 @@ export default {
       bulbGlows.push(glow);
     }
     bulbs.instanceMatrix.needsUpdate = true;
-    scene.add(bulbs);
+    if (bulbs.instanceColor) bulbs.instanceColor.needsUpdate = true;
+    bulbSockets.instanceMatrix.needsUpdate = true;
+    bulbGlints.instanceMatrix.needsUpdate = true;
+    scene.add(bulbs, bulbSockets, bulbGlints);
 
     // Paired warm lanterns flanking the showcase window (shared model).
     const lanternHalos = [];
@@ -843,6 +888,7 @@ export default {
       for (let i = 0; i < bulbGlows.length; i++) {
         bulbGlows[i].material.opacity = 0.48 + 0.08 * Math.sin(time * 1.7 + i * 1.3);
       }
+      bulbGlintMat.opacity = 0.62 + 0.2 * Math.sin(time * 2.1 + 0.7);
       for (let i = 0; i < lanternHalos.length; i++) {
         lanternHalos[i].material.opacity = 0.5 + 0.08 * Math.sin(time * 2.1 + i * 1.6);
       }
