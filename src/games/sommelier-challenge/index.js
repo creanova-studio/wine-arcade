@@ -38,6 +38,8 @@ const TABLE_PLANK_COUNT = 6;
 const MATCH_BURST = 22;
 const PARTICLE_COLORS = [0xf2d28e, 0xf7efe1, 0x90143b];
 const CELEBRATION_COLORS = [0xf2d28e, 0xf7efe1, 0xd6ad62, 0xa8325a, 0x90143b];
+// Shared warm garland palette: cream, gold and amber bulbs.
+const BULB_TINTS = [0xfff2d2, 0xffe4b0, 0xf2b45e, 0xffe9b8].map((hex) => new THREE.Color(hex));
 const PICK_HINT = 'Elegí un nivel';
 
 // Scratch objects (never allocate inside update).
@@ -255,8 +257,8 @@ export default {
     const tableMat = new THREE.MeshStandardMaterial({
       map: tex('woodDark'),
       color: 0xc89b76,
-      roughness: 0.56,
-      metalness: 0.08,
+      roughness: 0.68,
+      metalness: 0.04,
     });
     track(tableGeo, tableMat);
     const table = new THREE.Mesh(tableGeo, tableMat);
@@ -310,7 +312,7 @@ export default {
     const lampMat = new THREE.MeshBasicMaterial({
       map: lampTex,
       transparent: true,
-      opacity: 0.46,
+      opacity: 0.24,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       toneMapped: false,
@@ -335,7 +337,7 @@ export default {
     const scrimMat = new THREE.MeshBasicMaterial({
       map: scrimTex,
       transparent: true,
-      opacity: 0.44,
+      opacity: 0.5,
       depthWrite: false,
       toneMapped: false,
       fog: false,
@@ -347,14 +349,19 @@ export default {
     scene.add(gridScrim);
 
     // ---- String lights along two sagging rows near the top --------------
+    // Dark socket caps under each bulb and varied cream/gold/amber tints keep
+    // the festoon detailed without extra draw calls or per-frame allocations.
     const bulbGeo = new THREE.SphereGeometry(0.075, 8, 6);
     const bulbMat = new THREE.MeshStandardMaterial({
-      color: 0xffe8bc,
+      color: 0xffffff,
       emissive: 0xffc873,
-      emissiveIntensity: 1.35,
-      roughness: 0.4,
-      metalness: 0.1,
+      emissiveIntensity: 1.0,
+      roughness: 0.6,
+      metalness: 0,
+      toneMapped: true,
     });
+    const socketGeo = new THREE.CylinderGeometry(0.052, 0.036, 0.072, 8);
+    const socketMat = new THREE.MeshBasicMaterial({ color: 0x2a1518, toneMapped: true });
     const haloPositions = new Float32Array(BULBS * 3);
     const bulbHaloGeo = new THREE.BufferGeometry();
     bulbHaloGeo.setAttribute('position', new THREE.BufferAttribute(haloPositions, 3));
@@ -363,7 +370,7 @@ export default {
       map: tex('glow'),
       color: 0xffd58f,
       transparent: true,
-      opacity: 0.36,
+      opacity: 0.26,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       sizeAttenuation: true,
@@ -376,14 +383,16 @@ export default {
       new THREE.BufferAttribute(new Float32Array(WIRE_SEGMENTS * 4 * 3), 3),
     );
     const wireMat = new THREE.LineBasicMaterial({ color: 0x35161c, transparent: true, opacity: 0.72 });
-    track(bulbGeo, bulbMat, bulbHaloGeo, bulbHaloMat, wireGeo, wireMat);
+    track(bulbGeo, bulbMat, socketGeo, socketMat, bulbHaloGeo, bulbHaloMat, wireGeo, wireMat);
     const bulbs = new THREE.InstancedMesh(bulbGeo, bulbMat, BULBS);
     bulbs.frustumCulled = false;
+    const sockets = new THREE.InstancedMesh(socketGeo, socketMat, BULBS);
+    sockets.frustumCulled = false;
     const bulbHalos = new THREE.Points(bulbHaloGeo, bulbHaloMat);
     bulbHalos.frustumCulled = false;
     const wireLines = new THREE.LineSegments(wireGeo, wireMat);
     wireLines.frustumCulled = false;
-    scene.add(bulbs, bulbHalos, wireLines);
+    scene.add(bulbs, sockets, bulbHalos, wireLines);
 
     // ---- Floating dust motes and out-of-focus bokeh ---------------------
     const dustCount = DUST_COUNT;
@@ -397,7 +406,7 @@ export default {
       map: tex('glow'),
       color: 0xffe0b0,
       transparent: true,
-      opacity: 0.58,
+      opacity: 0.48,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       sizeAttenuation: true,
@@ -420,7 +429,7 @@ export default {
       map: tex('glow'),
       color: 0xffc17a,
       transparent: true,
-      opacity: 0.16,
+      opacity: 0.12,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       sizeAttenuation: true,
@@ -467,9 +476,34 @@ export default {
     scene.add(particles.points);
 
     // ---- Shared card assets (created once per game) ---------------------
+    // Sharpen mip sampling at oblique card angles while staying within the
+    // renderer's supported anisotropy limit; mipmaps remain enabled.
+    const cardBackTex = tex('cardBack');
+    const cardFaceTex = tex('cardFace');
+    const maxAniso = ctx.renderer?.capabilities?.getMaxAnisotropy?.();
+    const cardAnisotropy = Number.isFinite(maxAniso) && maxAniso > 0 ? Math.min(maxAniso, 16) : 8;
+    for (const map of [cardBackTex, cardFaceTex]) {
+      if (!map) continue;
+      map.anisotropy = cardAnisotropy;
+      map.needsUpdate = true;
+    }
     const cardGeo = new THREE.BoxGeometry(1, 1, CARD_THICKNESS);
-    const backMat = new THREE.MeshStandardMaterial({ map: tex('cardBack'), roughness: 0.5, metalness: 0.12 });
-    const frontMat = new THREE.MeshStandardMaterial({ map: tex('cardFace'), roughness: 0.55 });
+    // Matte, non-metallic stock with minimal environment response: no white
+    // sheen across the artwork, keeping the printed face crisp and even.
+    const backMat = new THREE.MeshStandardMaterial({
+      map: cardBackTex,
+      roughness: 0.98,
+      metalness: 0,
+      envMapIntensity: 0.05,
+      toneMapped: true,
+    });
+    const frontMat = new THREE.MeshStandardMaterial({
+      map: cardFaceTex,
+      roughness: 0.96,
+      metalness: 0,
+      envMapIntensity: 0.04,
+      toneMapped: true,
+    });
     const cardMaterials = [backMat, backMat, backMat, backMat, frontMat, backMat];
     track(cardGeo, backMat, frontMat);
 
@@ -579,9 +613,15 @@ export default {
           const y = def.baseY - Math.sin(t * Math.PI) * def.sag;
           _dummy.position.set(x, y, def.z);
           _dummy.rotation.set(0, 0, 0);
-          _dummy.scale.setScalar(0.86 + ((idx * 5) % 7) * 0.035);
+          const bulbScale = 0.86 + ((idx * 5) % 7) * 0.035;
+          _dummy.scale.setScalar(bulbScale);
           _dummy.updateMatrix();
           bulbs.setMatrixAt(idx, _dummy.matrix);
+          bulbs.setColorAt(idx, BULB_TINTS[(idx * 3 + r) % BULB_TINTS.length]);
+          // Dark socket cap hugs the top of the bulb and meets the wire.
+          _dummy.position.set(x, y + 0.052 * bulbScale, def.z);
+          _dummy.updateMatrix();
+          sockets.setMatrixAt(idx, _dummy.matrix);
           const h = idx * 3;
           haloPositions[h] = x;
           haloPositions[h + 1] = y;
@@ -600,6 +640,8 @@ export default {
         }
       }
       bulbs.instanceMatrix.needsUpdate = true;
+      if (bulbs.instanceColor) bulbs.instanceColor.needsUpdate = true;
+      sockets.instanceMatrix.needsUpdate = true;
       bulbHaloGeo.attributes.position.needsUpdate = true;
       wireGeo.attributes.position.needsUpdate = true;
     }
@@ -728,8 +770,8 @@ export default {
       duskBand.scale.set(duskVisW * 1.1, duskH, 1);
 
       // Warm lamp pool spilling from the string lights onto the top rail.
-      tableLamp.position.set(bounds.cx, tableTop - 0.38, TABLE_Z + 0.75);
-      tableLamp.scale.set(table.scale.x * 0.98, Math.max(1.6, table.scale.y * 0.2), 1);
+      tableLamp.position.set(bounds.cx, tableTop - 0.26, TABLE_Z + 0.75);
+      tableLamp.scale.set(table.scale.x * 0.9, Math.max(1.35, table.scale.y * 0.16), 1);
 
       // Dark scrim centred on the playfield keeps the card grid legible.
       gridScrim.position.set(bounds.cx, bounds.cy - 0.25, TABLE_Z + 0.56);
@@ -1102,9 +1144,9 @@ export default {
       updateCards(step, elapsed);
 
       // Bulbs flicker softly, dust and bokeh drift without wrapping or allocating.
-      bulbMat.emissiveIntensity = 1.28 + Math.sin(elapsed * 1.5) * 0.22;
-      bulbHaloMat.opacity = 0.36 + Math.sin(elapsed * 1.5) * 0.06;
-      lampMat.opacity = 0.46 + Math.sin(elapsed * 0.9) * 0.05;
+      bulbMat.emissiveIntensity = 1.0 + Math.sin(elapsed * 1.5) * 0.16;
+      bulbHaloMat.opacity = 0.26 + Math.sin(elapsed * 1.5) * 0.04;
+      lampMat.opacity = 0.24 + Math.sin(elapsed * 0.9) * 0.03;
       duskMat.opacity = 0.55 + Math.sin(elapsed * 0.42) * 0.05;
       for (let i = 0; i < dustCount; i++) {
         const p = i * 3;
@@ -1176,7 +1218,7 @@ export default {
       scene,
       camera,
       bloom: true,
-      bloomStrength: 0.76,
+      bloomStrength: 0.6,
       environmentIntensity: 0.42,
       update,
       onResize() {
