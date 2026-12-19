@@ -14,7 +14,6 @@ import {
   Materials,
   createBasket,
   createWineObject,
-  createVinePost,
 } from '../../objects/models.js';
 import { textTexture } from '../../objects/textures.js';
 import { ParticleSystem } from '../../effects/ParticleSystem.js';
@@ -347,8 +346,6 @@ export default {
     let barrelL = null;
     let barrelR = null;
     let barrelHalfHeight = 1.175;
-    let postL = null;
-    let postR = null;
     let garlandLights = [];
     let garlandBulbs = null;
     let garlandSockets = null;
@@ -495,15 +492,6 @@ export default {
     barrelR.scale.setScalar(BARREL_R_SCALE);
     barrelR.rotation.y = -0.4;
     scene.add(barrelR);
-
-    postL = createVinePost();
-    postL.scale.setScalar(1.12);
-    scene.add(postL);
-
-    postR = createVinePost();
-    postR.scale.setScalar(1.02);
-    postR.rotation.y = 0.15;
-    scene.add(postR);
 
     const garlandGlowMat = new THREE.SpriteMaterial({
       map: tex('glow'),
@@ -800,8 +788,6 @@ export default {
         barrelBaseY(-2.5) + barrelHalfHeight * BARREL_R_SCALE,
         -2.5,
       );
-      postL.position.set(bounds.left + 0.45, bounds.bottom + 0.35, -4.2);
-      postR.position.set(bounds.right - 0.45, bounds.bottom + 0.35, -4.4);
       horizonLamp.position.set(bounds.cx, bounds.bottom + bounds.height * 0.34, -3.2);
 
       for (let gi = 0; gi < GARLAND_DEFS.length; gi += 1) {
