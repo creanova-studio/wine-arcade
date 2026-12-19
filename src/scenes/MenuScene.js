@@ -1462,7 +1462,7 @@ export function createMenuScene(ctx, handlers = {}) {
   {
     const cart = createWineCart();
     cart.scale.setScalar(0.95);
-    const cartBarrel = createBarrel({ withTop: true });
+    const cartBarrel = createBarrel();
     cartBarrel.scale.setScalar(0.43);
     cartBarrel.position.set(-0.42, 1.14, 0);
     cart.add(cartBarrel);
@@ -1527,7 +1527,7 @@ export function createMenuScene(ctx, handlers = {}) {
 
   // Low flanking props by the arch base (below the JUGAR button).
   {
-    const bL = createBarrel({ withTop: true });
+    const bL = createBarrel();
     bL.scale.setScalar(0.44);
     addAnchored(bL, { z: -5.2, fx: -0.68, y: -6.43 });
     const bR = createCrate();
