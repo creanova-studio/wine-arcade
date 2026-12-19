@@ -198,8 +198,9 @@ async function main() {
       return false;
     };
     if (only && only.includes('hero')) {
-      // Responsive hero QA: seed the accumulated ranking through the public
-      // storage API, refresh the menu and verify the hero framing metrics.
+      // Responsive hero QA: seed the per-game ranking (default station
+      // grape-ninja) through the public storage API, refresh the menu and
+      // verify the hero framing metrics.
       await cdp.eval(`(async () => {
         const storage = __WINE_ARCADE__.manager.storage;
         const names = ['ANA', 'BETO', 'CAMI', 'DANI', 'ELSA', 'FEDE', 'GABI', 'HUGO'];
@@ -240,6 +241,8 @@ async function main() {
           tagline: box('.menu-tagline-wrap'),
           ranking: box('.hero-ranking'),
           rankingRows: document.querySelectorAll('.hero-ranking-row').length,
+          tabs: document.querySelectorAll('.menu-ranking-tab').length,
+          selectedGame: document.querySelector('.menu-ranking-tab.is-selected')?.dataset.gameId ?? null,
           play: box('.menu-play'),
           footer: box('.menu-footer'),
           errors: __WINE_ARCADE__.getErrors().length,

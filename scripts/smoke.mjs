@@ -9,9 +9,10 @@
  * station is played once (score 120), a played card and a direct API call are
  * both blocked, the accumulated total grows to 600 with 5/5 progress, the
  * fifth results screen offers VER TOTAL FINAL → final summary modal →
- * TERMINAR clears the player and returns to the hero (whose ranking panel was
- * empty at boot and now lists ANA 600). Asserts there are no console errors
- * or runtime exceptions. Screenshots go to artifacts/smoke/.
+ * TERMINAR clears the player and returns to the hero (whose per-game ranking
+ * panel was empty at boot and now lists ANA 120 on the default grape-ninja
+ * tab, plus the same 120 after switching station tabs). Asserts there are no
+ * console errors or runtime exceptions. Screenshots go to artifacts/smoke/.
  *
  * Usage: node scripts/smoke.mjs [--headed] [--keep]
  *   SMOKE_ONLY=wine-quiz[,otro] runs the boot plus only the listed stations
@@ -389,6 +390,9 @@ async function main() {
       ranking: !!document.querySelector('.menu-ranking .hero-ranking'),
       rankingEmpty: !!document.querySelector('.hero-ranking .hero-ranking-empty'),
       rankingRows: document.querySelectorAll('.hero-ranking-row').length,
+      rankingTabs: document.querySelectorAll('.menu-ranking-tab').length,
+      selectedTab: document.querySelector('.menu-ranking-tab.is-selected')?.dataset.gameId || '',
+      selectedPressed: document.querySelector('.menu-ranking-tab.is-selected')?.getAttribute('aria-pressed') || '',
     })`);
     check('boot → menú principal', true);
     check('overlay del menú presente (.menu-layer)', boot.menuDom);
@@ -397,6 +401,11 @@ async function main() {
       'ranking del hero: panel presente y vacío al inicio',
       boot.ranking && boot.rankingEmpty && boot.rankingRows === 0,
       `panel=${boot.ranking} vacío=${boot.rankingEmpty} filas=${boot.rankingRows}`,
+    );
+    check(
+      'ranking del hero: 5 pestañas por juego con grape-ninja seleccionada',
+      boot.rankingTabs === 5 && boot.selectedTab === 'grape-ninja' && boot.selectedPressed === 'true',
+      `pestañas=${boot.rankingTabs} seleccionada=${boot.selectedTab} aria-pressed=${boot.selectedPressed}`,
     );
     await cdp.screenshot('01-menu');
 
@@ -779,17 +788,17 @@ async function main() {
           })()`);
           let heroRankingAfter = await readHeroRanking();
           for (const rt0 = Date.now(); Date.now() - rt0 < 5000; ) {
-            if (heroRankingAfter.container && heroRankingAfter.list && heroRankingAfter.rows.some((r) => /ANA/i.test(r) && r.includes('600'))) break;
+            if (heroRankingAfter.container && heroRankingAfter.list && heroRankingAfter.rows.some((r) => /ANA/i.test(r) && r.includes('120'))) break;
             await sleep(120);
             heroRankingAfter = await readHeroRanking();
           }
           check(
-            'ranking del hero muestra a ANA con 600 tras el turno',
+            'ranking del hero muestra a ANA con 120 en grape-ninja tras el turno',
             heroRankingAfter.container &&
               heroRankingAfter.list &&
               !heroRankingAfter.empty &&
               heroRankingAfter.view === 'hero' &&
-              heroRankingAfter.rows.some((r) => /ANA/i.test(r) && r.includes('600')),
+              heroRankingAfter.rows.some((r) => /ANA/i.test(r) && r.includes('120')),
             JSON.stringify(heroRankingAfter),
           );
 
@@ -816,11 +825,40 @@ async function main() {
             JSON.stringify(reentry),
           );
 
-          // Records keep the accumulated player ranking — ANA 600.
+          // Records show one per-game ranking block per station — ANA 120 in
+          // each game, and the header keeps the best single-run score.
           await tap('.menu-records');
           await sleep(500);
-          const recordsText = await cdp.eval(`document.querySelector('.records-card')?.textContent || ''`);
-          check('récords listan la tabla acumulada de jugadores — ANA 600', /ANA/.test(recordsText) && /600/.test(recordsText), recordsText.slice(0, 200).replace(/\s+/g, ' '));
+          const recordsUi = await cdp.eval(`(() => {
+            const card = document.querySelector('.records-card');
+            const blocks = [...document.querySelectorAll('.records-card .records-game-block')].map((b) => ({
+              title: b.querySelector('.records-sub')?.textContent?.trim() || '',
+              rows: [...b.querySelectorAll('.record-row.player-row')].map((r) => ({
+                name: r.querySelector('.record-name')?.textContent?.trim() || '',
+                score: r.querySelector('.record-score')?.textContent?.trim() || '',
+              })),
+              empty: !!b.querySelector('.records-empty'),
+            }));
+            return {
+              present: !!card,
+              blocks,
+              total: document.querySelector('#records-total')?.textContent?.replace(/\\s+/g, ' ').trim() || '',
+              bestScore: document.querySelector('#records-total b')?.textContent?.trim() || '',
+            };
+          })()`);
+          const firstBlock = recordsUi.blocks[0];
+          const anaFirst = firstBlock?.rows.find((r) => /^ANA$/i.test(r.name));
+          check(
+            'récords listan el ranking por juego — 5 bloques y ANA 120 en el primero',
+            recordsUi.present &&
+              recordsUi.blocks.length === 5 &&
+              firstBlock?.title === 'Grape Ninja' &&
+              recordsUi.blocks.every((b) => !b.empty && b.rows.some((r) => /^ANA$/i.test(r.name) && r.score === '120')) &&
+              anaFirst?.score === '120' &&
+              /MEJOR PUNTAJE EN UNA PARTIDA/i.test(recordsUi.total) &&
+              recordsUi.bestScore === '120',
+            JSON.stringify({ total: recordsUi.total, blocks: recordsUi.blocks }).slice(0, 400),
+          );
           await cdp.screenshot('21-records-played');
           await tap('.records-close');
           await sleep(400);
@@ -915,8 +953,9 @@ async function main() {
       }
     }
 
-    // Hero ranking on the start screen (S10): after ANA (600) and BETO (60),
-    // the panel is a required check with rows ordered by accumulated total.
+    // Hero ranking on the start screen (S1): per-game leaderboard with station
+    // tabs. Default tab is grape-ninja: ANA's best there is 120 (five runs of
+    // 120), BETO's is 60, ordered best first.
     await cdp.eval('__WINE_ARCADE__.toMenu()');
     await waitState((s) => s.state === 'menu' && s.view === 'hero', 8000, 'hero ranking final').catch(() => null);
     await sleep(800);
@@ -934,23 +973,57 @@ async function main() {
         list: !!list,
         empty: !!document.querySelector('.menu-ranking .hero-ranking-empty'),
         view: __WINE_ARCADE__.getState().view,
+        selectedGame: document.querySelector('.menu-ranking-tab.is-selected')?.dataset.gameId || '',
         rows,
       };
     })()`);
     const anaRank = heroRanking.rows.find((r) => /^ANA$/i.test(r.name));
     const betoRank = heroRanking.rows.find((r) => /^BETO$/i.test(r.name));
     check(
-      'ranking del hero: panel con filas ANA 600 y BETO 60 en orden',
+      'ranking del hero (grape-ninja): filas ANA 120 y BETO 60 en orden',
       heroRanking.container &&
         heroRanking.list &&
         !heroRanking.empty &&
         heroRanking.view === 'hero' &&
+        heroRanking.selectedGame === 'grape-ninja' &&
         heroRanking.rows.length >= 2 &&
-        anaRank?.total.includes('600') &&
-        betoRank?.total.includes('60') &&
+        anaRank?.total === '120' &&
+        betoRank?.total === '60' &&
         heroRanking.rows.indexOf(anaRank) < heroRanking.rows.indexOf(betoRank),
       JSON.stringify(heroRanking.rows),
     );
+
+    // Switch station tab with a real touch: wine-target only has ANA (120),
+    // BETO only played grape-ninja so he must not appear here.
+    const wineTargetTabTapped = await tap('.menu-ranking-tab[data-game-id="wine-target"]');
+    await sleep(500);
+    const wineTargetRanking = await cdp.eval(`(() => {
+      const rows = [...document.querySelectorAll('.menu-ranking .hero-ranking-row')].map((n) => ({
+        name: n.querySelector('.hero-ranking-name')?.textContent?.trim() || '',
+        total: n.querySelector('.hero-ranking-total')?.textContent?.trim() || '',
+      }));
+      return {
+        selectedGame: document.querySelector('.menu-ranking-tab.is-selected')?.dataset.gameId || '',
+        selectedPressed: document.querySelector('.menu-ranking-tab.is-selected')?.getAttribute('aria-pressed') || '',
+        empty: !!document.querySelector('.menu-ranking .hero-ranking-empty'),
+        rows,
+      };
+    })()`);
+    const anaWineTarget = wineTargetRanking.rows.find((r) => /^ANA$/i.test(r.name));
+    const betoInWineTarget = wineTargetRanking.rows.some((r) => /^BETO$/i.test(r.name));
+    check(
+      'ranking del hero: elegir wine-target muestra ANA 120 y sin BETO',
+      wineTargetTabTapped &&
+        wineTargetRanking.selectedGame === 'wine-target' &&
+        wineTargetRanking.selectedPressed === 'true' &&
+        !wineTargetRanking.empty &&
+        anaWineTarget?.total === '120' &&
+        !betoInWineTarget,
+      JSON.stringify({ tapped: wineTargetTabTapped, ...wineTargetRanking }),
+    );
+    // Restore the default station tab for the final screenshot.
+    await tap('.menu-ranking-tab[data-game-id="grape-ninja"]');
+    await sleep(400);
 
     const errors = await cdp.eval('__WINE_ARCADE__.getErrors()');
     const finalState = await cdp.eval('__WINE_ARCADE__.getState()');
