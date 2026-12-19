@@ -5,7 +5,6 @@ import {
   createSliceable,
   createWineObject,
   createGlowSprite,
-  createVinePost,
 } from '../../objects/models.js';
 import { ParticleSystem } from '../../effects/ParticleSystem.js';
 import { SliceTrail } from '../../effects/SliceTrail.js';
@@ -258,7 +257,7 @@ export default {
     scene.add(farRidge);
 
     // Near ridge and vineyard floor band: smooth rolling foreground hills that
-    // ground the trellis posts and close the frame with warm reflected dusk
+    // ground the lower trellis and close the frame with warm reflected dusk
     // light sheening the soil.
     const NEAR_RIDGE_TOP = -4.84;
     const NEAR_RIDGE_SPAN = 11;
@@ -323,18 +322,31 @@ export default {
     nearRidge.renderOrder = -7;
     scene.add(nearRidge);
 
-    // Warm string lights (guirnaldas) across the top of the playfield.
+    // Warm string lights (guirnaldas) across the top of the playfield: dark
+    // sockets under each bulb, varied cream/amber bulbs, a thin sagging cable
+    // and a few tiny specular glints.
     const bulbGeo = own(new THREE.SphereGeometry(0.075, 12, 8));
-    const bulbMat = own(new THREE.MeshBasicMaterial({ color: 0xffd89a, toneMapped: false }));
-    const bulbTints = [0xffecc9, 0xf0bd69, 0xffdda6].map((color) => new THREE.Color(color));
-    // Every pulsing environmental glow (garland, trellis lantern) shares one list.
+    const bulbMat = own(new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }));
+    const socketGeo = own(new THREE.CylinderGeometry(0.052, 0.036, 0.072, 8));
+    const socketMat = own(new THREE.MeshBasicMaterial({ color: 0x2a1518, toneMapped: false }));
+    const glintGeo = own(new THREE.SphereGeometry(0.017, 6, 4));
+    const glintMat = own(new THREE.MeshBasicMaterial({ color: 0xfff7de, toneMapped: false }));
+    const bulbTints = [0xfff0cf, 0xffdfa0, 0xf2b45e, 0xffe7bd].map(
+      (color) => new THREE.Color(color),
+    );
+    // Every pulsing environmental glow (garland clusters) shares one list.
     const glowSprites = [];
     const garlands = [
       { xa: -5.8, xb: 5.8, y: 5.35, sag: 1.05, z: -1.9, count: 17, glow: 0.58, tint: 0xffd88a },
       { xa: -6.4, xb: 6.4, y: 4.25, sag: 0.9, z: -3.3, count: 15, glow: 0.46, tint: 0xf6b96a },
     ];
+    const bulbTotal = garlands.reduce((n, g) => n + g.count, 0);
+    const socketInst = new THREE.InstancedMesh(socketGeo, socketMat, bulbTotal);
+    const glintInst = new THREE.InstancedMesh(glintGeo, glintMat, bulbTotal);
+    let socketIndex = 0;
+    let glintIndex = 0;
     for (const g of garlands) {
-      const N = 24;
+      const N = 32;
       const arr = new Float32Array((N + 1) * 3);
       for (let i = 0; i <= N; i++) {
         const t = i / N;
@@ -345,7 +357,7 @@ export default {
       const wireGeo = own(new THREE.BufferGeometry());
       wireGeo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
       const wireMat = own(
-        new THREE.LineBasicMaterial({ color: 0x442026, transparent: true, opacity: 0.68 }),
+        new THREE.LineBasicMaterial({ color: 0x2e141a, transparent: true, opacity: 0.82 }),
       );
       scene.add(new THREE.Line(wireGeo, wireMat));
 
@@ -354,15 +366,25 @@ export default {
       for (let i = 0; i < g.count; i++) {
         const t = (i + 0.5) / g.count;
         const bulbScale = 0.95 + (i % 3) * 0.09;
+        const cx = g.xa + (g.xb - g.xa) * t;
+        const cy = g.y - Math.sin(Math.PI * t) * g.sag;
         m.makeScale(bulbScale, bulbScale, bulbScale);
-        m.setPosition(
-          g.xa + (g.xb - g.xa) * t,
-          g.y - Math.sin(Math.PI * t) * g.sag - 0.05,
-          g.z,
-        );
+        m.setPosition(cx, cy - 0.058, g.z);
         const tintOffset = g.z > -2.5 ? 0 : 1;
         inst.setMatrixAt(i, m);
         inst.setColorAt(i, bulbTints[(i + tintOffset) % bulbTints.length]);
+
+        // Dark socket cup hugs the top of each bulb and meets the wire.
+        m.makeScale(bulbScale, bulbScale, bulbScale);
+        m.setPosition(cx, cy - 0.005, g.z);
+        socketInst.setMatrixAt(socketIndex++, m);
+
+        // A handful of tiny cool-warm glints near select bulbs.
+        if (i % 5 === 2) {
+          m.makeScale(1, 1, 1);
+          m.setPosition(cx + 0.035, cy - 0.025, g.z + 0.065);
+          glintInst.setMatrixAt(glintIndex++, m);
+        }
       }
       inst.instanceMatrix.needsUpdate = true;
       if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
@@ -381,60 +403,14 @@ export default {
         glowSprites.push({ sprite, phase: i * 2.1 + g.z, base: g.glow });
       }
     }
-
-    // Background fruit stays attached to the vine posts (no detached floating
-    // decor), outside the target playfield; each post hangs one small warm
-    // lantern from the inner end of its crossbar, clear of the leaf canopy and
-    // the hanging cluster so it never reads as a bright disc on the foliage.
-    const posts = [
-      // x, y, z, scale, ry, lantern local x, lantern local y
-      [-3.55, -7.5, -2.0, 2.3, 0.35, 0.78, 0.88],
-      [3.55, -7.5, -2.0, 2.3, -0.35, -0.78, 0.88],
-      [-4.15, -8.4, -4.2, 2.2, 0.6, 0.78, 0.9],
-      [4.15, -8.4, -4.2, 2.2, -0.6, -0.78, 0.9],
-    ];
-    const lanterns = [];
-    const lanternMat = own(new THREE.MeshBasicMaterial({ color: 0xffc266, toneMapped: false }));
-    const lanternBulbs = new THREE.InstancedMesh(bulbGeo, lanternMat, posts.length);
-    const lanternHaloMat = own(
-      new THREE.SpriteMaterial({
-        map: tex('glow'),
-        color: 0xffa955,
-        transparent: true,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        opacity: 0.5,
-        toneMapped: false,
-      }),
-    );
-    const lanternM = new THREE.Matrix4();
-    for (let i = 0; i < posts.length; i++) {
-      const [x, y, z, s, ry, llx, lly] = posts[i];
-      const post = createVinePost();
-      post.position.set(x, y, z);
-      post.scale.setScalar(s);
-      post.rotation.y = ry;
-      scene.add(post);
-
-      // Lantern hangs below the crossbar at its inboard end, just in front of
-      // the trellis, with a compact amber halo.
-      const lx = x + llx * Math.cos(ry) * s;
-      const ly = y + lly * s;
-      const lz = z - llx * Math.sin(ry) * s + 0.24;
-      lanternM.makeScale(1.25, 1.25, 1.25);
-      lanternM.setPosition(lx, ly, lz);
-      lanternBulbs.setMatrixAt(i, lanternM);
-
-      const halo = new THREE.Sprite(lanternHaloMat);
-      const base = i < 2 ? 0.46 : 0.38;
-      halo.scale.set(base, base, 1);
-      halo.position.set(lx, ly, lz + 0.04);
-      scene.add(halo);
-      lanterns.push({ sprite: halo });
-      glowSprites.push({ sprite: halo, phase: 1.3 + i * 1.9, base });
-    }
-    lanternBulbs.instanceMatrix.needsUpdate = true;
-    scene.add(lanternBulbs);
+    socketInst.count = socketIndex;
+    socketInst.instanceMatrix.needsUpdate = true;
+    socketInst.frustumCulled = false;
+    scene.add(socketInst);
+    glintInst.count = glintIndex;
+    glintInst.instanceMatrix.needsUpdate = true;
+    glintInst.frustumCulled = false;
+    scene.add(glintInst);
 
     // Floating golden dust (one Points draw call, gentle upward drift).
     const dustArr = new Float32Array(DUST_COUNT * 3);
@@ -583,8 +559,8 @@ export default {
     magentaLight.position.set(0, -3.2, -4.4);
     scene.add(magentaLight);
 
-    // Lantern spill from the trellis so the posts and attached clusters catch
-    // warm light instead of reading as flat silhouettes.
+    // Warm lantern spill from the garlands washes the trellis and ridge line
+    // so the backdrop keeps its amber glow anchored to the string lights.
     const trellisLight = new THREE.PointLight(0xffb066, 12, 26, 2);
     trellisLight.position.set(0, 4.4, -1.2);
     scene.add(trellisLight);
@@ -1508,10 +1484,6 @@ export default {
       bokeh.visible = level < 2;
       for (let i = 0; i < fireflies.length; i++) {
         fireflies[i].sprite.visible = level < 3 || i < 2;
-      }
-      // Trellis lantern halos survive every tier; the far pair drops on minimal.
-      for (let i = 0; i < lanterns.length; i++) {
-        lanterns[i].sprite.visible = level < 3 || i < 2;
       }
     }
 
