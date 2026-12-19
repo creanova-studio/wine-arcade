@@ -19,13 +19,13 @@ This file is the runtime contract every game module follows. Read it fully befor
 | `src/core/InputManager.js` | Pointer Events → normalised pointers, swipe segments, raycast, `toPlane`, fullscreen/kiosk guards |
 | `src/core/PerformanceManager.js` | Adaptive quality levels 0..3 (`high, medium, low, minimal`) |
 | `src/core/AudioManager.js` | Music + SFX with Web Audio, unlock on first gesture |
-| `src/core/ScoreManager.js` / `StorageManager.js` | Live score, personal best, ranking, history, prefs (IndexedDB + LocalStorage) |
+| `src/core/ScoreManager.js` / `StorageManager.js` | Live score, personal best, per-game leaderboards/rank (`getGameLeaderboard`, `getGameRank`) plus accumulated total, history, prefs (IndexedDB + LocalStorage) |
 | `src/objects/models.js` + `textures.js` | Procedural PBR models & canvas textures (shared cache), model detail tiers, `createWineObjectLOD`; normal/AO map builders in `textures.js` |
 | `src/objects/animations.js` | Reusable, deterministic animation kit (idle, bounce, detached grapes, bottle opening, liquid pour, burst presets) — pure ESM, no DOM/GSAP |
 | `src/objects/modelLibrary.js` | GLB + procedural registry, hybrid instances, refcounted load/unload, LOD helpers, `detailForQuality` |
 | `src/effects/ParticleSystem.js`, `SliceTrail.js`, `PostFX.js` | Pooled particles, glowing swipe ribbon, bloom composer |
-| `src/ui/UIManager.js` | HUD, tutorial, countdown, results, confirms, records, banners, flash |
-| `src/games/index.js` | Game metadata + lazy module loader (`import.meta.glob('./*/index.js')`) |
+| `src/ui/UIManager.js` | HUD, tutorial, countdown, results, confirms, per-game records panel, banners, flash |
+| `src/games/index.js` | Game metadata (including the additive `shortTitle`) + lazy module loader (`import.meta.glob('./*/index.js')`) |
 
 Attack plan for each game module: `src/games/<id>/index.js` (default export below) + optional helper files in the same folder (e.g. `logic.js` with pure, testable functions that do not import Three or touch the DOM).
 
@@ -151,6 +151,7 @@ All are safe no-ops before unlock or when muted. Use `rate` variation for variet
 - Live: `ctx.score.add(points)` (can be negative, clamps at 0) or `ctx.score.set(value)`. `ctx.score.current` = live score. Mirror it in `ctx.ui.setHud({ score })`.
 - `ctx.score.getBest(gameId)` = personal best (sync, cached). `ctx.score.getBest('grape-ninja')`.
 - Finish: `ctx.finishRun({ score, duration, rows, stats })` — GameManager commits to IndexedDB, computes record/ranking, saves history, shows the results screen with "VOLVER A JUGAR" / "VOLVER AL MENÚ".
+- **Per-game rankings.** Visible rankings are per game (best score per player at that station), not the accumulated per-player total. Storage exposes `StorageManager.getGameLeaderboard(gameId, limit)` (best run per player for that game, sorted by score) and `StorageManager.getGameRank(gameId, playerName, limit)` → `{ position, players, score }`; `ScoreManager.getGameRank(gameId, limit)` forwards the active player's per-game rank. The hero `.menu-ranking` has five station tabs `button.menu-ranking-tab[data-game-id]` labelled with each game's `shortTitle` (`Grape Ninja`, `La Cosecha`, `Wine Target`, `Sommelier`, `El Gran Enólogo`), default `grape-ninja`, toggling `is-selected` and `aria-pressed`; `.hero-ranking-row` rows render `getGameLeaderboard(selectedId, 8)` via `rankingRows` (`total ?? score`), with `menuLogic.resolveRankingGame(games, gameId)` resolving the selected id. The RÉCORDS panel renders one `.records-game-block` per game with top-5 `.record-row.player-row` rows and `#records-total` showing the best single-run score across stations (`MEJOR PUNTAJE EN UNA PARTIDA`), plus the recent history; `GameManager.onRecords` passes the per-game `boards`. The accumulated per-player total and `getPlayerLeaderboard` remain for the final summary and compatibility.
 - Do not implement persistent storage inside a game.
 
 ## 8. 3D library (`src/objects/models.js`, `textures.js`, `effects`)

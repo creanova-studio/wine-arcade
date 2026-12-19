@@ -12,7 +12,7 @@ La experiencia reúne **cinco estaciones de juego 3D** con escenarios, objetos, 
 
 | # | Estación | Mecánica | Duración |
 | --- | --- | --- | --- |
-| 1 | **Grape Ninja — Desafío de la Vendimia** | Deslizá el dedo y cortá racimos tintos/blancos, frutas y el corcho dorado (50). Evitá racimos podridos y barricas. Combos y rachas. | 60 s · 3 vidas |
+| 1 | **Grape Ninja — Desafío de la Vendimia** | Deslizá el dedo y cortá racimos tintos/blancos, frutas y el corcho dorado (50). Evitá bombas con mecha encendida. Combos y rachas. | 60 s · 3 vidas |
 | 2 | **La Cosecha Perfecta — Vendimia Challenge** | Movés la canasta con el dedo y atrapás uvas, frutas, racimo especial (25) y dorado (50). Lo malo resta 15. Física real (Rapier). | 60 s |
 | 3 | **Wine Target — Puntería de Bodega** | Tocás para lanzar corchos contra dianas, botellas, barricas, racimos y el objetivo dorado (50). Tiro perfecto, racha y precisión. | 60 s |
 | 4 | **Sommelier Challenge — Memoria del Vino** | Volteás cartas 3D y encontrás parejas de la cultura vitivinícola (16 piezas: vinos, copas, varietales, barrica, corcho, etiqueta, aromas, picada). 4 niveles: 6/8/10/12 parejas. | hasta completar |
@@ -22,11 +22,11 @@ Un jugador juega cada una de las cinco estaciones una sola vez por identidad (es
 
 ## Flujo de juego
 
-1. **Hero**: logo oficial sobre el medallón con parallax, panel **RANKING** con los mejores 8 jugadores por total acumulado (estado vacío al inicio, fila del jugador activo resaltada y atenuado en attract) y un único botón **JUGAR** (también es la pantalla de attract a los 30 s).
+1. **Hero**: logo oficial sobre el medallón con parallax, panel **RANKING** con cinco pestañas de estación (`.menu-ranking-tab[data-game-id]`, etiquetas `shortTitle`: Grape Ninja, La Cosecha, Wine Target, Sommelier, El Gran Enólogo; por defecto `grape-ninja`, con `is-selected` y `aria-pressed`) y las 8 mejores filas `.hero-ranking-row` por juego (`getGameLeaderboard(selectedId, 8)`: mejor puntaje por jugador en esa estación), estado vacío al inicio, fila del jugador activo resaltada y atenuado en attract, y un único botón **JUGAR** (también es la pantalla de attract a los 30 s).
 2. **Teclado simple**: al tocar JUGAR se abre un teclado táctil en pantalla (filas `QWERTYUIOP` / `ASDFGHJKLÑ` / `ZXCVBNM` + ESPACIO / BORRAR / LIMPIAR + **ENTRAR COMO INVITADO** / **LISTO**). Las letras se tipean en mayúscula directa (`A,N,A` → `ANA`); máximo 12 caracteres; vacío o símbolos = `Invitado`.
 3. **Lista de estaciones**: con el nombre confirmado se muestran las cinco estaciones en tarjetas 3D. Una estación ya jugada aparece atenuada con `JUGADO` y la pastilla `TU PUNTAJE <score>`; tocarla no inicia el juego y muestra `Ya jugaste <title>. Probá con otra estación.`. El pie muestra jugador, total acumulado y progreso `x/5` (+ `COMPLETO` en 5/5), con **RÉCORDS** y **SONIDO**.
 4. **Partida → resultados**: cada partida suma el resultado único de esa estación al usuario logueado; los resultados muestran jugador, puntaje, récord personal, puesto en la estación, acumulado (`previo → total`), puesto acumulado, estaciones jugadas `x de 5` y tiempo, con **OTRA ESTACIÓN** (vuelve a la lista con el mismo jugador; al quedar 5/5 pasa a **VER TOTAL FINAL**) y **TERMINAR** (vuelve al hero y limpia el jugador). El HUD muestra el nombre del jugador durante el juego. El resumen final (`.final-card`) lista las 5 estaciones, total, puesto y **VER ESTACIONES** / **TERMINAR**.
-5. **Récords**: panel con ranking acumulado de jugadores (puntos sumados entre estaciones), mejores por estación e historial de últimas partidas con nombre.
+5. **Récords**: panel con un bloque por juego (`.records-game-block`, top-5 por juego con filas `.record-row.player-row`), encabezado `#records-total` con el **MEJOR PUNTAJE EN UNA PARTIDA** (el mejor puntaje individual entre estaciones) e historial de últimas partidas con nombre.
 
 ## Identidad de marca aplicada
 
@@ -63,24 +63,36 @@ Requisitos: **Node.js 20.19+ (probado con 24.15)** y npm. Para el tótem: Chrome
 ```bash
 cd C:/projects-00/totemGames/wine-arcade
 npm install            # instala dependencias
+npm ci                 # instalación reproducible desde package-lock.json
 npm run dev            # desarrollo en http://localhost:5173
 npm run build          # build de producción en dist/
 npm run preview        # sirve dist/ en http://localhost:4173
-npm test               # 188 tests unitarios (node --test, 15 archivos)
-npm run smoke          # smoke funcional en Chrome headless sobre dist/ (81 checks; capturas en artifacts/smoke/)
+npm run check          # gate de QA: npm test && npm run build
+npm test               # 200 tests unitarios (node --test, 15 archivos)
+npm run smoke          # smoke funcional en Chrome headless sobre dist/ (83 checks; capturas en artifacts/smoke/)
 npm run snap           # capturas por estado (hero, attract, teclado, estaciones, récords, jugadas, resumen final) en artifacts/snap/
 npm run audio          # regenera los 27 WAV (determinista, ~20 s)
 npm run validate       # = node scripts/generate-audio.mjs + validaciones (ver package.json)
 ```
 
-Otros scripts: `python scripts/build-brand-assets.py` (regenera los PNG de marca desde `odd/references/`).
+Otros scripts: `python scripts/build-brand-assets.py [--force]` (generador legacy de los PNG de marca; protege `logo-vino-a-rodriguez.png` y solo lo sobrescribe con `--force`; ya no genera `logo-badge.png`).
 
 ### QA visual y de rendimiento
 
-- `node scripts/snap.mjs [--only menu,grape-ninja,hero]` — capturas de menú, juegos y resultados en `artifacts/snap/` (por defecto 1080×1920). Flags: `--viewport <AnchoxAlto>` (viewport CSS), `--out <dir>` (directorio de salida), `--name <archivo>` (nombre de la captura hero), `--format png|jpeg`, `--only` (lista separada por comas; `all` incluye todo; `--only hero` siembra el ranking de 8 filas por la API pública de storage, imprime `hero-metrics` (overflow, canvas, ranking, JUGAR y errores) y captura el hero).
+- `node scripts/snap.mjs [--only menu,grape-ninja,hero]` — capturas de menú, juegos y resultados en `artifacts/snap/` (por defecto 1080×1920). Flags: `--viewport <AnchoxAlto>` (viewport CSS), `--out <dir>` (directorio de salida), `--name <archivo>` (nombre de la captura hero), `--format png|jpeg`, `--only` (lista separada por comas; `all` incluye todo; `--only hero` siembra 8 puntajes de `grape-ninja` por la API pública de storage, imprime `hero-metrics` (overflow, canvas, ranking, `tabs`, `selectedGame`, JUGAR y errores) y captura el hero).
 - `node scripts/perf-qa.mjs [--all] [--only default,q1,q2,q3] [--compare-only]` — mide el build de `dist/` en Chrome headless SwiftShader a 1080×1920 con calidad automática y cada tier forzado, y escribe `artifacts/perf/comparison.json` y `artifacts/perf/comparison.md` contra los baselines `artifacts/perf/baseline*.json`.
-- `npm run smoke` (`node scripts/smoke.mjs [--headed] [--keep]`; `SMOKE_ONLY=wine-quiz[,otro]` limita las estaciones) — 81 checks funcionales sobre `dist/` en Chrome headless.
+- `npm run smoke` (`node scripts/smoke.mjs [--headed] [--keep]`; `SMOKE_ONLY=wine-quiz[,otro]` limita las estaciones) — 83 checks funcionales sobre `dist/` en Chrome headless.
 - `node scripts/models-gallery.mjs [--only kind,kind,...]` — sirve el repo con Vite, abre Chrome/Edge headless y renderiza con la misma luz y fondo cada kind de `WINE_OBJECT_KINDS` (17 kinds; `all` o sin `--only` = todos) en `artifacts/models/<kind>.png` (1024×1024, `artifacts/` está en `.gitignore`). Falla si se pide un kind inexistente o si la página registra errores.
+
+## Salida a producción / Deploy
+
+- **Requisitos**: Node.js 20.19+ (probado con 24.15) y npm (Node compatible con Vite 8); para el tótem, Chrome/Chromium/Edge actualizado con WebGL. `dist/` está en `.gitignore`: es salida generada por `npm run build`, no se versiona.
+- **Instalación reproducible**: `npm ci` (usa `package-lock.json`).
+- **Gate de QA**: `npm run check` (= `npm test && npm run build`; 200/200 tests y build de 63 módulos). Opcional con Chrome/Edge instalado: `npm run smoke` (83 checks sobre `dist/`; capturas en `artifacts/smoke/`).
+- **Build**: `npm run build` → `dist/` (Vite 8 con `base: './'`, por lo que los assets se resuelven de forma relativa y el bundle funciona bajo cualquier ruta estática).
+- **Servir `dist/`**: con cualquier servidor estático; para una vista previa local, `npm run preview` queda en http://127.0.0.1:4173/.
+- **Tótem / kiosco**: ver "Ejecución en el tótem" (Chrome `--kiosk`, pantalla completa al primer toque, `?quality=0..3`, modo attract a los 30 s; `index.html` fija `maximum-scale=1, user-scalable=no` en el viewport).
+- **Datos persistidos**: rankings, historial y preferencias quedan solo en el navegador del tótem (IndexedDB `wine-arcade` con respaldo/fallback en LocalStorage). Borrar los datos de sitio del navegador reinicia los récords; no hay backend ni ranking online.
 
 ## Ejecución en el tótem (42", 1080×1920, vertical)
 
@@ -112,7 +124,7 @@ chrome.exe --kiosk --app=http://localhost:4173/ --autoplay-policy=no-user-gestur
 wine-arcade/
 ├── index.html, package.json, vite.config.js
 ├── public/assets/
-│   ├── brand/        logo-vino-a-rodriguez.png, sello-feria.png, logo-vr.png, logo-badge.png
+│   ├── brand/        logo-vino-a-rodriguez.png, sello-feria.png, logo-vr.png
 │   ├── audio/        27 WAV (6 music-*.wav + 21 sfx-*.wav)
 │   └── models/ textures/ fonts/   (los recursos 3D/texturas son procedurales en runtime)
 ├── src/
@@ -136,16 +148,17 @@ wine-arcade/
 ├── docs/ARCHITECTURE.md
 ├── odd/              tasks (ODD), briefs, brand (investigación), references (póster y avatar)
 ├── README.md, PROJECT_STATE.md, IMPLEMENTATION_LOG.md
-└── dist/             build de producción
+└── dist/             build de producción (gitignored; generado por npm run build)
 ```
 
 ## Funcionalidades verificadas
 
-- `npm test` → **188/188** (15 archivos): reglas de puntuación y combos de los 5 juegos, física/reglas de La Cosecha (10), tiro perfecto/precisión y playfield z=0 de Wine Target (19), niveles y bonus de Sommelier (13), banco de preguntas (13), reglas de la trivia (15), reglas de sesión single-play y ranking (24 = playerRecords 19 + session 5), teclado simple (8), layout/parallax/attract/medallón/ranking del menú (18), audio (4, 27 WAV) y biblioteca 3D: `src/objects/models.test.mjs` (15), `animations.test.mjs` (11), `modelLibrary.test.mjs` (19) y `src/core/modelDetail.test.mjs` (3).
-- `npm run build` → build de producción en `dist/` sin errores (Vite 8.4.4, 63 módulos, ~385–542 ms; JS principal ~933 kB / gzip ~256 kB, CSS 64,85 kB, Rapier 4,33 MB en chunk diferido; único aviso: el chunk >3000 kB ya existente por Rapier).
-- `node scripts/smoke.mjs` → **81/81 checks** en Chrome headless a 1080×1920 sobre `dist/` (el ajuste necesario fue solo del harness de QA: keep-alive durante las capturas lentas en SwiftShader; el temporizador de inactividad y la regla single-play no se tocaron): boot → hero con logo y JUGAR + ranking vacío, desbloqueo de audio, attract y wake, JUGAR abre el teclado simple, tecleo táctil `A,N,A` → `ANA`, confirmar lleva a estaciones con el jugador, récords, sonido, **las dos primeras estaciones inician tocando la tarjeta 3D real y cierran el tutorial con toque**, las 5 estaciones juegan sin errores, tocar una tarjeta jugada y llamar a la API directa quedan bloqueados, resultados con progreso `x de 5`, `OTRA ESTACIÓN` / `VER TOTAL FINAL` y `TERMINAR` (sin repetir), totales 120→240→360→480→600, resumen final con 5 filas + total + `#1 de 1` + `finalLines`, TERMINAR limpia jugador, hero con ranking `ANA 600`, reingreso de ANA a estaciones sin abrir el resumen, récords `ANA 600`, BETO termina desde resultados → hero con ranking `ANA 600 / BETO 60`, y 0 errores internos/consola/excepciones.
-- `node scripts/snap.mjs --only menu` → 8 capturas (`menu-hero`, `attract`, `name-entry`, `name-entry-typed`, `menu-stations`, `records-empty`, `menu-stations-played`, `final-summary`); el turno script de sommelier elige nivel antes de `finishRun` para que el picker no tape el modal de resultados.
-- `node scripts/snap.mjs --only all` → 15 capturas; los cinco `game-*.png` corresponden a estados reales de juego (`grape-ninja`, `grape-harvest`, `wine-target`, `sommelier-challenge`, `wine-quiz` en `state: playing`) con `errorCount: 0`, y las capturas de menú se conservan.
+- `npm test` → **200/200** (15 archivos): reglas de puntuación y combos de los 5 juegos, física/reglas de La Cosecha (10), tiro perfecto/precisión y playfield z=0 de Wine Target (19), niveles y bonus de Sommelier (13), banco de preguntas (13), reglas de la trivia (15), reglas de sesión single-play y ranking (playerRecords 22 + session 5), teclado simple (8), layout/parallax/attract/medallón/ranking del menú (20), audio (4, 27 WAV) y biblioteca 3D: `src/objects/models.test.mjs` (22), `animations.test.mjs` (11), `modelLibrary.test.mjs` (19) y `src/core/modelDetail.test.mjs` (3).
+- `npm run check` → pasado (`npm test && npm run build`); `npm run build` → build de producción en `dist/` sin errores (Vite 8.4.4, 63 módulos, ~0,9 s; JS principal ~956 kB / gzip ~262 kB, CSS 66,28 kB / gzip 10,90 kB, Rapier 4.334,91 kB / gzip 1.669,90 kB en chunk diferido; único aviso: el chunk >3000 kB ya existente por Rapier). La carga de assets de `dist/` con base relativa fue verificada.
+- `node scripts/smoke.mjs` → **83/83 checks** en Chrome headless a 1080×1920 sobre `dist/` (ronda de ranking por juego): boot → hero con logo y JUGAR + ranking vacío + 5 pestañas con `grape-ninja` seleccionada, desbloqueo de audio, attract y wake, JUGAR abre el teclado simple, tecleo táctil `A,N,A` → `ANA`, confirmar lleva a estaciones con el jugador, récords, sonido, **las dos primeras estaciones inician tocando la tarjeta 3D real y cierran el tutorial con toque**, las 5 estaciones juegan sin errores, tocar una tarjeta jugada y llamar a la API directa quedan bloqueados, resultados con progreso `x de 5`, `OTRA ESTACIÓN` / `VER TOTAL FINAL` y `TERMINAR` (sin repetir), totales 120→240→360→480→600, resumen final con 5 filas + total + `#1 de 1` + `finalLines`, TERMINAR limpia jugador, hero con ranking por juego (`ANA 120` en `grape-ninja`, `BETO 60` debajo), cambio real a la pestaña `wine-target` (`ANA 120`, sin BETO), reingreso de ANA a estaciones sin abrir el resumen, récords con 5 bloques por juego (`ANA 120` en cada uno) y `#records-total` con `MEJOR PUNTAJE EN UNA PARTIDA` = 120, BETO termina desde resultados → hero con `ANA 120 / BETO 60`, y 0 errores internos/consola/excepciones. La primera corrida de esta ronda dio 82/83 y se corrigió el valor de `#records-total` (mejor puntaje individual) y la aserción que lo lee de `#records-total b`. Tras la limpieza de producción (`2a2b8bc`), el re-run final de smoke y `snap --only all` está en curso; actualización pendiente del parent.
+- `node scripts/snap.mjs --only hero` → siembra 8 puntajes de `grape-ninja` por la API pública de storage, imprime `hero-metrics` con `tabs` y `selectedGame` y captura el hero (pestañas + 8 filas inspeccionadas). Tras la limpieza de producción, el `snap --only all` final está en curso (pendiente de confirmación del parent).
+- `node scripts/snap.mjs --only menu` → 8 capturas (`menu-hero`, `attract`, `name-entry`, `name-entry-typed`, `menu-stations`, `records-empty`, `menu-stations-played`, `final-summary`); el turno script de sommelier elige nivel antes de `finishRun` para que el picker no tape el modal de resultados. Capturas de menú de la ronda de ranking por juego inspeccionadas.
+- `node scripts/snap.mjs --only all` → 15 capturas (ronda previa verificada); los cinco `game-*.png` corresponden a estados reales de juego (`grape-ninja`, `grape-harvest`, `wine-target`, `sommelier-challenge`, `wine-quiz` en `state: playing`) con `errorCount: 0`, y las capturas de menú se conservan. El `snap --only all` posterior a `2a2b8bc` está en curso (pendiente de confirmación del parent).
 - `node scripts/models-gallery.mjs` → **17/17** kinds capturados en `artifacts/models/<kind>.png` (1024×1024) con 0 errores de página.
 - Capturas reales en `artifacts/smoke/`, `artifacts/snap/`, `artifacts/models/` y `artifacts/responsive/` (incluye `{3840x2160,2160x3840}-hero-ranking.jpg` con ranking de 8 filas y `?quality=0`, y las capturas T8 `artifacts/responsive/{3840x2160,2160x3840}-hero-ranking-t8.png`).
 - Verificación visual: hero con ranking (vacío y poblado), logo en el medallón y JUGAR; teclado simple claro y táctil; estaciones 0/5, 4/5 con tarjetas `JUGADO` + puntaje y 5/5 `COMPLETO`; resultados con progreso y acciones; resumen final; récords; los 5 juegos con HUD del jugador; 4K con panel escalado por `--u`, sin solapes ni bandas laterales.
